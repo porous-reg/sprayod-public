@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sprayod"
+version = "0.1.0"
+description = "Correct multiple-scattering bias in spray optical depth"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "KAIST FTPL" }]
+dependencies = [
+    "numpy", "scipy", "pandas", "lightgbm", "miepython",
+    "tifffile", "h5py", "matplotlib",
+]
+
+[project.optional-dependencies]
+train = ["scikit-learn", "torch", "joblib"]
+dev = ["pytest"]
+
+[project.scripts]
+sprayod = "sprayod.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = ["slow: long-running tests"]
