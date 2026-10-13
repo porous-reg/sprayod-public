@@ -103,3 +103,91 @@ def support_mask(frame_or_X, support_table: pd.DataFrame) -> np.ndarray:
     od = X[:, 3]
     with np.errstate(invalid="ignore"):
         return (od >= lo) & (od <= hi)
+
+
+# --- Monotone variants (A1 variant round) -------------------------------------
+
+TABLE_AXES_TAU001: dict[str, np.ndarray] = {
+    **{k: v for k, v in TABLE_AXES.items() if k != "tau_meas"},
+    "tau_meas": np.round(np.arange(-0.2, 8.0001, 0.01), 4),
+}
+MONOTONE_METHODS = ("full_isotonic", "support_isotonic")
+DEFAULT_MONOTONE = "full_isotonic"
+SUPPORT_WIDEN = 0.25
+
+
+def node_support(axes: dict, support: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+    """Measured-OD [lo, hi] at every (half, n_eq, d) table node.
+
+    Linear (Delaunay) interpolation of the conditions' measured_od min/max over
+    normalized (half_angle, f_stop, log diameter); nearest-condition fallback
+    outside the hull. Shapes (n_half, n_neq, n_d).
+    """
+    from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
+
+    pts = np.column_stack([
+        support[_CONDITION[0]].to_numpy(dtype=float),
+        support[_CONDITION[1]].to_numpy(dtype=float),
+        np.log(support[_CONDITION[2]].to_numpy(dtype=float)),
+    ])
+    lo_p, span = pts.min(axis=0), np.ptp(pts, axis=0)
+    span[span == 0] = 1.0
+    norm = (pts - lo_p) / span
+    ax = _axes_list(axes)
+    g = np.meshgrid(ax[0], ax[1], np.log(ax[2]), indexing="ij")
+    q = (np.column_stack([v.ravel() for v in g]) - lo_p) / span
+    out = []
+    for col in ("measured_od_min", "measured_od_max"):
+        v = support[col].to_numpy(dtype=float)
+        lin = LinearNDInterpolator(norm, v)(q)
+        bad = np.isnan(lin)
+        if bad.any():
+            lin[bad] = NearestNDInterpolator(norm, v)(q[bad])
+        out.append(lin.reshape(g[0].shape))
+    return out[0], out[1]
+
+
+def monotone_extend(curve: np.ndarray, start: int, stop: int) -> np.ndarray:
+    """Isotonic on curve[start:stop]; outside, extend non-decreasingly.
+
+    Below the segment: running minimum going downward (v[i] = min(raw[i], v[i+1])).
+    Above it: running maximum going upward (v[i] = max(raw[i], v[i-1])).
+    """
+    raw = np.asarray(curve, dtype=np.float64)
+    v = raw.copy()
+    v[start:stop] = isotonic_regression(raw[start:stop], increasing=True)
+    if start > 0:
+        below = np.minimum.accumulate(np.concatenate([[v[start]], raw[:start][::-1]]))
+        v[:start] = below[1:][::-1]
+    if stop < len(v):
+        above = np.maximum.accumulate(np.concatenate([[v[stop - 1]], raw[stop:]]))
+        v[stop:] = above[1:]
+    return v
+
+
+def enforce_monotone_support(
+    table: np.ndarray, axes: dict, lo: np.ndarray, hi: np.ndarray, widen: float = SUPPORT_WIDEN
+) -> np.ndarray:
+    """Per curve: isotonic inside [lo - widen, hi + widen] (clipped to tau axis), extension outside."""
+    tau = np.asarray(axes["tau_meas"], dtype=float)
+    out = np.empty(table.shape, dtype=np.float64)
+    for idx in np.ndindex(table.shape[:-1]):
+        a = int(np.searchsorted(tau, lo[idx] - widen - 1e-9, side="left"))
+        b = int(np.searchsorted(tau, hi[idx] + widen + 1e-9, side="right"))
+        a, b = min(a, len(tau) - 1), max(b, a + 1)
+        out[idx] = monotone_extend(table[idx], a, min(b, len(tau)))
+    return out.astype(np.float32)
+
+
+def make_monotone(
+    table: np.ndarray, axes: dict, support: pd.DataFrame | None = None, method: str = DEFAULT_MONOTONE
+) -> np.ndarray:
+    """Monotone step used to build the shipped table (``method`` in MONOTONE_METHODS)."""
+    if method == "full_isotonic":
+        return enforce_monotone(table)
+    if method == "support_isotonic":
+        if support is None:
+            raise ValueError("support_isotonic needs the condition support table")
+        lo, hi = node_support(axes, support)
+        return enforce_monotone_support(table, axes, lo, hi)
+    raise ValueError(f"unknown monotone method {method!r}")

@@ -109,3 +109,59 @@ def test_eval_uses_train_fit_only(monkeypatch):
     assert result["monotonic"]["lut"]["0"]["all"] == 0.0
     assert {"hybrid_holdout", "lut_holdout", "ratio_rmse", "ratio_mae", "accepted",
             "interp_vs_hybrid"} <= set(result)
+
+
+def test_monotone_extend_flattens_decreasing_tails():
+    from training.lut import monotone_extend
+
+    curve = np.array([0.5, 0.3, 0.2, 1.0, 2.0, 3.0, 2.5, 2.0, 4.0])
+    out = monotone_extend(curve, 2, 6)           # in-support segment = indices 2..5, already monotone
+    assert np.all(np.diff(out) >= 0)
+    assert np.array_equal(out[2:6], curve[2:6])   # in-support part unchanged
+    assert out[:2].tolist() == [0.2, 0.2]         # running min downward from segment start
+    assert out[6:].tolist() == [3.0, 3.0, 4.0]    # running max upward from segment end
+
+
+def test_monotone_extend_isotonic_inside_only():
+    from training.lut import monotone_extend
+
+    curve = np.array([0.0, 1.0, 3.0, 2.0, 5.0])
+    out = monotone_extend(curve, 1, 4)
+    assert out.tolist() == [0.0, 1.0, 2.5, 2.5, 5.0]
+
+
+def test_support_isotonic_table_monotone_and_node_support():
+    from training.data import load_dataset
+    from training.lut import make_monotone, node_support
+
+    sup = support_table(load_dataset())
+    assert len(sup) == 840
+    lo, hi = node_support(TABLE_AXES, sup)
+    row = sup.iloc[123]
+    i = int(np.argmin(np.abs(TABLE_AXES["half_angle_deg"] - row["diffuser_half_angle_deg"])))
+    j = int(np.argmin(np.abs(TABLE_AXES["n_eq"] - row["f_stop"])))
+    k = int(np.argmin(np.abs(TABLE_AXES["diameter_um"] - row["droplet_diameter_um"])))
+    assert lo[i, j, k] == pytest.approx(row["measured_od_min"], abs=1e-9)
+    assert hi[i, j, k] == pytest.approx(row["measured_od_max"], abs=1e-9)
+    rng = np.random.default_rng(1)
+    t = build_table(lambda X: X[:, 3] + 0.3 * np.sin(5 * X[:, 3]) + 0.05 * rng.standard_normal(len(X)))
+    out = make_monotone(t, TABLE_AXES, sup, method="support_isotonic")
+    assert out.shape == t.shape and out.dtype == np.float32
+    assert np.all(np.diff(out, axis=-1) >= 0)
+
+
+def test_eval_variants_dry_run(monkeypatch):
+    import training.lut_eval as lut_eval
+
+    class Wiggly:
+        def predict(self, X):
+            X = np.asarray(X)
+            return np.clip(X[:, 3] + 0.2 * np.sin(4 * X[:, 3]), 0.0, 8.0)
+
+    monkeypatch.setattr(lut_eval, "fit_hybrid", lambda train, seed, **kw: Wiggly())
+    r = lut_eval.evaluate(dry_run=True, variants=("full_isotonic", "support_isotonic"))
+    assert set(r["variants"]) == {"full_isotonic", "support_isotonic"}
+    for b in r["variants"].values():
+        assert b["monotonic"]["0"]["all"] == 0.0
+        assert 0.0 <= b["monotone_change"]["fraction_nodes_changed"] <= 1.0
+        assert "angle_5_rmse" in b and b["npz_compressed_bytes"] > 0
