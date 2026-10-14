@@ -15,12 +15,12 @@ def _plvf_um(unit: str) -> float:
 
 
 def tau_from_plvf(plvf, diameter_um: float, q_ext: float, unit: Literal["mm", "um"]) -> np.ndarray:
-    """tau = (3 Q_ext / (2 d)) * PLVF. PLVF is in ``unit``; d is always in um."""
-    f = _plvf_um(unit)
-    return 3.0 * q_ext / (2.0 * diameter_um) * np.asarray(plvf, dtype=np.float64) * f
+    """tau = (3 Q_ext / (2 d)) * PLVF (float32). PLVF is in ``unit``; d is always in um."""
+    k = 3.0 * q_ext / (2.0 * diameter_um) * _plvf_um(unit)
+    return np.asarray(plvf, dtype=np.float32) * np.float32(k)
 
 
 def plvf_from_tau(tau, diameter_um: float, q_ext: float, unit: Literal["mm", "um"]) -> np.ndarray:
-    """Inverse of tau_from_plvf; result is in ``unit``."""
-    f = _plvf_um(unit)
-    return 2.0 * diameter_um / (3.0 * q_ext) * np.asarray(tau, dtype=np.float64) / f
+    """Inverse of tau_from_plvf; result (float32) is in ``unit``."""
+    k = 2.0 * diameter_um / (3.0 * q_ext) / _plvf_um(unit)
+    return np.asarray(tau, dtype=np.float32) * np.float32(k)

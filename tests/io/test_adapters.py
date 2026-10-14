@@ -63,3 +63,45 @@ def test_plvf_values_and_roundtrip():
     assert back[0, 0, 0] == pytest.approx(0.01)
     with pytest.raises(ValueError):
         tau_from_plvf(np.ones(1), 10.0, 2.0, unit="m")
+
+
+def test_raw_memory_is_bounded():
+    import tracemalloc
+
+    rng = np.random.default_rng(0)
+    I = rng.uniform(100, 1000, (64, 128, 128)).astype(np.float32)
+    I0 = np.full((128, 128), 2000.0, np.float32)
+    tracemalloc.start()
+    try:
+        tau, nan = od_from_raw(I, I0)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert tau.dtype == np.float32 and tau.shape == I.shape and not nan.any()
+    assert peak <= 3 * I.nbytes, f"peak {peak / 1e6:.1f} MB > 3 x input {I.nbytes / 1e6:.1f} MB"
+    np.testing.assert_allclose(tau, -np.log(I.astype(np.float64) / 2000.0), rtol=1e-5)
+
+
+def test_raw_chunks_match_and_per_frame_i0():
+    rng = np.random.default_rng(1)
+    I = rng.uniform(100, 1000, (37, 4, 5))
+    I0 = rng.uniform(1500, 2500, (37, 4, 5))
+    dark = rng.uniform(0, 50, (4, 5))
+    tau, nan = od_from_raw(I, I0, dark)
+    np.testing.assert_allclose(tau, -np.log((I - dark) / (I0 - dark)), rtol=1e-5)
+    assert not nan.any()
+
+
+def test_raw_bad_i0_shape_is_clear():
+    with pytest.raises(ValueError, match="I0"):
+        od_from_raw(np.ones((3, 4, 4)), np.ones((2, 4, 4)))
+    with pytest.raises(ValueError, match="I0"):
+        od_from_raw(np.ones((3, 4, 4)), np.ones((4, 5)))
+
+
+def test_odmap_and_plvf_return_float32():
+    assert load_odmap(np.ones((1, 2, 2)), base="10").dtype == np.float32
+    assert load_odmap(np.ones((1, 2, 2)), base="e").dtype == np.float32
+    t = tau_from_plvf(np.full((1, 2, 2), 0.01), 10.0, 2.0, unit="mm")
+    assert t.dtype == np.float32
+    assert plvf_from_tau(t, 10.0, 2.0, unit="mm").dtype == np.float32
