@@ -11,12 +11,12 @@ requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "KAIST FTPL" }]
 dependencies = [
-    "numpy", "scipy", "pandas", "lightgbm", "miepython",
+    "numpy", "scipy", "miepython>=3",
     "tifffile", "h5py", "matplotlib", "Pillow", "imageio",
 ]
 
 [project.optional-dependencies]
-train = ["scikit-learn", "torch", "joblib"]
+train = ["pandas", "lightgbm", "scikit-learn", "torch", "joblib"]
 dev = ["pytest"]
 
 [project.scripts]

@@ -13,7 +13,7 @@ pip install -e .
 sprayod correct --help
 ```
 
-The correction engine itself (LUT interpolation) uses numpy only. The package needs scipy, pandas, lightgbm, miepython, tifffile, h5py, matplotlib, Pillow and imageio for domain lookup, Mie, file I/O and previews. It does not need PyTorch or scikit-learn.
+The correction engine itself (LUT interpolation) uses numpy only. The package needs scipy, miepython (3.0 or newer), tifffile, h5py, matplotlib, Pillow and imageio for domain lookup, Mie, file I/O and previews. It does not need pandas, LightGBM, PyTorch or scikit-learn. These are only for training and the tests: use `pip install -e .[train,dev]` to rebuild the model or run the tests (see docs/training.md).
 
 ## Camera and diffuser inputs
 
