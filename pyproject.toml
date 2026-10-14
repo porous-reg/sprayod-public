@@ -29,3 +29,6 @@ where = ["src"]
 pythonpath = ["."]
 testpaths = ["tests"]
 markers = ["slow: long-running tests"]
+
+[tool.setuptools.package-data]
+"sprayod.models" = ["lut.npz", "model_card.json"]
