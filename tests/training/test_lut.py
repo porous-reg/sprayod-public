@@ -13,7 +13,7 @@ from training.lut import (
 
 
 def test_axes_shapes():
-    assert [len(TABLE_AXES[k]) for k in ("half_angle_deg", "n_eq", "diameter_um", "tau_meas")] == [13, 29, 15, 411]
+    assert [len(TABLE_AXES[k]) for k in ("half_angle_deg", "n_eq", "diameter_um", "tau_meas")] == [13, 29, 15, 821]
     d = TABLE_AXES["diameter_um"]
     assert np.isclose(d[1], np.sqrt(2.5 * 3.4)) and d[-1] == 21.5
     assert np.all(np.diff(d) > 0)
@@ -22,7 +22,7 @@ def test_axes_shapes():
 
 def test_build_table_identity_predict():
     t = build_table(lambda X: X[:, 3])
-    assert t.shape == (13, 29, 15, 411) and t.dtype == np.float32
+    assert t.shape == (13, 29, 15, 821) and t.dtype == np.float32
     assert np.allclose(t[3, 5, 7], TABLE_AXES["tau_meas"])
 
 
@@ -34,7 +34,7 @@ def test_build_table_axis_order_and_batching():
         return X[:, 0] + 10 * X[:, 1] + 100 * X[:, 2]
 
     t = build_table(predict, batch=1_000_000)
-    assert max(calls) <= 1_000_000 and sum(calls) == 13 * 29 * 15 * 411
+    assert max(calls) <= 1_000_000 and sum(calls) == 13 * 29 * 15 * 821
     a = TABLE_AXES
     assert t[4, 6, 9, 100] == pytest.approx(
         a["half_angle_deg"][4] + 10 * a["n_eq"][6] + 100 * a["diameter_um"][9], rel=1e-6
@@ -159,9 +159,34 @@ def test_eval_variants_dry_run(monkeypatch):
             return np.clip(X[:, 3] + 0.2 * np.sin(4 * X[:, 3]), 0.0, 8.0)
 
     monkeypatch.setattr(lut_eval, "fit_hybrid", lambda train, seed, **kw: Wiggly())
-    r = lut_eval.evaluate(dry_run=True, variants=("full_isotonic", "support_isotonic"))
-    assert set(r["variants"]) == {"full_isotonic", "support_isotonic"}
+    r = lut_eval.evaluate(dry_run=True, variants=("full_isotonic_tau002", "support_isotonic_tau001"))
+    assert set(r["variants"]) == {"full_isotonic_tau002", "support_isotonic_tau001"}
     for b in r["variants"].values():
         assert b["monotonic"]["0"]["all"] == 0.0
         assert 0.0 <= b["monotone_change"]["fraction_nodes_changed"] <= 1.0
         assert "angle_5_rmse" in b and b["npz_compressed_bytes"] > 0
+
+
+def test_defaults_follow_user_decision():
+    import training.lut as lut
+    import training.lut_eval as lut_eval
+
+    assert np.allclose(np.diff(TABLE_AXES["tau_meas"]), 0.01)
+    assert lut.DEFAULT_MONOTONE == "support_isotonic"
+    assert lut_eval.ACCEPT_RATIO == 1.025
+    assert lut_eval.DEFAULT_VARIANT == "support_isotonic_tau001"
+    axes, method = lut_eval.VARIANTS[lut_eval.DEFAULT_VARIANT]
+    assert axes is TABLE_AXES and method == "support_isotonic"
+    assert lut_eval.VARIANTS["full_isotonic_tau002"][1] == "full_isotonic"
+    assert len(lut_eval.VARIANTS["full_isotonic_tau002"][0]["tau_meas"]) == 411
+
+
+def test_eval_default_runs_primary_only(monkeypatch):
+    import training.lut_eval as lut_eval
+
+    monkeypatch.setattr(lut_eval, "fit_hybrid",
+                        lambda train, seed, **kw: type("M", (), {"predict": lambda self, X: np.clip(np.asarray(X)[:, 3], 0, 8)})())
+    r = lut_eval.evaluate(dry_run=True)
+    assert list(r["variants"]) == ["support_isotonic_tau001"]
+    assert r["primary_variant"] == "support_isotonic_tau001"
+    assert r["accept_ratio"] == 1.025

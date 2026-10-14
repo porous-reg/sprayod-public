@@ -24,7 +24,7 @@ from training.hybrid import fit_hybrid
 from training.lut import (
     DEFAULT_MONOTONE,
     TABLE_AXES,
-    TABLE_AXES_TAU001,
+    TABLE_AXES_TAU002,
     build_table,
     make_monotone,
     support_mask,
@@ -38,7 +38,7 @@ LGB_MODEL = RESULTS_DIR / "lightgbm_v1_model.txt"
 OD_GRID = np.arange(0, 8.0001, 0.05)
 OD_RANGE = (0.0, 8.0)
 TOLS = (0.0, 0.01, 0.05)
-ACCEPT_RATIO = 1.02
+ACCEPT_RATIO = 1.025  # RMSE and MAE ratio limit vs hybrid (user decision 2026-10-15; was 1.02)
 BUILD_BATCH = 250_000
 
 
@@ -83,11 +83,13 @@ def monotonic_breakdown(predict, conditions, od_grid, support, tols=TOLS) -> dic
 
 VARIANTS = {
     # name: (axes, monotone method)
-    "full_isotonic": (TABLE_AXES, "full_isotonic"),
-    "support_isotonic": (TABLE_AXES, "support_isotonic"),
-    "support_isotonic_tau001": (TABLE_AXES_TAU001, "support_isotonic"),
+    "support_isotonic_tau001": (TABLE_AXES, "support_isotonic"),        # default (accepted)
+    "full_isotonic_tau001": (TABLE_AXES, "full_isotonic"),
+    "support_isotonic_tau002": (TABLE_AXES_TAU002, "support_isotonic"),
+    "full_isotonic_tau002": (TABLE_AXES_TAU002, "full_isotonic"),      # original A1 table
 }
-TAU001 = "support_isotonic_tau001"
+DEFAULT_VARIANT = "support_isotonic_tau001"
+assert VARIANTS[DEFAULT_VARIANT] == (TABLE_AXES, DEFAULT_MONOTONE)
 
 
 def _npz_bytes(table: np.ndarray, axes: dict) -> int:
@@ -127,9 +129,8 @@ def evaluate(dry_run: bool = False, variants: tuple[str, ...] | None = None,
              primary: str | None = None) -> dict:
     """Fit hybrid on V1 train, build + monotone tables, evaluate on V1 holdout.
 
-    ``variants``: names from VARIANTS. Default: full_isotonic and support_isotonic,
-    plus support_isotonic_tau001 only when support_isotonic's MAE ratio > 1.02.
-    ``primary`` (default: ``DEFAULT_MONOTONE`` on TABLE_AXES) fills the top-level
+    ``variants``: names from VARIANTS (default: the primary variant only).
+    ``primary`` (default: ``DEFAULT_VARIANT``) fills the top-level
     ``lut_holdout`` / ``ratio_*`` / ``accepted`` / ``monotonic["lut"]`` keys.
     ``dry_run`` skips the Extra Trees / LightGBM monotonic rows and writes no files.
     """
@@ -137,9 +138,8 @@ def evaluate(dry_run: bool = False, variants: tuple[str, ...] | None = None,
     df = load_dataset()
     train, test = split_conditions(df)
     log(f"V1 split: train {len(train)} rows, test {len(test)} rows")
-    primary = primary or DEFAULT_MONOTONE
-    auto = variants is None
-    names = list(variants) if variants else ["full_isotonic", "support_isotonic"]
+    primary = primary or DEFAULT_VARIANT
+    names = list(variants) if variants else [primary]
     if primary not in names:
         names.insert(0, primary)
 
@@ -173,8 +173,6 @@ def evaluate(dry_run: bool = False, variants: tuple[str, ...] | None = None,
 
     for name in names:
         run(name)
-    if auto and blocks["support_isotonic"]["ratio_mae"] > ACCEPT_RATIO:
-        run(TAU001)
     t_build = time.perf_counter()
 
     log("Monotonic breakdown (reference models) ...")
@@ -269,7 +267,7 @@ def _report(r: dict) -> str:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="V1 LUT evaluation")
     ap.add_argument("--variants", nargs="+", choices=list(VARIANTS),
-                    help="variants to evaluate (default: full + support, tau001 only if needed)")
+                    help="variants to evaluate (default: the primary variant only)")
     ap.add_argument("--primary", choices=list(VARIANTS), help="variant for the top-level keys")
     args = ap.parse_args(argv)
     result = evaluate(variants=tuple(args.variants) if args.variants else None, primary=args.primary)

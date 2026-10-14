@@ -1,7 +1,9 @@
 """Precomputed 4-D lookup table (half-angle, N_eq, diameter, Measured OD) -> True OD.
 
 The table is filled offline from a fitted model (the hybrid), each Measured-OD
-curve is made non-decreasing by isotonic regression, and the shipped engine
+curve is made non-decreasing (default ``support_isotonic``: isotonic regression
+inside the node's widened Measured-OD support, running min/max extension
+outside; see ``make_monotone``), and the shipped engine
 interpolates it (linear in half-angle and N_eq, linear in log(diameter), then
 along tau). ``table_predict`` is the reference evaluator used for V1 evaluation
 and as the oracle for the numpy-only runtime.
@@ -26,7 +28,7 @@ TABLE_AXES: dict[str, np.ndarray] = {
     "half_angle_deg": np.arange(0, 30.0001, 2.5),
     "n_eq": np.arange(1.0, 8.0001, 0.25),
     "diameter_um": np.sort(np.concatenate([_TRAIN_DIAMETERS, _MIDPOINTS])),
-    "tau_meas": np.round(np.arange(-0.2, 8.0001, 0.02), 4),
+    "tau_meas": np.round(np.arange(-0.2, 8.0001, 0.01), 4),  # 821 points (user decision 2026-10-15)
 }
 AXIS_KEYS = ("half_angle_deg", "n_eq", "diameter_um", "tau_meas")
 _CONDITION = FEATURES[:3]
@@ -107,12 +109,14 @@ def support_mask(frame_or_X, support_table: pd.DataFrame) -> np.ndarray:
 
 # --- Monotone variants (A1 variant round) -------------------------------------
 
-TABLE_AXES_TAU001: dict[str, np.ndarray] = {
+TABLE_AXES_TAU001 = TABLE_AXES  # the default axes (tau step 0.01)
+# Original A1 axes (tau step 0.02, 411 points), kept for the paper's comparison.
+TABLE_AXES_TAU002: dict[str, np.ndarray] = {
     **{k: v for k, v in TABLE_AXES.items() if k != "tau_meas"},
-    "tau_meas": np.round(np.arange(-0.2, 8.0001, 0.01), 4),
+    "tau_meas": np.round(np.arange(-0.2, 8.0001, 0.02), 4),
 }
 MONOTONE_METHODS = ("full_isotonic", "support_isotonic")
-DEFAULT_MONOTONE = "full_isotonic"
+DEFAULT_MONOTONE = "support_isotonic"  # user decision 2026-10-15; full_isotonic kept for comparison
 SUPPORT_WIDEN = 0.25
 
 
