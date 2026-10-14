@@ -1,0 +1,123 @@
+import json
+import subprocess
+import sys
+
+import numpy as np
+import pytest
+
+import sprayod
+from sprayod.cli import main
+from sprayod.domain import FLAG_SATURATED
+
+CAM = ["--half-angle", "10", "--diameter", "7", "--focal", "135", "--fnumber", "2.8", "--distance", "1230"]
+
+
+def _plvf_args(tmp_path, out="o"):
+    np.savez(tmp_path / "p.npz", plvf=np.full((2, 8, 8), 0.002, np.float32))
+    return ["correct", "--input-type", "plvf", "--input", str(tmp_path / "p.npz"), "--key", "plvf",
+            "--plvf-unit", "mm", "--q-ext", "auto", *CAM, "--out", str(tmp_path / out)]
+
+
+def test_cli_plvf_end_to_end(tmp_path):
+    np.savez(tmp_path / "p.npz", plvf=np.full((2, 8, 8), 0.002, np.float32))
+    rc = main(["correct", "--input-type", "plvf", "--input", str(tmp_path / "p.npz"), "--key", "plvf",
+               "--plvf-unit", "mm", "--q-ext", "auto", "--half-angle", "10", "--diameter", "7",
+               "--focal", "135", "--fnumber", "2.8", "--distance", "1230", "--out", str(tmp_path / "o")])
+    assert rc == 0
+    meta = json.loads((tmp_path / "o" / "metadata.json").read_text())
+    assert meta["camera"]["n_eq"] == pytest.approx(2.8) and meta["half_angle_deg"] == 10
+    with np.load(tmp_path / "o" / "tau_true.npz") as z:
+        assert z["tau_true"].shape == (2, 8, 8)
+    assert (tmp_path / "o" / "plvf_true.npz").exists()
+    for name in ("flags.npz", "preview.png", "preview.gif"):
+        assert (tmp_path / "o" / name).exists()
+    assert meta["sprayod_version"] == sprayod.__version__
+    assert len(meta["model_sha256"]) == 64 and "flag_fraction" in meta and "warnings" in meta
+    assert meta["timestamp_utc"].endswith("+00:00") or meta["timestamp_utc"].endswith("Z")
+    assert "natural log" in meta["units"]
+    assert meta["arguments"]["plvf_unit"] == "mm"
+    assert not [p for p in (tmp_path / "o").iterdir() if p.name.startswith(".tmp")]
+
+
+@pytest.mark.parametrize("fmt,ext", [("tif", "tif"), ("mat", "mat")])
+def test_cli_formats(tmp_path, fmt, ext):
+    rc = main(_plvf_args(tmp_path) + ["--format", fmt])
+    assert rc == 0
+    assert (tmp_path / "o" / f"tau_true.{ext}").exists() and (tmp_path / "o" / f"flags.{ext}").exists()
+
+
+def test_cli_out_of_domain_exit_2(tmp_path, capsys):
+    args = _plvf_args(tmp_path)
+    args[args.index("--half-angle") + 1] = "35"
+    assert main(args) == 2
+    assert "0–30" in capsys.readouterr().err
+    assert not (tmp_path / "o").exists()
+
+
+def test_cli_rejects_angle_flag():
+    with pytest.raises(SystemExit):
+        main(["correct", "--angle", "10"])
+
+
+def test_cli_odmap_requires_base(tmp_path, capsys):
+    np.save(tmp_path / "od.npy", np.full((1, 4, 4), 0.5, np.float32))
+    args = ["correct", "--input-type", "odmap", "--input", str(tmp_path / "od.npy"), *CAM, "--out", str(tmp_path / "o")]
+    assert main(args) == 2
+    assert "--od-base" in capsys.readouterr().err
+    assert main(args + ["--od-base", "10"]) == 0
+
+
+def test_cli_plvf_requires_unit_and_raw_requires_i0(tmp_path, capsys):
+    args = _plvf_args(tmp_path)
+    i = args.index("--plvf-unit")
+    assert main(args[:i] + args[i + 2:]) == 2
+    assert "--plvf-unit" in capsys.readouterr().err
+    np.save(tmp_path / "I.npy", np.full((1, 4, 4), 1000.0, np.float32))
+    assert main(["correct", "--input-type", "raw", "--input", str(tmp_path / "I.npy"), *CAM,
+                 "--out", str(tmp_path / "o2")]) == 2
+    assert "--i0" in capsys.readouterr().err
+
+
+def test_cli_missing_file_exit_2(tmp_path, capsys):
+    args = ["correct", "--input-type", "odmap", "--od-base", "e", "--input", str(tmp_path / "nope.npy"), *CAM,
+            "--out", str(tmp_path / "o")]
+    assert main(args) == 2
+    assert capsys.readouterr().err
+
+
+def test_cli_bad_camera_exit_2(tmp_path, capsys):
+    args = _plvf_args(tmp_path)
+    args[args.index("--fnumber") + 1] = "-1"
+    assert main(args) == 2
+
+
+def test_cli_raw_saturation_flag(tmp_path):
+    I = np.full((3, 4, 4), 1000.0, np.float32)
+    I0 = np.full((4, 4), 4000.0, np.float32)
+    I0[1, 2] = 4095
+    np.save(tmp_path / "I.npy", I)
+    np.save(tmp_path / "I0.npy", I0)
+    rc = main(["correct", "--input-type", "raw", "--input", str(tmp_path / "I.npy"), "--i0", str(tmp_path / "I0.npy"),
+               "--saturation", "4095", *CAM, "--out", str(tmp_path / "o")])
+    assert rc == 0
+    with np.load(tmp_path / "o" / "flags.npz") as z:
+        f = z["flags"]
+    assert (f[:, 1, 2] & FLAG_SATURATED).all()
+    assert np.count_nonzero(f & FLAG_SATURATED) == 3
+    assert not (tmp_path / "o" / "plvf_true.npz").exists()
+
+
+def test_cli_raw_roi_mode(tmp_path):
+    np.save(tmp_path / "I.npy", np.full((3, 6, 6), 1000.0, np.float32))
+    np.save(tmp_path / "I0.npy", np.full((6, 6), 4000.0, np.float32))
+    rc = main(["correct", "--input-type", "raw", "--input", str(tmp_path / "I.npy"), "--i0", str(tmp_path / "I0.npy"),
+               "--roi", "1:4,2:5", *CAM, "--out", str(tmp_path / "o")])
+    assert rc == 0
+    with np.load(tmp_path / "o" / "tau_true.npz") as z:
+        assert z["tau_true"].shape == (3,)
+    assert (tmp_path / "o" / "preview.png").exists()
+
+
+def test_console_script_module_runs():
+    r = subprocess.run([sys.executable, "-m", "sprayod.cli", "correct", "--angle", "10"], capture_output=True, text=True)
+    assert r.returncode == 2

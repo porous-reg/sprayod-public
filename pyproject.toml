@@ -12,7 +12,7 @@ license = { text = "MIT" }
 authors = [{ name = "KAIST FTPL" }]
 dependencies = [
     "numpy", "scipy", "pandas", "lightgbm", "miepython",
-    "tifffile", "h5py", "matplotlib", "Pillow",
+    "tifffile", "h5py", "matplotlib", "Pillow", "imageio",
 ]
 
 [project.optional-dependencies]
