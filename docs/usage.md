@@ -99,6 +99,8 @@ The tool writes these files to `--out`. `--format` selects `npz`, `tif` or `mat`
 | `metadata.json` | Arguments, camera, Q_ext, warnings, `flag_fraction`, model hash, time. |
 | `preview.png`, `preview.gif` | Display only. Use the arrays for quantitative work. |
 
+If `--out` already has results from an earlier run, the tool replaces them. It also deletes the earlier output files that this run does not write (for example `plvf_true.*`, `preview.gif`, or arrays in a different `--format`). It does not touch other files in the folder.
+
 ## Engine
 
 The engine is a 4-D lookup table. It is built from the hybrid machine-learning model. It is monotone in the measured OD. The interpolation uses numpy only. The measured time was 6.2 s for 1e8 pixels. This was one run on the author's desktop (16-thread CPU, Python 3.12) on 2026-10-15. Your time can differ.

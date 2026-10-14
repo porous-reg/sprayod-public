@@ -149,3 +149,29 @@ def test_cli_records_png_folder_order(tmp_path):
     assert files["count"] == 3 and files["first"] == "f_1.png" and files["last"] == "f_10.png"
     assert files["names"] == ["f_1.png", "f_2.png", "f_10.png"]
     assert "input_files" in meta and "i0_files" not in meta
+
+
+def test_cli_rerun_into_same_out_removes_stale_outputs(tmp_path):
+    out = tmp_path / "o"
+    assert main(_plvf_args(tmp_path)) == 0
+    assert (out / "plvf_true.npz").exists() and (out / "preview.gif").exists()
+    np.save(tmp_path / "od.npy", np.full((2, 8, 8), 0.5, np.float32))
+    odmap = ["correct", "--input-type", "odmap", "--od-base", "e", "--input", str(tmp_path / "od.npy"), *CAM,
+             "--out", str(out)]
+    assert main(odmap) == 0
+    assert not list(out.glob("plvf_true.*"))
+    assert main(odmap + ["--format", "tif"]) == 0
+    names = sorted(p.name for p in out.iterdir())
+    assert names == ["flags.tif", "metadata.json", "preview.gif", "preview.png", "tau_true.tif"]
+
+
+def test_cli_rerun_roi_removes_stale_gif(tmp_path):
+    np.save(tmp_path / "I.npy", np.full((3, 6, 6), 1000.0, np.float32))
+    np.save(tmp_path / "I0.npy", np.full((6, 6), 4000.0, np.float32))
+    base = ["correct", "--input-type", "raw", "--input", str(tmp_path / "I.npy"), "--i0", str(tmp_path / "I0.npy"),
+            *CAM, "--out", str(tmp_path / "o")]
+    assert main(base) == 0 and (tmp_path / "o" / "preview.gif").exists()
+    (tmp_path / "o" / "notes.txt").write_text("user file")
+    assert main(base + ["--roi", "1:4,2:5"]) == 0
+    assert not (tmp_path / "o" / "preview.gif").exists()
+    assert (tmp_path / "o" / "notes.txt").exists()  # files that are not ours are kept

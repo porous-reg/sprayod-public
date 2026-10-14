@@ -12,6 +12,13 @@ import numpy as np
 from .engine import CorrectionResult
 
 _COLOR_MAX = 8.0  # fixed display scale for the GIF / preview (display only)
+_FORMATS = ("npz", "tif", "mat")
+# Every file name save_result can write. A re-run into the same folder removes
+# the ones that are not part of the new set, so the folder is never a mix of runs.
+KNOWN_OUTPUTS = frozenset(
+    [f"{stem}.{ext}" for stem in ("tau_true", "flags", "plvf_true") for ext in _FORMATS]
+    + ["metadata.json", "preview.png", "preview.gif"]
+)
 
 
 def _write_array(path: Path, name: str, arr: np.ndarray, fmt: str) -> None:
@@ -89,7 +96,9 @@ def save_result(
     """Write tau_true, flags, [plvf_true], metadata.json, preview.png, [preview.gif].
 
     Everything is written to temp names first and moved into place at the end,
-    so a failure never leaves a half-written result set. ``tau_meas`` (optional)
+    so a failure never leaves a half-written result set. After the move, known
+    output files from an earlier run (KNOWN_OUTPUTS) that are not part of this
+    set are deleted; other files in ``out_dir`` are not touched. ``tau_meas`` (optional)
     adds the measured panel to preview.png. The GIF is only made for pixel
     (3-D) results; ROI-mode results (1-D) get a line-plot preview.
     """
@@ -119,4 +128,7 @@ def save_result(
         for tmp, _ in staged:
             tmp.unlink(missing_ok=True)
         raise
+    written = {final.name for _, final in staged}
+    for name in sorted(KNOWN_OUTPUTS - written):
+        (out_dir / name).unlink(missing_ok=True)
     return [final for _, final in staged]
