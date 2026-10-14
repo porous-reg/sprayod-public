@@ -1,5 +1,57 @@
 # sprayod
 
-sprayod corrects the multiple-scattering bias in spray optical depth measured with a diffuser-based extinction setup. It maps the measured optical depth, diffuser half-angle, f-stop and droplet diameter to the true optical depth.
+sprayod corrects the multiple-scattering bias in spray optical depth (OD). It maps the measured OD, the diffuser half-angle, the equivalent F-stop and the droplet diameter to the true OD.
 
-Install: `pip install -e .`
+## Important limits
+
+- The correction is simulation-based. It comes from Monte Carlo simulations of uniform media.
+- This package makes no claim of absolute accuracy against experiments.
+- Applying the model pixel by pixel to a non-uniform spray is an approximation.
+- The diffuser angle is the HALF angle. A diffuser with a 20 deg full angle needs `--half-angle 10`.
+
+## Install
+
+```
+pip install -e .
+```
+
+Python 3.10 or newer is required. The correction itself uses numpy only at run time.
+
+## Quick start
+
+```
+sprayod correct --input-type raw --input frames.npz --key frames --i0 i0.npz --i0-key i0 \
+    --half-angle 10 --diameter 7 --focal 135 --fnumber 2.8 --distance 1230 --out result
+```
+
+Input types: `raw` (I and I0 images), `odmap` (OD maps, you give the log base), `plvf` (projected liquid volume fraction). See [docs/usage.md](docs/usage.md) for all options, outputs and flag bits.
+
+A synthetic example is in `examples/make_synthetic_raw.py`. Its data are labeled "SYNTHETIC - not measurement data".
+
+## Validity domain
+
+| Parameter | Range |
+|---|---|
+| Diffuser half-angle | 0 to 30 deg |
+| Equivalent F-stop (N_eq) | 1 to 8 |
+| Droplet diameter | 2.5 to 21.5 um |
+| Wavelength / refractive index | 525 nm / 1.395 (warning if different) |
+
+A condition outside this domain stops with an error. A pixel outside the supported measured-OD range gets flag bit 1.
+
+## Engine
+
+The engine is a 4-D lookup table (LUT). It is built from the hybrid machine-learning model. It is monotone in the measured OD. The runtime uses numpy only. 1e8 pixels take about 6 s.
+
+V1 holdout results:
+
+| Engine | RMSE | MAE |
+|---|---|---|
+| Hybrid model | 0.0871 | 0.0470 |
+| LUT | 0.0879 | 0.0480 |
+
+We chose the LUT variant and its acceptance threshold (1.025) after we saw the V1 holdout numbers. The LUT numbers are therefore not an untouched holdout estimate. See `docs/paper_notes.md`.
+
+## License
+
+MIT
