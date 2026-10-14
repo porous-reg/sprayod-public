@@ -125,6 +125,11 @@ def _run(a: argparse.Namespace) -> list[str]:
 
     q = q_user if q_user is not None else float(mie_q_ext(a.diameter, a.wavelength, a.n_particle))
     data = load_array(Path(a.input), a.key)
+    if roi is not None:
+        h, w = data.shape[-2:]
+        ys, xs = roi
+        if not (ys.stop <= h and xs.stop <= w):
+            raise _InputError(f"--roi {a.roi} exceeds the image size {h}x{w} (height x width)")
     sat = None
     if a.input_type == "raw":
         i0 = load_array(Path(a.i0), a.i0_key)

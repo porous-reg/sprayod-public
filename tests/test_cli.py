@@ -118,6 +118,17 @@ def test_cli_raw_roi_mode(tmp_path):
     assert (tmp_path / "o" / "preview.png").exists()
 
 
+@pytest.mark.parametrize("roi", ["100:600,0:6", "0:6,0:7", "6:8,0:6"])
+def test_cli_roi_exceeding_image_exit_2(tmp_path, capsys, roi):
+    np.save(tmp_path / "I.npy", np.full((3, 6, 6), 1000.0, np.float32))
+    np.save(tmp_path / "I0.npy", np.full((6, 6), 4000.0, np.float32))
+    rc = main(["correct", "--input-type", "raw", "--input", str(tmp_path / "I.npy"), "--i0", str(tmp_path / "I0.npy"),
+               "--roi", roi, *CAM, "--out", str(tmp_path / "o")])
+    assert rc == 2
+    assert "6x6" in capsys.readouterr().err
+    assert not (tmp_path / "o").exists()
+
+
 def test_console_script_module_runs():
     r = subprocess.run([sys.executable, "-m", "sprayod.cli", "correct", "--angle", "10"], capture_output=True, text=True)
     assert r.returncode == 2
