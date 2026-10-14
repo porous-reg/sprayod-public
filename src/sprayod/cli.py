@@ -15,6 +15,7 @@ from .domain import FLAG_SATURATED, Condition, DomainError
 from .engine import Corrector
 from .export import save_result
 from .io import load_array, load_odmap, od_from_raw, plvf_from_tau, tau_from_plvf
+from .io.formats import file_list_summary, png_folder_files
 from .mie import q_ext as mie_q_ext
 
 
@@ -165,6 +166,9 @@ def _run(a: argparse.Namespace) -> list[str]:
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "units": "tau = -ln(I/I0), natural log",
     }
+    for name, path in (("input", a.input), ("i0", a.i0), ("dark", a.dark)):
+        if path is not None and Path(path).is_dir():  # PNG folder: record the frame order used
+            meta[f"{name}_files"] = file_list_summary(png_folder_files(Path(path)))
     save_result(Path(a.out), res, meta, a.format, plvf_true, tau_meas=tau_meas)
     return warnings
 

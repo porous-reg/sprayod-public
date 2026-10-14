@@ -67,3 +67,24 @@ def test_load_array_bad_key_and_ext(tmp_path):
     (tmp_path / "x.xyz").write_text("hi")
     with pytest.raises(ValueError, match="xyz"):
         load_array(tmp_path / "x.xyz")
+
+
+def test_png_folder_natural_sort(tmp_path):
+    from sprayod.io.formats import png_folder_files
+
+    d = tmp_path / "pngs"; d.mkdir()
+    names = ["f_10.png", "f_2.png", "f_1.png", "f_100.png"]
+    for name in names:
+        Image.fromarray(np.full((2, 2), int(name[2:-4]), dtype=np.uint8)).save(d / name)
+    assert [p.name for p in png_folder_files(d)] == ["f_1.png", "f_2.png", "f_10.png", "f_100.png"]
+    out = load_array(d)
+    assert out[:, 0, 0].tolist() == [1, 2, 10, 100]
+
+
+def test_png_folder_rejects_palette(tmp_path):
+    d = tmp_path / "pngs"; d.mkdir()
+    Image.fromarray(np.zeros((2, 2), np.uint8)).convert("P").save(d / "a.png")
+    with Image.open(d / "a.png") as im:
+        assert im.mode == "P"
+    with pytest.raises(ValueError, match="palette"):
+        load_array(d)

@@ -1,9 +1,12 @@
 """Array file loaders (all return float32)."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import numpy as np
+
+_NAMES_LISTED_MAX = 50  # file_list_summary lists every name up to this count
 
 
 def _pick(keys: list[str], key: str | None, path: Path) -> str:
@@ -36,15 +39,40 @@ def _load_mat(path: Path, key: str | None) -> np.ndarray:
     return np.asarray(m[_pick(names, key, path)])
 
 
+def _natural_key(name: str) -> tuple:
+    """Sort key that compares the digit runs as integers: f_2 < f_10."""
+    parts = re.split(r"(\d+)", name.lower())
+    return tuple(int(p) if i % 2 else p for i, p in enumerate(parts)), name
+
+
+def png_folder_files(path: Path) -> list[Path]:
+    """The .png files in ``path`` in natural order (f_2.png before f_10.png)."""
+    return sorted(Path(path).glob("*.png"), key=lambda f: _natural_key(f.name))
+
+
+def file_list_summary(files: list[Path]) -> dict:
+    """count, first and last file name; all names too when there are not many."""
+    names = [f.name for f in files]
+    out = {"count": len(names), "first": names[0] if names else None, "last": names[-1] if names else None}
+    if len(names) <= _NAMES_LISTED_MAX:
+        out["names"] = names
+    return out
+
+
 def _load_png_folder(path: Path) -> np.ndarray:
     from PIL import Image
 
-    files = sorted(path.glob("*.png"))
+    files = png_folder_files(path)
     if not files:
         raise ValueError(f"{path}: no .png files found")
     frames = []
     for f in files:
         with Image.open(f) as im:
+            if im.mode in ("P", "PA"):
+                raise ValueError(
+                    f"{f.name}: palette (mode {im.mode}) PNG holds color-table indices, not intensities; "
+                    "save the frames as grayscale PNG"
+                )
             a = np.asarray(im)
         if a.ndim != 2:
             raise ValueError(f"{f.name}: expected grayscale PNG, got shape {a.shape}")
@@ -58,9 +86,10 @@ def load_array(path: Path, key: str | None = None) -> np.ndarray:
     """Load an array as float32.
 
     Supported: .npy; .npz (key); .tif/.tiff stacks; .mat v5 (scipy) and v7.3
-    (h5py; axes reversed to MATLAB order); a folder of .png sorted by name
-    (grayscale -> (n, H, W)). If ``key`` is missing for npz/mat, a ValueError
-    lists the available keys (a single-variable file needs no key).
+    (h5py; axes reversed to MATLAB order); a folder of grayscale .png in
+    natural name order (f_2 before f_10) -> (n, H, W); palette PNGs are
+    refused. If ``key`` is missing for npz/mat, a ValueError lists the
+    available keys (a single-variable file needs no key).
     """
     path = Path(path)
     if path.is_dir():

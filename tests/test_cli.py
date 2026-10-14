@@ -132,3 +132,20 @@ def test_cli_roi_exceeding_image_exit_2(tmp_path, capsys, roi):
 def test_console_script_module_runs():
     r = subprocess.run([sys.executable, "-m", "sprayod.cli", "correct", "--angle", "10"], capture_output=True, text=True)
     assert r.returncode == 2
+
+
+def test_cli_records_png_folder_order(tmp_path):
+    from PIL import Image
+
+    d = tmp_path / "pngs"; d.mkdir()
+    for i in (10, 2, 1):
+        Image.fromarray(np.full((4, 4), 100 + i, dtype=np.uint8)).save(d / f"f_{i}.png")
+    np.save(tmp_path / "I0.npy", np.full((4, 4), 200.0, np.float32))
+    rc = main(["correct", "--input-type", "raw", "--input", str(d), "--i0", str(tmp_path / "I0.npy"),
+               *CAM, "--out", str(tmp_path / "o")])
+    assert rc == 0
+    meta = json.loads((tmp_path / "o" / "metadata.json").read_text())
+    files = meta["input_files"]
+    assert files["count"] == 3 and files["first"] == "f_1.png" and files["last"] == "f_10.png"
+    assert files["names"] == ["f_1.png", "f_2.png", "f_10.png"]
+    assert "input_files" in meta and "i0_files" not in meta

@@ -85,6 +85,8 @@ sprayod correct --input-type plvf --input plvf.npz --key plvf --plvf-unit mm --q
 
 Supported: `.npz` (use `--key` if the file has more than one array), `.mat` (v5 and v7.3), `.tif`, and a folder of PNG files. Arrays have shape (frames, H, W) or (H, W).
 
+PNG folder: the tool reads the `.png` files in natural name order (`f_2.png` before `f_10.png`). It records the order in `metadata.json` (`input_files`: count, first, last, and all names up to 50 files). The PNG files must be grayscale. The tool refuses palette (indexed-color) PNG files, because their values are color-table indices, not intensities.
+
 ## Outputs
 
 The tool writes these files to `--out`. `--format` selects `npz`, `tif` or `mat` for the arrays.
