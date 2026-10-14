@@ -61,6 +61,7 @@ sprayod correct --input-type raw --input frames.npz --key frames --i0 i0.npz --i
 - OD = -ln((I - dark) / (I0 - dark)). The log is natural.
 - With `--roi`, the tool gives one OD per frame from the ROI means.
 - `--saturation LEVEL` flags pixels where I0 is at or above LEVEL (bit 4).
+- I0 (and dark) can be one image or a stack. A stack with the same frame count as I is used frame by frame. A stack with a different frame count is averaged to one image, and `metadata.json` records `i0_frames_averaged` (or `dark_frames_averaged`). With `--saturation`, a pixel is flagged if it is saturated in any I0 frame.
 
 ### odmap (OD maps)
 
@@ -78,12 +79,15 @@ sprayod correct --input-type plvf --input plvf.npz --key plvf --plvf-unit mm --q
 
 - You must give `--plvf-unit mm` or `um`.
 - The tool converts PLVF to OD with the droplet diameter and the extinction efficiency Q_ext. `--q-ext auto` computes Q_ext with Mie theory (525 nm, n = 1.395). You can give a number instead.
+- Give the same Q_ext that was used to make the PLVF file. Otherwise the OD is wrong by the ratio of the two values. `auto` is the Mie value for 525 nm and n = 1.395 (the default `--wavelength` and `--n-particle`).
 - The output also has the corrected PLVF (`plvf_true`).
 - PLVF is processed data. Re-deriving OD from PLVF uses the Mie and fixed-diameter assumption (7 um in the paper). Treat the result as a relative demonstration. It is not a validation.
 
 ## Input files
 
-Supported: `.npz` (use `--key` if the file has more than one array), `.mat` (v5 and v7.3), `.tif`, and a folder of PNG files. Arrays have shape (frames, H, W) or (H, W).
+`--wavelength` and `--n-particle` must be finite numbers above 0. A numeric `--q-ext` must also be a finite number above 0.
+
+Supported: `.npz` (use `--key` if the file has more than one array), `.mat` (v5 and v7.3), `.tif`, and a folder of PNG files. Arrays must have shape (frames, H, W) or (H, W). A 2-D array is one frame. Other shapes give an error.
 
 PNG folder: the tool reads the `.png` files in natural name order (`f_2.png` before `f_10.png`). It records the order in `metadata.json` (`input_files`: count, first, last, and all names up to 50 files). The PNG files must be grayscale. The tool refuses palette (indexed-color) PNG files, because their values are color-table indices, not intensities.
 
@@ -96,7 +100,7 @@ The tool writes these files to `--out`. `--format` selects `npz`, `tif` or `mat`
 | `tau_true` | Corrected OD (natural log). |
 | `plvf_true` | Corrected PLVF (plvf input only). |
 | `flags` | Flag bits per pixel. |
-| `metadata.json` | Arguments, camera, Q_ext, warnings, `flag_fraction`, model hash, time. |
+| `metadata.json` | Arguments, camera, Q_ext, warnings, `flag_fraction`, hashes of the table (`model_sha256`) and of the model card (`card_sha256`), PNG file order, time. |
 | `preview.png`, `preview.gif` | Display only. Use the arrays for quantitative work. |
 
 If `--out` already has results from an earlier run, the tool replaces them. It also deletes the earlier output files that this run does not write (for example `plvf_true.*`, `preview.gif`, or arrays in a different `--format`). It does not touch other files in the folder.

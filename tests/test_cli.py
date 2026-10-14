@@ -175,3 +175,96 @@ def test_cli_rerun_roi_removes_stale_gif(tmp_path):
     assert main(base + ["--roi", "1:4,2:5"]) == 0
     assert not (tmp_path / "o" / "preview.gif").exists()
     assert (tmp_path / "o" / "notes.txt").exists()  # files that are not ours are kept
+
+
+def test_cli_metadata_has_card_sha256(tmp_path):
+    import hashlib
+    from importlib import resources
+
+    assert main(_plvf_args(tmp_path)) == 0
+    meta = json.loads((tmp_path / "o" / "metadata.json").read_text())
+    card = resources.files("sprayod.models").joinpath("model_card.json").read_bytes()
+    assert meta["card_sha256"] == hashlib.sha256(card).hexdigest()
+
+
+def _raw_args(tmp_path, I, I0, *extra):
+    np.save(tmp_path / "I.npy", np.asarray(I, np.float32))
+    np.save(tmp_path / "I0.npy", np.asarray(I0, np.float32))
+    return ["correct", "--input-type", "raw", "--input", str(tmp_path / "I.npy"), "--i0", str(tmp_path / "I0.npy"),
+            *extra, *CAM, "--out", str(tmp_path / "o")]
+
+
+def test_cli_i0_stack_with_other_frame_count_is_averaged(tmp_path):
+    I = np.full((3, 4, 4), 1000.0)
+    I0 = np.stack([np.full((4, 4), v) for v in (1000.0, 2000.0, 3000.0, 4000.0)])  # mean 2500
+    I0[0, 1, 1] = 4095.0
+    assert main(_raw_args(tmp_path, I, I0, "--saturation", "4095")) == 0
+    meta = json.loads((tmp_path / "o" / "metadata.json").read_text())
+    assert meta["i0_frames_averaged"] == 4
+    with np.load(tmp_path / "o" / "flags.npz") as z:
+        f = z["flags"]
+    assert (f[:, 1, 1] & FLAG_SATURATED).all()  # saturated in any I0 frame
+    assert np.count_nonzero(f & FLAG_SATURATED) == 3
+
+
+def test_cli_i0_averaged_values_and_dark_stack(tmp_path):
+    from sprayod.io import od_from_raw
+
+    I = np.full((3, 4, 4), 1000.0)
+    I0 = np.stack([np.full((4, 4), v) for v in (2000.0, 3000.0)])
+    dark = np.stack([np.full((4, 4), v) for v in (10.0, 20.0, 30.0, 40.0, 50.0)])  # mean 30
+    np.save(tmp_path / "D.npy", dark.astype(np.float32))
+    assert main(_raw_args(tmp_path, I, I0, "--dark", str(tmp_path / "D.npy"))) == 0
+    meta = json.loads((tmp_path / "o" / "metadata.json").read_text())
+    assert meta["i0_frames_averaged"] == 2 and meta["dark_frames_averaged"] == 5
+    with np.load(tmp_path / "o" / "tau_true.npz") as z:
+        got = z["tau_true"]
+    from sprayod.engine import Corrector
+    from sprayod.domain import Condition
+
+    tau_meas = np.full((3, 4, 4), -np.log((1000.0 - 30.0) / (2500.0 - 30.0)), np.float32)
+    want = Corrector().correct(tau_meas, Condition(10, 2.8, 7.0)).tau_true
+    np.testing.assert_allclose(got, want, rtol=1e-5)
+
+
+def test_cli_i0_stack_same_frame_count_is_per_frame(tmp_path):
+    I = np.full((3, 4, 4), 1000.0)
+    I0 = np.stack([np.full((4, 4), v) for v in (2000.0, 3000.0, 4000.0)])
+    assert main(_raw_args(tmp_path, I, I0)) == 0
+    meta = json.loads((tmp_path / "o" / "metadata.json").read_text())
+    assert "i0_frames_averaged" not in meta
+    with np.load(tmp_path / "o" / "tau_true.npz") as z:
+        t = z["tau_true"]
+    assert t[0, 0, 0] < t[1, 0, 0] < t[2, 0, 0]
+
+
+@pytest.mark.parametrize("flag,value", [
+    ("--wavelength", "0"), ("--wavelength", "-525"), ("--wavelength", "nan"), ("--wavelength", "inf"),
+    ("--n-particle", "0"), ("--n-particle", "-1.3"), ("--n-particle", "nan"),
+    ("--q-ext", "inf"), ("--q-ext", "nan"), ("--q-ext", "0"), ("--q-ext", "-2"),
+])
+def test_cli_rejects_bad_optics_numbers(tmp_path, capsys, flag, value):
+    args = _plvf_args(tmp_path)
+    if flag == "--q-ext":
+        args[args.index("--q-ext") + 1] = value
+    else:
+        args += [flag, value]
+    assert main(args) == 2
+    err = capsys.readouterr().err
+    assert flag in err and "Traceback" not in err
+    assert not (tmp_path / "o").exists()
+
+
+@pytest.mark.parametrize("shape", [(5,), (2, 3, 8, 8)])
+def test_cli_rejects_bad_input_ndim(tmp_path, capsys, shape):
+    np.save(tmp_path / "od.npy", np.full(shape, 0.5, np.float32))
+    args = ["correct", "--input-type", "odmap", "--od-base", "e", "--input", str(tmp_path / "od.npy"), *CAM,
+            "--out", str(tmp_path / "o")]
+    assert main(args) == 2
+    assert "2-D" in capsys.readouterr().err
+    assert not (tmp_path / "o").exists()
+
+
+def test_cli_rejects_bad_i0_ndim(tmp_path, capsys):
+    assert main(_raw_args(tmp_path, np.full((2, 4, 4), 1000.0), np.full((1, 2, 4, 4), 4000.0))) == 2
+    assert "--i0" in capsys.readouterr().err

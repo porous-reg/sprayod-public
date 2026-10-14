@@ -26,8 +26,10 @@ class Corrector:
     def __init__(self, model_dir: Path | None = None):
         root = resources.files("sprayod.models") if model_dir is None else Path(model_dir)
         lut_path = root.joinpath("lut.npz")
-        card = json.loads(root.joinpath("model_card.json").read_text(encoding="utf-8"))
+        card_bytes = root.joinpath("model_card.json").read_bytes()
+        card = json.loads(card_bytes.decode("utf-8"))
         self.model_sha256 = hashlib.sha256(lut_path.read_bytes()).hexdigest()
+        self.card_sha256 = hashlib.sha256(card_bytes).hexdigest()  # the card holds the support used for flags
         with resources.as_file(lut_path) as p:
             self.lut = Lut.load(p)
         self.domain = Domain.from_card(card)

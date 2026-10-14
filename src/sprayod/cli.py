@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -85,14 +86,17 @@ def _validate(a: argparse.Namespace) -> float | None:
         for flag, v in (("--i0", a.i0), ("--dark", a.dark), ("--roi", a.roi), ("--saturation", a.saturation)):
             if v is not None:
                 raise _InputError(f"{flag} is only valid for --input-type raw")
+    for flag, v in (("--wavelength", a.wavelength), ("--n-particle", a.n_particle)):
+        if not (math.isfinite(v) and v > 0):
+            raise _InputError(f"{flag} must be a finite number > 0, got {v}")
     if a.q_ext == "auto":
         return None
     try:
         q = float(a.q_ext)
     except ValueError:
         raise _InputError(f"--q-ext must be a number or 'auto', got {a.q_ext!r}") from None
-    if not q > 0:
-        raise _InputError("--q-ext must be positive")
+    if not (math.isfinite(q) and q > 0):
+        raise _InputError(f"--q-ext must be a finite number > 0, got {a.q_ext!r}")
     return q
 
 
@@ -106,6 +110,25 @@ def _saturation_mask(i0: np.ndarray, level: float, tau_shape: tuple, roi) -> np.
         return np.broadcast_to(sat, tau_shape)
     sat = np.broadcast_to(sat, (tau_shape[0],) + sat.shape[-2:])
     return sat[(slice(None), *roi)].any(axis=(1, 2))
+
+
+def _load_frames(path: str, key: str | None, flag: str) -> np.ndarray:
+    """Load a 2-D image or a 3-D stack (frames, H, W); other shapes are an input error."""
+    arr = load_array(Path(path), key)
+    if arr.ndim not in (2, 3):
+        raise _InputError(f"{flag} must be a 2-D image or a 3-D stack (frames, H, W), got shape {arr.shape}")
+    return arr
+
+
+def _average_stack(arr: np.ndarray, n: int) -> tuple[np.ndarray, int | None]:
+    """A (m, H, W) reference stack with m != n frames (m > 1) is averaged to one (H, W) frame.
+
+    Returns (array, m) when averaged, else (array, None). With m == n the
+    stack is kept and used frame by frame.
+    """
+    if arr.ndim == 3 and arr.shape[0] not in (1, n):
+        return arr.mean(axis=0, dtype=np.float64).astype(np.float32), arr.shape[0]
+    return arr, None
 
 
 def _run(a: argparse.Namespace) -> list[str]:
@@ -125,19 +148,30 @@ def _run(a: argparse.Namespace) -> list[str]:
     warnings = d.warnings(a.wavelength, a.n_particle)
 
     q = q_user if q_user is not None else float(mie_q_ext(a.diameter, a.wavelength, a.n_particle))
-    data = load_array(Path(a.input), a.key)
+    data = _load_frames(a.input, a.key, "--input")
     if roi is not None:
         h, w = data.shape[-2:]
         ys, xs = roi
         if not (ys.stop <= h and xs.stop <= w):
             raise _InputError(f"--roi {a.roi} exceeds the image size {h}x{w} (height x width)")
     sat = None
+    averaged: dict[str, int] = {}
     if a.input_type == "raw":
-        i0 = load_array(Path(a.i0), a.i0_key)
-        dark = load_array(Path(a.dark), a.dark_key) if a.dark else None
+        n = data.shape[0] if data.ndim == 3 else 1
+        i0_in = _load_frames(a.i0, a.i0_key, "--i0")
+        i0, m = _average_stack(i0_in, n)
+        if m is not None:
+            averaged["i0_frames_averaged"] = m
+        dark = None
+        if a.dark:
+            dark, m = _average_stack(_load_frames(a.dark, a.dark_key, "--dark"), n)
+            if m is not None:
+                averaged["dark_frames_averaged"] = m
         tau_meas, _ = od_from_raw(data, i0, dark, roi)
         if a.saturation is not None:
-            sat = _saturation_mask(i0, a.saturation, tau_meas.shape, roi)
+            # an averaged I0 hides one saturated frame, so test every I0 frame
+            sat_i0 = i0_in.max(axis=0) if "i0_frames_averaged" in averaged else i0
+            sat = _saturation_mask(sat_i0, a.saturation, tau_meas.shape, roi)
     elif a.input_type == "odmap":
         tau_meas = load_odmap(data, a.od_base)
     else:
@@ -163,6 +197,8 @@ def _run(a: argparse.Namespace) -> list[str]:
         "flag_fraction": res.flag_fraction,
         "sprayod_version": sprayod.__version__,
         "model_sha256": corrector.model_sha256,
+        "card_sha256": corrector.card_sha256,
+        **averaged,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "units": "tau = -ln(I/I0), natural log",
     }
