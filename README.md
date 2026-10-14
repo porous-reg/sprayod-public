@@ -15,7 +15,7 @@ sprayod corrects the multiple-scattering bias in spray optical depth (OD). It ma
 pip install -e .
 ```
 
-Python 3.10 or newer is required. The correction itself uses numpy only at run time.
+Python 3.10 or newer is required. The correction engine itself (LUT interpolation) uses numpy only. The package needs scipy, pandas, lightgbm, miepython, tifffile, h5py, matplotlib, Pillow and imageio for domain lookup, Mie, file I/O and previews. It does not need PyTorch or scikit-learn.
 
 ## Quick start
 
@@ -41,7 +41,7 @@ A condition outside this domain stops with an error. A pixel outside the support
 
 ## Engine
 
-The engine is a 4-D lookup table (LUT). It is built from the hybrid machine-learning model. It is monotone in the measured OD. The runtime uses numpy only. 1e8 pixels take about 6 s.
+The engine is a 4-D lookup table (LUT). It is built from the hybrid machine-learning model. It is monotone in the measured OD. The interpolation uses numpy only. The measured time was 6.2 s for 1e8 pixels. This was one run on the author's desktop (16-thread CPU, Python 3.12) on 2026-10-15. Your time can differ.
 
 V1 holdout results:
 
@@ -50,7 +50,7 @@ V1 holdout results:
 | Hybrid model | 0.0871 | 0.0470 |
 | LUT | 0.0879 | 0.0480 |
 
-We chose the LUT variant and its acceptance threshold (1.025) after we saw the V1 holdout numbers. The LUT numbers are therefore not an untouched holdout estimate. See `docs/paper_notes.md`.
+We chose the LUT variant and its acceptance threshold (1.025) after we saw the V1 holdout numbers. The LUT numbers are therefore not an untouched holdout estimate. See [docs/paper_notes.md](docs/paper_notes.md).
 
 ## License
 

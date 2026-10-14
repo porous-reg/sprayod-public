@@ -13,6 +13,8 @@ pip install -e .
 sprayod correct --help
 ```
 
+The correction engine itself (LUT interpolation) uses numpy only. The package needs scipy, pandas, lightgbm, miepython, tifffile, h5py, matplotlib, Pillow and imageio for domain lookup, Mie, file I/O and previews. It does not need PyTorch or scikit-learn.
+
 ## Camera and diffuser inputs
 
 | Option | Meaning |
@@ -97,9 +99,11 @@ The tool writes these files to `--out`. `--format` selects `npz`, `tif` or `mat`
 
 ## Engine
 
-The engine is a 4-D lookup table. It is built from the hybrid machine-learning model. It is monotone in the measured OD. The runtime needs numpy only. 1e8 pixels take about 6 s.
+The engine is a 4-D lookup table. It is built from the hybrid machine-learning model. It is monotone in the measured OD. The interpolation uses numpy only. The measured time was 6.2 s for 1e8 pixels. This was one run on the author's desktop (16-thread CPU, Python 3.12) on 2026-10-15. Your time can differ.
 
-V1 holdout: hybrid model RMSE 0.0871, MAE 0.0470. LUT RMSE 0.0879, MAE 0.0480. We chose the LUT variant and its 1.025 threshold after we saw the holdout numbers. See `paper_notes.md`.
+The table covers true OD from 0 to 8 (the training range). A measured OD above the supported range for the condition gets flag bit 1. Its corrected value is the table edge (up to 8). This value is not physical.
+
+V1 holdout: hybrid model RMSE 0.0871, MAE 0.0470. LUT RMSE 0.0879, MAE 0.0480. We chose the LUT variant and its 1.025 threshold after we saw the holdout numbers. See [paper_notes.md](paper_notes.md).
 
 ## Example: iso-octane ECN Spray G2 PLVF (400 frames)
 
@@ -111,14 +115,16 @@ sprayod correct --input-type plvf --input iso_octane_G2_primary_PLVF_all_400_fra
 
 - The input file is not in this repository. Its redistribution rights are not confirmed.
 - Outputs go to `examples/private`. Git ignores this folder.
-- The run took about 32 s for 400 frames of 512 x 512 pixels. `flag_fraction` was 0.0020.
+- The input file is private and not in this repository. You cannot reproduce this run from the repository alone.
+- The run took about 32 s for 400 frames of 512 x 512 pixels. This was one run on the author's desktop (16-thread CPU, Python 3.12) on 2026-10-15.
+- `flag_fraction` was 0.0020. This is the fraction of ALL pixels (most pixels are background).
 - The PLVF unit is mm (= mm3/mm2). The droplet diameter (7 um) and the diffuser half angle (10 deg) are assumptions.
-- The frames at the start of injection have OD above the supported range in some pixels (bit 1). The corrected OD saturates at 8 there.
+- Early frames (36 and 53) have 11 to 19 percent of the spray pixels flagged (measured OD above the supported range). The corrected OD is at the table edge (up to 8) there. These pixels are not quantitative.
 
 ## Synthetic example
 
 ```
-python examples/make_synthetic_raw.py examples/private/synth
+python examples/make_synthetic_raw.py examples/private/synthetic
 ```
 
 The script writes labeled data: "SYNTHETIC - not measurement data". Use it to test the raw input type.

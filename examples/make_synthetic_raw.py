@@ -20,7 +20,7 @@ import numpy as np
 NOTE = "SYNTHETIC - not measurement data"
 
 
-def main(out_dir: str = "examples/synthetic") -> None:
+def main(out_dir: str = "examples/private/synthetic") -> None:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     n, size = 5, 96
