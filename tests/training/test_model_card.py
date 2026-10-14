@@ -3,6 +3,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from training.data import FEATURES
 
@@ -22,6 +23,7 @@ def test_model_card_and_lut():
 
 
 def test_card_metadata_and_golden():
+    """Card metadata and golden rows: in-sample regression fixture, not an accuracy claim."""
     card = json.loads((MODELS / "model_card.json").read_text())
     assert card["monotone_method"] == "support_isotonic" and card["tau_step"] == 0.01
     assert card["lut_accept_ratio"] == 1.025 and "paper_note" in card
@@ -34,3 +36,18 @@ def test_card_metadata_and_golden():
     with np.load(MODELS / "lut.npz") as z:
         pred = table_predict(z["true_od"], TABLE_AXES, g[FEATURES].to_numpy(float))
     assert np.allclose(pred, g["pred"], atol=1e-5)
+
+
+def test_export_fails_early_without_inputs(tmp_path, monkeypatch):
+    from training import export_lut
+
+    out = tmp_path / "models"
+    monkeypatch.setattr(export_lut, "RESULTS", tmp_path / "empty")
+    monkeypatch.setattr(export_lut, "DATA_CSV", tmp_path / "missing.csv")
+    monkeypatch.setattr(export_lut, "MODELS", out)
+    monkeypatch.setattr(export_lut, "GOLDEN", tmp_path / "data" / "golden_v1.csv")
+    with pytest.raises(FileNotFoundError) as e:
+        export_lut.main()
+    msg = str(e.value)
+    assert "training.lut_eval" in msg and "training.benchmark" in msg and "missing.csv" in msg
+    assert not out.exists() and not (tmp_path / "data").exists()

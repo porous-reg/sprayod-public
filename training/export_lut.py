@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import platform
 import time
 from pathlib import Path
@@ -49,8 +50,25 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def check_inputs() -> tuple[dict, dict]:
+    """Fail early with a clear message if gitignored inputs are missing; return (lut_eval, benchmark)."""
+    needs = [
+        (DATA_CSV, "the V1 dataset CSV (see training.data.DATA_CSV)"),
+        (RESULTS / "v1_lut_eval.json", "run `python -m training.lut_eval` first"),
+        (RESULTS / "v1_benchmark.json", "run `python -m training.benchmark` first"),
+    ]
+    missing = [f"{path}: {hint}" for path, hint in needs if not Path(path).is_file()]
+    if missing:
+        sep = chr(10) + "  "
+        raise FileNotFoundError("export_lut inputs missing:" + sep + sep.join(missing))
+    ev = json.loads((RESULTS / "v1_lut_eval.json").read_text(encoding="utf-8"))
+    bench = json.loads((RESULTS / "v1_benchmark.json").read_text(encoding="utf-8"))
+    return ev, bench
+
+
 def main() -> None:
     t0 = time.perf_counter()
+    ev, bench = check_inputs()
     df = load_dataset()
     log(f"Fitting hybrid on all {len(df)} rows (seed {SEED}) ...")
     model = fit_hybrid(df, SEED, log=log)
@@ -61,12 +79,6 @@ def main() -> None:
     table = make_monotone(raw, TABLE_AXES, sup, method=DEFAULT_MONOTONE).astype(np.float32)
     assert np.all(np.diff(table, axis=-1) >= 0)
 
-    MODELS.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(MODELS / "lut.npz", true_od=table,
-                        **{k: np.asarray(v, dtype=np.float64) for k, v in TABLE_AXES.items()})
-
-    ev = json.loads((RESULTS / "v1_lut_eval.json").read_text(encoding="utf-8"))
-    bench = json.loads((RESULTS / "v1_benchmark.json").read_text(encoding="utf-8"))
     card = {
         "engine": "lut",
         "features": FEATURES,
@@ -99,14 +111,22 @@ def main() -> None:
                      "pandas": pd.__version__, "lightgbm": lightgbm.__version__,
                      "scikit-learn": sklearn.__version__},
     }
-    (MODELS / "model_card.json").write_text(json.dumps(card, ensure_ascii=False, indent=1), encoding="utf-8")
-
     _, test = split_conditions(df)
     test = test.sort_values(FEATURES[:3], kind="stable").head(20)
     golden = test[FEATURES + [TARGET]].copy()
     golden["pred"] = table_predict(table, TABLE_AXES, golden[FEATURES].to_numpy(dtype=float))
+
+    # Everything computed; write temp files, then replace atomically.
+    MODELS.mkdir(parents=True, exist_ok=True)
     GOLDEN.parent.mkdir(parents=True, exist_ok=True)
-    golden.to_csv(GOLDEN, index=False)
+    tmp_npz, tmp_card, tmp_gold = MODELS / "lut.tmp.npz", MODELS / "model_card.tmp.json", GOLDEN.with_name("golden.tmp.csv")
+    np.savez_compressed(tmp_npz, true_od=table,
+                        **{k: np.asarray(v, dtype=np.float64) for k, v in TABLE_AXES.items()})
+    tmp_card.write_text(json.dumps(card, ensure_ascii=False, indent=1), encoding="utf-8")
+    golden.to_csv(tmp_gold, index=False)
+    os.replace(tmp_npz, MODELS / "lut.npz")
+    os.replace(tmp_card, MODELS / "model_card.json")
+    os.replace(tmp_gold, GOLDEN)
     size = (MODELS / "lut.npz").stat().st_size
     log(f"lut.npz {size / 1e6:.2f} MB; card + golden written; {time.perf_counter() - t0:.0f} s")
 
