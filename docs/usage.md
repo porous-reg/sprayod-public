@@ -42,7 +42,7 @@ Each output pixel has a flag value. The bits add up.
 
 | Bit | Meaning |
 |---|---|
-| 1 | Measured OD is outside the supported range for this condition. |
+| 1 | Measured OD is outside the supported range for this condition: above the upper bound, or more than 0.25 below the lower bound. Small negative OD from background noise (down to -0.25 for the current table) is not flagged. Its corrected value is about 0. |
 | 2 | Measured OD is NaN (for example, I is zero or negative). |
 | 4 | I0 pixel is saturated (raw input with `--saturation`). |
 

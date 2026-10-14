@@ -64,3 +64,15 @@ def test_speed_1e8_pixels(corrector):
     dt = time.perf_counter() - t
     print(f"SPEED_1E8 {dt:.1f} s")
     assert dt <= 120
+
+
+def test_small_negative_od_is_not_out_of_support(corrector):
+    from sprayod.domain import SUPPORT_LOWER_TOL
+
+    assert SUPPORT_LOWER_TOL == 0.25
+    cond = Condition(10, 2.8, 7.0)
+    lo, hi = corrector.domain.support(cond)
+    assert lo == pytest.approx(0.0)  # every card condition has measured_od_min 0
+    tau = np.array([[[-0.01, -0.2, -0.5, hi + 0.01, hi, lo - 0.25]]], np.float32)
+    f = corrector.correct(tau, cond).flags[0, 0] & FLAG_OUT_OF_SUPPORT
+    assert f.tolist() == [0, 0, FLAG_OUT_OF_SUPPORT, FLAG_OUT_OF_SUPPORT, 0, 0]

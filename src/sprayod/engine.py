@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .domain import FLAG_NAN, FLAG_OUT_OF_SUPPORT, Condition, Domain
+from .domain import FLAG_NAN, FLAG_OUT_OF_SUPPORT, SUPPORT_LOWER_TOL, Condition, Domain
 from .lut import Lut
 
 
@@ -49,7 +49,7 @@ class Corrector:
             nan = np.isnan(x)
             f = flags[s : s + chunk_frames]
             f[nan] |= FLAG_NAN
-            f[(x < lo) | (x > hi)] |= FLAG_OUT_OF_SUPPORT  # NaN compares False
+            f[(x < lo - SUPPORT_LOWER_TOL) | (x > hi)] |= FLAG_OUT_OF_SUPPORT  # NaN compares False
             out[s : s + chunk_frames] = np.interp(x, axis, curve)  # NaN in -> NaN out
             n_flagged += int(np.count_nonzero(f))
         frac = n_flagged / tau.size if tau.size else 0.0

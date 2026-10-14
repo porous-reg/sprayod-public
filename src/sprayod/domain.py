@@ -11,6 +11,13 @@ FLAG_OUT_OF_SUPPORT = 1
 FLAG_NAN = 2
 FLAG_SATURATED = 4
 
+# Tolerance below the lower measured-OD support bound before FLAG_OUT_OF_SUPPORT
+# is set. It equals the support widening used to build the table
+# (training/lut.py SUPPORT_WIDEN), so the table is fitted down to lo - 0.25.
+# Background noise gives small negative OD; it must not count as out of support.
+# The upper bound has no tolerance.
+SUPPORT_LOWER_TOL = 0.25
+
 _WAVELENGTH_NM = 525.0
 _N_PARTICLE = 1.395
 _WAVELENGTH_TOL_NM = 5.0
