@@ -1,0 +1,93 @@
+"""Validity domain of the model and measured-OD support lookup."""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
+
+FLAG_OUT_OF_SUPPORT = 1
+FLAG_NAN = 2
+FLAG_SATURATED = 4
+
+_WAVELENGTH_NM = 525.0
+_N_PARTICLE = 1.395
+_WAVELENGTH_TOL_NM = 5.0
+_N_PARTICLE_TOL = 0.02
+
+
+class DomainError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Condition:
+    half_angle_deg: float
+    n_eq: float
+    diameter_um: float
+
+
+class Domain:
+    def __init__(self, ranges: dict[str, tuple[float, float]], support: list[dict], simulation: dict | None = None):
+        self.ranges = ranges
+        self.simulation = simulation or {}
+        self._ha = ranges["diffuser_half_angle_deg"]
+        self._n = ranges["f_stop"]
+        self._d = ranges["droplet_diameter_um"]
+        pts = np.array(
+            [[s["diffuser_half_angle_deg"], s["f_stop"], s["droplet_diameter_um"]] for s in support], dtype=float
+        )
+        x = self._normalize(pts[:, 0], pts[:, 1], pts[:, 2])
+        lo = np.array([s["measured_od_min"] for s in support], dtype=float)
+        hi = np.array([s["measured_od_max"] for s in support], dtype=float)
+        self._lin = (LinearNDInterpolator(x, lo), LinearNDInterpolator(x, hi))
+        self._nn = (NearestNDInterpolator(x, lo), NearestNDInterpolator(x, hi))
+
+    @classmethod
+    def from_card(cls, card: dict) -> "Domain":
+        ranges = {k: (float(v[0]), float(v[1])) for k, v in card["feature_ranges"].items()}
+        return cls(ranges, card["support"], card.get("simulation"))
+
+    def _normalize(self, ha, n, d):
+        ha, n, d = np.asarray(ha, float), np.asarray(n, float), np.asarray(d, float)
+        return np.column_stack(
+            [
+                (ha - self._ha[0]) / (self._ha[1] - self._ha[0]),
+                (n - self._n[0]) / (self._n[1] - self._n[0]),
+                (np.log(d) - math.log(self._d[0])) / (math.log(self._d[1]) - math.log(self._d[0])),
+            ]
+        )
+
+    def check(self, cond: Condition) -> None:
+        for label, v, (lo, hi) in (
+            ("half_angle_deg", cond.half_angle_deg, self._ha),
+            ("n_eq (equivalent F-stop)", cond.n_eq, self._n),
+            ("diameter_um", cond.diameter_um, self._d),
+        ):
+            if not (lo <= v <= hi):  # also rejects NaN
+                raise DomainError(f"{label}={v} outside validated range [{lo}, {hi}]")
+
+    def support(self, cond: Condition) -> tuple[float, float]:
+        q = self._normalize([cond.half_angle_deg], [cond.n_eq], [cond.diameter_um])
+        out = []
+        for lin, nn in zip(self._lin, self._nn):
+            v = float(lin(q)[0])
+            if math.isnan(v):
+                v = float(nn(q)[0])
+            out.append(v)
+        return out[0], out[1]
+
+    def warnings(self, wavelength_nm: float | None, n_particle: float | None) -> list[str]:
+        w = []
+        if wavelength_nm is not None and abs(wavelength_nm - _WAVELENGTH_NM) > _WAVELENGTH_TOL_NM:
+            w.append(
+                f"wavelength {wavelength_nm} nm differs from the simulated {_WAVELENGTH_NM:g} nm "
+                f"by more than {_WAVELENGTH_TOL_NM:g} nm; correction may be biased"
+            )
+        if n_particle is not None and abs(n_particle - _N_PARTICLE) > _N_PARTICLE_TOL:
+            w.append(
+                f"particle refractive index {n_particle} differs from the simulated {_N_PARTICLE} "
+                f"by more than {_N_PARTICLE_TOL}; correction may be biased"
+            )
+        return w
