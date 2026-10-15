@@ -46,8 +46,19 @@ _NUMERIC = ("half_angle", "diameter", "focal", "fnumber", "distance", "magnifica
             "saturation", "wavelength", "n_particle")
 
 
+_PATHS = ("input", "i0", "dark", "out_dir")
+
+
 def _blank(v) -> bool:
     return v is None or (isinstance(v, str) and not v.strip())
+
+
+def clean_path(v) -> str:
+    """Path text without surrounding spaces and double quotes.
+
+    Windows "Copy as path" pastes the path with the quotes around it.
+    """
+    return "" if v is None else str(v).strip().strip('"').strip()
 
 
 def _num(label: str, v, problems: list[str]) -> float | None:
@@ -106,7 +117,8 @@ class FormState:
         if self.input_type not in ("raw", "odmap", "plvf"):
             problems.append(f"{LABELS['input_type']}: must be raw, odmap or plvf")
         for f in self.required_fields():
-            if _blank(getattr(self, f)):
+            v = getattr(self, f)
+            if _blank(clean_path(v) if f in _PATHS else v):
                 problems.append(f"{LABELS[f]}: required")
         vals: dict[str, float | None] = {}
         for f in _NUMERIC:
@@ -144,11 +156,12 @@ class FormState:
             return None if _blank(v) else v
 
         def path(v):
-            return None if _blank(v) else Path(v)
+            v = clean_path(v)
+            return None if not v else Path(v)
 
         return RunParams(
             input_type=self.input_type,
-            input=Path(self.input),
+            input=Path(clean_path(self.input)),
             half_angle=vals["half_angle"],
             diameter=vals["diameter"],
             focal=vals["focal"],

@@ -1,9 +1,10 @@
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
-from sprayod.gui.form import LABELS, TOOLTIPS, FormState, camera_summary
+from sprayod.gui.form import LABELS, TOOLTIPS, FormState, camera_summary, clean_path
 from sprayod.pipeline import InputError
 
 
@@ -113,3 +114,26 @@ def test_blank_unneeded_od_base_ignored():
     p = FormState(input_type="raw", input="a", i0="b", half_angle="10", diameter="7", focal="85",
                   fnumber="2.8", distance="500", od_base="", plvf_unit="").to_params()
     assert p.od_base is None and p.plvf_unit is None
+
+
+def test_quoted_pasted_paths_are_cleaned():
+    # Windows "Copy as path" adds double quotes around the path
+    p = FormState(input_type="raw", input=r' "B:\data\spray.npz" ', i0=r'"B:\data\i0.npz"',
+                  dark=r' "B:\data\dark.npz"', half_angle="10", diameter="7",
+                  focal="85", fnumber="2.8", distance="500").to_params()
+    assert p.input == Path(r"B:\data\spray.npz")
+    assert p.i0 == Path(r"B:\data\i0.npz")
+    assert p.dark == Path(r"B:\data\dark.npz")
+
+
+def test_quotes_only_path_counts_as_missing():
+    with pytest.raises(InputError) as e:
+        FormState(input_type="plvf", input='""', plvf_unit="mm", half_angle="10", diameter="7",
+                  focal="85", fnumber="2.8", distance="500").to_params()
+    assert LABELS["input"] in str(e.value)
+
+
+def test_clean_path():
+    assert clean_path(r' "C:\a b\x.npz" ') == r"C:\a b\x.npz"
+    assert clean_path(r"  C:\x  ") == r"C:\x"
+    assert clean_path(None) == ""

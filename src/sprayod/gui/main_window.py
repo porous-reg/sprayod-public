@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from sprayod.engine import Corrector
-from sprayod.gui.form import LABELS, TOOLTIPS, FormState, camera_summary
+from sprayod.gui.form import LABELS, TOOLTIPS, FormState, camera_summary, clean_path
 from sprayod.gui.results import ResultsPanel
 from sprayod.gui.worker import ExportWorker, Worker
 from sprayod.pipeline import ExportReport, InputError, RunOutput
@@ -327,7 +327,7 @@ class MainWindow(QMainWindow):
 
     # ---------- export ----------
     def _export_clicked(self) -> None:
-        out = str(self.state.out_dir or "").strip()
+        out = clean_path(self.state.out_dir)
         if not out:
             out = QFileDialog.getExistingDirectory(self, "Choose output folder")
             if not out:

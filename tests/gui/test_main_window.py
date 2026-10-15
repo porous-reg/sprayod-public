@@ -297,3 +297,12 @@ def test_close_during_export_waits_for_save(qtbot, win, tmp_path, plvf_file, blo
     assert calls == ["started", "done"]
     assert not t.isRunning()
     qtbot.wait(50)  # late queued signals must be ignored without error
+
+
+def test_export_button_strips_quoted_out_dir(qtbot, win, tmp_path, plvf_file):
+    fill_plvf(win, plvf_file)
+    run_and_wait(qtbot, win)
+    win.set_field("out_dir", f' "{tmp_path / "res"}" ')  # Windows "Copy as path"
+    with qtbot.waitSignal(win.export_done, timeout=30000):
+        win.export_button.click()
+    assert (tmp_path / "res" / "tau_true.npz").exists()
