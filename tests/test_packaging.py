@@ -1,7 +1,13 @@
 """Runtime packaging checks: the runtime must not need the training stack."""
 import ast
-import tomllib
 from pathlib import Path
+
+import pytest
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    tomllib = pytest.importorskip("tomli")
 
 ROOT = Path(__file__).resolve().parents[1]
 FORBIDDEN = {"lightgbm", "pandas", "torch", "sklearn"}
