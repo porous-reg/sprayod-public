@@ -15,7 +15,7 @@ sprayod corrects the multiple-scattering bias in spray optical depth (OD). It ma
 pip install -e .
 ```
 
-Python 3.10 or newer is required. The correction engine itself (LUT interpolation) uses numpy only. The package needs scipy, miepython (3.0 or newer), tifffile, h5py, matplotlib, Pillow and imageio for domain lookup, Mie, file I/O and previews. It does not need pandas, LightGBM, PyTorch or scikit-learn. These are only for training and the tests: use `pip install -e .[train,dev]` to rebuild the model or run the tests (see docs/training.md).
+Python 3.10 or newer is required. The correction engine itself (LUT interpolation) uses numpy only. The package needs scipy, miepython 3.x (3.0 or newer, older than 4; tested with 3.0.2 and 3.3.0), tifffile, h5py, matplotlib, Pillow and imageio for domain lookup, Mie, file I/O and previews. It does not need pandas, LightGBM, PyTorch or scikit-learn. These are only for training and the tests: use `pip install -e .[train,dev]` to rebuild the model or run the tests (see docs/training.md).
 
 ## Quick start
 
@@ -35,12 +35,12 @@ A synthetic example is in `examples/make_synthetic_raw.py`. Its data are labeled
 The screenshot shows a run on the built-in self-test PLVF stack (SYNTHETIC - not measurement data).
 
 - GUI with Python: `pip install -e .[gui]`, then `sprayod-gui`.
-- Without Python: unzip `sprayod-gui-<version>-win64.zip` and run `sprayod-gui.exe`. No installation is necessary.
+- Without Python: unzip `sprayod-gui-<version>-win64.zip` and run `sprayod-gui.exe`. No installation is necessary. The lab gives out the zip file (there is no public release yet). You can also build the exe folder yourself with `packaging\build_exe.ps1` (see docs/usage.md).
 - Fill in four groups (Input, Spray, Camera, Output), push Run, look at the results, then push Export.
 - The diffuser half-angle is HALF of the full diffuser angle. You must select the OD base (odmap) or the PLVF unit (plvf). The GUI has no default for them.
 - The gray shaded parts of the correction curve are outside the supported range. There, the corrected value is the table limit and is not physical (flag bit 1).
 - Self-test (no window): `sprayod-gui.exe --self-test DIR` writes `DIR\selftest.json`. Exit code 0 means that the result is equal to the reference.
-- The exe is not signed. Windows SmartScreen can warn: use "More info", "Run anyway" only for the zip from the official release.
+- The exe is not signed. Windows SmartScreen can warn: use "More info", "Run anyway" only for the zip file that you got from the lab or built yourself.
 - Qt (PySide6) is LGPL v3. The licence texts are in the `LICENSES` folder of the exe. The exe is a folder build, so you can replace the Qt DLLs.
 
 See [docs/usage.md](docs/usage.md) for the full GUI and exe instructions.

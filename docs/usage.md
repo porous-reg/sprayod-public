@@ -13,7 +13,7 @@ pip install -e .
 sprayod correct --help
 ```
 
-The correction engine itself (LUT interpolation) uses numpy only. The package needs scipy, miepython (3.0 or newer), tifffile, h5py, matplotlib, Pillow and imageio for domain lookup, Mie, file I/O and previews. It does not need pandas, LightGBM, PyTorch or scikit-learn. These are only for training and the tests: use `pip install -e .[train,dev]` to rebuild the model or run the tests (see docs/training.md).
+The correction engine itself (LUT interpolation) uses numpy only. The package needs scipy, miepython 3.x (3.0 or newer, older than 4; tested with 3.0.2 and 3.3.0), tifffile, h5py, matplotlib, Pillow and imageio for domain lookup, Mie, file I/O and previews. It does not need pandas, LightGBM, PyTorch or scikit-learn. These are only for training and the tests: use `pip install -e .[train,dev]` to rebuild the model or run the tests (see docs/training.md).
 
 ## Graphical user interface (GUI)
 
@@ -60,13 +60,13 @@ Push **Export…** to write the result. The GUI writes the same files as `sprayo
 
 Students and colleagues without Python can use the Windows exe.
 
-1. Download the zip file (`sprayod-gui-<version>-win64.zip`) from the release.
+1. Get the zip file (`sprayod-gui-<version>-win64.zip`) from the lab. There is no public release yet. Or build the exe folder yourself with `packaging\build_exe.ps1` (see the build instructions below); then you can skip step 2.
 2. Unzip it to a folder. Keep all files in the folder together.
 3. Run `sprayod-gui.exe` in the `sprayod-gui` folder.
 
 No installation and no Python are necessary. The first start can take some seconds, because Windows scans the files.
 
-The exe has no code signature. Windows SmartScreen can show "Windows protected your PC". Click "More info", then "Run anyway". Do this only for the zip file from the official release of this project. Do not do this for an exe from an unknown source.
+The exe has no code signature. Windows SmartScreen can show "Windows protected your PC". Click "More info", then "Run anyway". Do this only for the zip file that you got from the lab or built yourself. Do not do this for an exe from an unknown source.
 
 Self-test: this command does a headless check of the exe. It opens no window.
 
@@ -96,7 +96,7 @@ The self-test input is a built-in synthetic PLVF stack (4 x 32 x 32). It is SYNT
 
 License note: the GUI uses Qt through PySide6. Qt and PySide6 are licensed under the LGPL v3. The licence texts are in the `LICENSES` folder next to `sprayod-gui.exe`: `LGPL-3.0.txt`, `GPL-3.0.txt` (the LGPL v3 refers to it), `THIRD_PARTY_NOTICES.txt` and `LICENSE.txt` (sprayod, MIT). The package metadata of PySide6 and shiboken6 is in `_internal\*.dist-info`. The exe is a folder ("onedir") build, not one file. The Qt DLLs (`Qt6*.dll` in the `_internal` folder) and the PySide6 modules are separate files. You can replace them with your own build of the same Qt version.
 
-To build the exe yourself, run `powershell -File packaging\build_exe.ps1`. The script makes a clean virtual environment in `build\venv` (or brings an existing one to the pinned versions), installs `sprayod[gui,build]` with the versions in `packaging\constraints.txt`, builds the exe, writes `BUILD_VERSIONS.txt` and runs the self-test. The build fails if the self-test hash is different from the reference. The result is `dist\sprayod-gui\sprayod-gui.exe`. Do not build from a large Python installation with `-NoVenv`: the bundle can then get other packages (for example CUDA or OpenCV) and become very large.
+To build the exe yourself, run `powershell -File packaging\build_exe.ps1`. The script makes a clean virtual environment in `build\venv` (or brings an existing one to the pinned versions), installs `sprayod[gui,build]` with the versions in `packaging\constraints.txt`, builds the exe, writes `BUILD_VERSIONS.txt` (git commit, clean or dirty work tree, package versions) and runs the self-test. The build fails if the self-test hash is different from the reference. The result is `dist\sprayod-gui\sprayod-gui.exe`. Do not build from a large Python installation with `-NoVenv`: the bundle can then get other packages (for example CUDA or OpenCV) and become very large.
 
 ## Camera and diffuser inputs
 
