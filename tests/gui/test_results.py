@@ -85,8 +85,10 @@ def test_summary_text(panel, run_output_with_warning):
 def test_curve_plotted(panel, run_output_3frames):
     out = run_output_3frames
     panel.show_output(out)
-    np.testing.assert_allclose(panel.curve_line.get_xdata(), out.result.curve_od)
-    np.testing.assert_allclose(panel.curve_line.get_ydata(), out.result.curve_true)
+    full = [ln for ln in panel.curve_line.axes.lines if len(ln.get_xdata()) == len(out.result.curve_od)]
+    np.testing.assert_allclose(full[0].get_xdata(), out.result.curve_od)
+    np.testing.assert_allclose(full[0].get_ydata(), out.result.curve_true)
+    assert set(panel.curve_line.get_xdata()) <= set(out.result.curve_od)
 
 
 def test_roi_mode_hides_slider(panel, run_output_roi):
@@ -103,6 +105,30 @@ def test_nan_pixels_do_not_break(panel, run_output_3frames):
     out.result.tau_true[0, 0, 0] = np.nan
     panel.show_output(out)
     panel.frame_slider.setValue(0)
+    assert np.ma.getmaskarray(panel.measured_image.get_array())[0, 0]
+    assert np.ma.getmaskarray(panel.corrected_image.get_array())[0, 0]
+
+
+def test_all_nan_frame_start_choice(panel, run_output_3frames, recwarn):
+    out = run_output_3frames
+    k = int(np.argmax(out.tau_meas.reshape(3, -1).mean(axis=1)))
+    out.tau_meas[k] = np.nan
+    out.result.tau_true[k] = np.nan
+    panel.show_output(out)
+    assert panel.current_frame() != k
+    assert not [w for w in recwarn if issubclass(w.category, RuntimeWarning)]
+
+
+def test_support_marked_on_curve(panel, run_output_3frames):
+    from sprayod.domain import SUPPORT_LOWER_TOL
+
+    out = run_output_3frames
+    lo, hi = out.support
+    panel.show_output(out)
+    x = np.asarray(panel.curve_line.get_xdata())
+    assert x.size and x.min() >= lo - SUPPORT_LOWER_TOL and x.max() <= hi
+    texts = [t.get_text() for t in panel.curve_line.axes.get_legend().get_texts()]
+    assert "outside supported range (table limit, not physical)" in texts
 
 
 def test_clear(panel, run_output_3frames):

@@ -58,6 +58,7 @@ class RunOutput:
     plvf_true: np.ndarray | None
     metadata: dict
     warnings: list[str]
+    support: tuple[float, float]  # measured-tau (lo, hi) the table is fitted on for this condition
 
 
 @dataclass
@@ -233,7 +234,7 @@ def compute(
         if path is not None and Path(path).is_dir():  # PNG folder: record the frame order used
             meta[f"{name}_files"] = file_list_summary(png_folder_files(Path(path)))
     report(1.0, "done")
-    return RunOutput(a, cam, cond, tau_meas, res, plvf_true, meta, warnings)
+    return RunOutput(a, cam, cond, tau_meas, res, plvf_true, meta, warnings, d.support(cond))
 
 
 def export(output: RunOutput, out_dir: Path, fmt: Literal["npz", "tif", "mat"] = "npz") -> ExportReport:

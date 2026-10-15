@@ -2,18 +2,36 @@
 from __future__ import annotations
 
 import matplotlib
+import numpy as np
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+from matplotlib.figure import Figure
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget
 
-matplotlib.use("QtAgg")  # no-op if already set; keeps this module usable on its own
-import numpy as np  # noqa: E402
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg  # noqa: E402
-from matplotlib.figure import Figure  # noqa: E402
-from PySide6.QtCore import Qt  # noqa: E402
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget  # noqa: E402
-
-from sprayod.pipeline import RunOutput  # noqa: E402
+from sprayod.domain import SUPPORT_LOWER_TOL
+from sprayod.pipeline import RunOutput
 
 TAU_RANGE = (0.0, 8.0)  # fixed colour scale, display only
 MEAS_COLOR, TRUE_COLOR = "#1f77b4", "#d62728"
+MAX_HIST = 1_000_000  # finite values per series used for the histogram
+OUTSIDE_TEXT = "outside supported range (table limit, not physical)"
+
+
+def _finite_sample(a: np.ndarray, limit: int = MAX_HIST) -> np.ndarray:
+    """Finite values of `a`, at most about `limit` of them, by a fixed stride (no full copy)."""
+    flat = a.reshape(-1)
+    v = flat[:: max(1, -(-flat.size // limit))]
+    return v[np.isfinite(v)]
+
+
+def start_frame(tau: np.ndarray) -> int:
+    """Frame with the largest mean tau, computed one frame at a time; all-NaN frames are skipped."""
+    best, best_mean = 0, -np.inf
+    for k in range(tau.shape[0]):
+        v = _finite_sample(tau[k])
+        if v.size and v.mean() > best_mean:
+            best, best_mean = k, float(v.mean())
+    return best
 
 
 class ResultsPanel(QWidget):
@@ -69,7 +87,7 @@ class ResultsPanel(QWidget):
             self._draw_frames(out)
         else:
             n = out.tau_meas.shape[0]
-            first = int(np.argmax(np.nanmean(out.tau_meas.reshape(n, -1), axis=1)))
+            first = start_frame(out.tau_meas)
             self.frame_slider.blockSignals(True)
             self.frame_slider.setRange(0, n - 1)
             self.frame_slider.setValue(first)
@@ -92,9 +110,7 @@ class ResultsPanel(QWidget):
             self._ax_true.remove()
             self._ax_frames = self.figure.add_subplot(gs[0, :])
 
-        meas = np.ravel(out.tau_meas)
-        true = np.ravel(out.result.tau_true)
-        meas, true = meas[np.isfinite(meas)], true[np.isfinite(true)]
+        meas, true = _finite_sample(out.tau_meas), _finite_sample(out.result.tau_true)
         both = np.concatenate([meas, true])
         if both.size:
             bins = np.linspace(both.min(), max(both.max(), both.min() + 1e-6), 41)
@@ -104,11 +120,19 @@ class ResultsPanel(QWidget):
         ax_hist.set(xlabel="τ", ylabel="count", title="Histogram")
 
         r = out.result
-        (self.curve_line,) = ax_curve.plot(r.curve_od, r.curve_true, color=TRUE_COLOR, label="correction")
-        hi = float(np.nanmax([np.max(r.curve_od), np.max(r.curve_true)]))
-        ax_curve.plot([0, hi], [0, hi], "--", color="gray", label="identity")
+        x, y = np.asarray(r.curve_od, float), np.asarray(r.curve_true, float)
+        lo, hi_s = out.support
+        lo -= SUPPORT_LOWER_TOL
+        inside = (x >= lo) & (x <= hi_s)
+        ax_curve.plot(x, y, "--", color="gray", lw=1)  # whole table, dashed grey
+        (self.curve_line,) = ax_curve.plot(x[inside], y[inside], color=TRUE_COLOR, label="correction")
+        xl = (float(np.nanmin(x)), float(np.nanmax(x)))
+        ax_curve.axvspan(xl[0], lo, color="gray", alpha=0.12, lw=0, label=OUTSIDE_TEXT)
+        ax_curve.axvspan(hi_s, xl[1], color="gray", alpha=0.12, lw=0)
+        hi = float(np.nanmax([x.max(), y.max()]))
+        ax_curve.plot([0, hi], [0, hi], ":", color="black", lw=1, label="identity")
         ax_curve.set(xlabel="measured τ", ylabel="corrected τ", title="Correction curve")
-        ax_curve.legend()
+        ax_curve.legend(fontsize=7, loc="upper center", bbox_to_anchor=(0.5, -0.22))
 
     def _draw_frames(self, out: RunOutput) -> None:
         ax = self._ax_frames
