@@ -84,3 +84,32 @@ def test_angle_label_and_tooltip():
 def test_form_does_not_import_qt():
     code = "import sys, sprayod.gui.form; assert not any(m.startswith('PySide6') for m in sys.modules)"
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+_BASE = dict(input_type="plvf", input="x.npz", plvf_unit="mm", diameter="7",
+             focal="85", fnumber="2.8", distance="500")
+
+
+def test_half_angle_zero_allowed():
+    assert FormState(half_angle="0", **_BASE).to_params().half_angle == 0.0
+
+
+def test_half_angle_negative_rejected():
+    with pytest.raises(InputError) as e:
+        FormState(half_angle="-1", **_BASE).to_params()
+    assert LABELS["half_angle"] in str(e.value)
+
+
+def test_saturation_negative_rejected_zero_ok():
+    with pytest.raises(InputError) as e:
+        FormState(half_angle="10", saturation="-5", **_BASE).to_params()
+    assert LABELS["saturation"] in str(e.value)
+    assert FormState(half_angle="10", saturation="0", **_BASE).to_params().saturation == 0.0
+
+
+def test_blank_unneeded_od_base_ignored():
+    p = FormState(half_angle="10", od_base="", **_BASE).to_params()
+    assert p.od_base is None
+    p = FormState(input_type="raw", input="a", i0="b", half_angle="10", diameter="7", focal="85",
+                  fnumber="2.8", distance="500", od_base="", plvf_unit="").to_params()
+    assert p.od_base is None and p.plvf_unit is None

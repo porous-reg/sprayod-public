@@ -118,7 +118,11 @@ class FormState:
             if f == "magnification" and not self.use_magnification:
                 continue
             x = _num(LABELS[f], v, problems)
-            if x is not None and f != "saturation" and x <= 0:
+            if x is not None and f in ("half_angle", "saturation"):
+                if x < 0:
+                    problems.append(f"{LABELS[f]}: must not be negative")
+                    x = None
+            elif x is not None and x <= 0:
                 problems.append(f"{LABELS[f]}: must be positive")
                 x = None
             vals[f] = x
@@ -129,9 +133,9 @@ class FormState:
                 problems.append(f"{LABELS['q_ext']}: must be positive")
             elif q is not None:
                 q_ext = q
-        if self.od_base is not None and self.od_base not in ("e", "10"):
+        if not _blank(self.od_base) and self.od_base not in ("e", "10"):
             problems.append(f"{LABELS['od_base']}: must be e or 10")
-        if self.plvf_unit is not None and self.plvf_unit not in ("mm", "um"):
+        if not _blank(self.plvf_unit) and self.plvf_unit not in ("mm", "um"):
             problems.append(f"{LABELS['plvf_unit']}: must be mm or um")
         if problems:
             raise InputError("Fix these fields: " + "; ".join(problems))
