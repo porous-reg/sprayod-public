@@ -31,12 +31,27 @@ try {
         "$root\packaging\sprayod_gui.spec"
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE" }
 
-    # record the exact package versions in the bundle
+    # record the source commit, the work-tree state and the exact package versions in the bundle
+    $commit = "unknown (git not found or not a git checkout)"
+    $tree = "unknown"
+    try {
+        $c = & git -C $root rev-parse HEAD
+        if ($LASTEXITCODE -eq 0 -and $c) {
+            $commit = "$c".Trim()
+            $changes = & git -C $root status --porcelain
+            if ($LASTEXITCODE -eq 0) {
+                $tree = if ($changes) { "DIRTY (uncommitted changes: the exe is not exactly this commit)" } else { "clean" }
+            }
+        }
+    }
+    catch { }
+    if ($tree -ne "clean") { Write-Warning "Git work tree: $tree" }
     $versions = Join-Path $root "dist\sprayod-gui\BUILD_VERSIONS.txt"
     $pyver = & $Python -c "import sys, platform; print(sys.version.split()[0], platform.machine())"
     $freeze = & $Python -m pip freeze --all
     if ($LASTEXITCODE -ne 0) { throw "pip freeze failed" }
-    @("sprayod-gui build $(Get-Date -Format s)", "Python $pyver", "") + $freeze |
+    @("sprayod-gui build $(Get-Date -Format s)", "Git commit $commit", "Git work tree $tree",
+      "Python $pyver", "") + $freeze |
         Set-Content -Path $versions -Encoding utf8
 
     # smoke test: headless self-test in the frozen app (no window, result in selftest.json).
