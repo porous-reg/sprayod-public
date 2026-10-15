@@ -28,6 +28,22 @@ Input types: `raw` (I and I0 images), `odmap` (OD maps, you give the log base), 
 
 A synthetic example is in `examples/make_synthetic_raw.py`. Its data are labeled "SYNTHETIC - not measurement data".
 
+## GUI and Windows exe
+
+![sprayod GUI](docs/img/gui.png)
+
+The screenshot shows a run on the built-in self-test PLVF stack (SYNTHETIC - not measurement data).
+
+- GUI with Python: `pip install -e .[gui]`, then `sprayod-gui`.
+- Without Python: unzip `sprayod-gui-<version>-win64.zip` and run `sprayod-gui.exe`. No installation is necessary.
+- Fill in four groups (Input, Spray, Camera, Output), push Run, look at the results, then push Export.
+- The diffuser half-angle is HALF of the full diffuser angle. You must select the OD base (odmap) or the PLVF unit (plvf). The GUI has no default for them.
+- The gray shaded parts of the correction curve are outside the supported range. There, the corrected value is the table limit and is not physical (flag bit 1).
+- Self-test (no window): `sprayod-gui.exe --self-test DIR` writes `DIR\selftest.json` and gives exit code 0.
+- Qt (PySide6) is LGPL v3. The exe is a folder build, so you can replace the Qt DLLs.
+
+See [docs/usage.md](docs/usage.md) for the full GUI and exe instructions.
+
 ## Validity domain
 
 | Parameter | Range |

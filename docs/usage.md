@@ -15,6 +15,71 @@ sprayod correct --help
 
 The correction engine itself (LUT interpolation) uses numpy only. The package needs scipy, miepython (3.0 or newer), tifffile, h5py, matplotlib, Pillow and imageio for domain lookup, Mie, file I/O and previews. It does not need pandas, LightGBM, PyTorch or scikit-learn. These are only for training and the tests: use `pip install -e .[train,dev]` to rebuild the model or run the tests (see docs/training.md).
 
+## Graphical user interface (GUI)
+
+![sprayod GUI](img/gui.png)
+
+The screenshot shows a run on the built-in self-test PLVF stack (SYNTHETIC - not measurement data).
+
+### Launch
+
+- From Python: `pip install -e .[gui]`, then run `sprayod-gui` (or `python -m sprayod.gui`).
+- Without Python: use the Windows exe. See "Windows exe" below.
+
+### The four steps
+
+Fill in the four groups on the left from top to bottom. Then push **Run**.
+
+1. **Input.** Select the input type (`raw`, `odmap` or `plvf`) and the input file or PNG folder. The form shows only the fields for that input type.
+   - `odmap`: you must select the OD logarithm base (`e` or `10`). The GUI has no default. A wrong base gives a 2.3 times error.
+   - `plvf`: you must select the PLVF unit (`mm` or `um`). The GUI has no default.
+   - `raw`: give the I0 image. The dark image, ROI and saturation level are optional.
+2. **Spray.** Give the diffuser half-angle and the droplet diameter. Keep the wavelength (525 nm) and the refractive index (1.395) unless you know that they are different.
+   - Warning: the half-angle is HALF of the full diffuser angle. A diffuser with a 20 deg full angle needs 10.
+3. **Camera.** Give the focal length, the F-number and the working distance (or the magnification). The GUI shows the equivalent F-stop N_eq below the fields. Check it before you push Run.
+4. **Output.** Select the output folder and the format (`npz`, `tif` or `mat`). You can also select the folder when you push Export.
+
+The calculation runs in the background. The progress bar shows the stage. If a field is not correct, the status line under the buttons tells you which field to change. If the condition is outside the validity domain, the GUI shows an error and does not run.
+
+### Results
+
+The right side shows the result of the run:
+
+- The measured OD and the corrected OD for one frame. Use the frame slider to see other frames. The images are for display only (color scale 0 to 8).
+- The histogram of the measured OD and the corrected OD.
+- The correction curve (measured OD to corrected OD) for this condition. The gray shaded parts are "outside supported range". There, the corrected value is the table limit. It is not physical. Pixels in these parts get flag bit 1.
+- The flagged fraction (pixels with any flag) and the warnings. See "Validity domain and flags" below for the flag bits.
+
+If you change an input after a run, the GUI removes the result and disables Export. Push Run again. A change of the output folder or the format does not remove the result.
+
+### Export
+
+Push **Export…** to write the result. The GUI writes the same files as `sprayod correct` (see "Outputs" below): `tau_true`, `flags`, `plvf_true` (plvf input only), `metadata.json` and the previews. If the folder has results from an earlier run, the GUI replaces them.
+
+## Windows exe
+
+Students and colleagues without Python can use the Windows exe.
+
+1. Download the zip file (`sprayod-gui-<version>-win64.zip`) from the release.
+2. Unzip it to a folder. Keep all files in the folder together.
+3. Run `sprayod-gui.exe` in the `sprayod-gui` folder.
+
+No installation and no Python are necessary. The first start can take some seconds, because Windows scans the files.
+
+Self-test: this command does a headless check of the exe. It opens no window.
+
+```
+sprayod-gui.exe --self-test C:\temp\sprayod-selftest
+```
+
+The exit code is 0 if the test passes. The exe has no console, so the result goes to `selftest.json` in the folder you give. This file has the SHA-256 hash of the corrected OD (`tau_true_sha256`), N_eq (2.8) and the list of written files. If the test fails, the folder has `selftest_error.txt`. With Python, `python -m sprayod.gui --self-test DIR` must give the same hash.
+
+The self-test input is a built-in synthetic PLVF stack (4 x 32 x 32). It is SYNTHETIC - not measurement data. The self-test checks that the program runs. It does not check accuracy.
+
+License note: the GUI uses Qt through PySide6. Qt and PySide6 are licensed under the LGPL v3. The exe is a folder ("onedir") build, not one file. The Qt DLLs (`Qt6*.dll` in the `_internal` folder) are separate files. You can replace them with your own build of the same Qt version.
+
+To build the exe yourself, run `powershell -File packaging\build_exe.ps1`. The script makes a clean virtual environment in `build\venv`, installs `sprayod[gui,build]` there, builds the exe and runs the self-test. The result is `dist\sprayod-gui\sprayod-gui.exe`. Do not build from a large Python installation with `-NoVenv`: the bundle can then get other packages (for example CUDA or OpenCV) and become very large.
+
 ## Camera and diffuser inputs
 
 | Option | Meaning |

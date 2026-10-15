@@ -19,6 +19,7 @@ dependencies = [
 train = ["pandas", "lightgbm", "scikit-learn", "torch", "joblib"]
 gui = ["PySide6>=6.6"]
 dev = ["pytest", "pytest-qt"]
+build = ["pyinstaller>=6"]  # Windows exe: packaging/build_exe.ps1
 
 [project.scripts]
 sprayod = "sprayod.cli:main"
