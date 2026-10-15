@@ -100,3 +100,11 @@ def test_cli_stale_delete_failure_rc0(tmp_path, monkeypatch, capsys):
 
 def test_domain_limits(domain):
     assert domain.limits() == {"half_angle_deg": (0, 30), "n_eq": (1, 8), "diameter_um": (2.5, 21.5)}
+
+
+def test_export_records_out_and_format(tmp_path):
+    out = compute(_params(_plvf(tmp_path)))
+    export(out, tmp_path / "o", "tif")
+    args = json.loads((tmp_path / "o" / "metadata.json").read_text(encoding="utf-8"))["arguments"]
+    assert args["out"] == str(tmp_path / "o") and args["format"] == "tif"
+    assert "out" not in out.metadata["arguments"]

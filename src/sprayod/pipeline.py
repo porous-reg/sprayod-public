@@ -237,7 +237,8 @@ def compute(
 
 
 def export(output: RunOutput, out_dir: Path, fmt: Literal["npz", "tif", "mat"] = "npz") -> ExportReport:
+    meta = {**output.metadata, "arguments": {**output.metadata["arguments"], "out": str(out_dir), "format": fmt}}
     files, not_deleted = save_result(
-        Path(out_dir), output.result, output.metadata, fmt, output.plvf_true, tau_meas=output.tau_meas
+        Path(out_dir), output.result, meta, fmt, output.plvf_true, tau_meas=output.tau_meas
     )
     return ExportReport(files, not_deleted)
