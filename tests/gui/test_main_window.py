@@ -1,0 +1,178 @@
+import pytest
+
+pytest.importorskip("PySide6")
+pytest.importorskip("pytestqt")
+
+from PySide6.QtWidgets import QMessageBox, QWidget  # noqa: E402
+
+from sprayod.gui.form import LABELS  # noqa: E402
+from sprayod.gui.main_window import MainWindow  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def boxes(monkeypatch):
+    """Record message boxes instead of opening modal dialogs."""
+    calls = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: calls.append(("warning", a)))
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: calls.append(("information", a)))
+    return calls
+
+
+@pytest.fixture
+def win(qtbot, corrector):
+    w = MainWindow(corrector=corrector)
+    qtbot.addWidget(w)
+    w.show()
+    return w
+
+
+def fill_plvf(w, path):
+    w.set_field("input_type", "plvf")
+    w.set_field("input", str(path))
+    w.set_field("plvf_unit", "mm")
+    w.set_field("half_angle", "10")
+    w.set_field("diameter", "7")
+    w.set_field("focal", "85")
+    w.set_field("fnumber", "2.8")
+    w.set_field("distance", "500")
+
+
+def run_and_wait(qtbot, w, timeout=30000):
+    with qtbot.waitSignal(w.run_done, timeout=timeout):
+        w.start_run()
+
+
+def test_widgets_have_object_names(win):
+    for name in ("run_button", "export_button", "progress_bar", "status_label",
+                 "camera_label", "input_type_combo"):
+        assert win.findChild(QWidget, name) is not None, name
+
+
+def test_run_and_export(qtbot, win, tmp_path, plvf_file):
+    fill_plvf(win, plvf_file)
+    assert not win.export_button.isEnabled()
+    run_and_wait(qtbot, win)
+    assert win.last_output is not None and win.export_button.isEnabled()
+    assert not list(tmp_path.glob("out*"))  # nothing written before Export
+    win.export_to(tmp_path / "out")
+    assert (tmp_path / "out" / "tau_true.npz").exists()
+    assert "out" in win.status_label.text()
+
+
+def test_run_keeps_event_loop_alive(qtbot, win, plvf_40_frames):
+    fill_plvf(win, plvf_40_frames)
+    seen = []
+    win.progress_bar.valueChanged.connect(seen.append)
+    run_and_wait(qtbot, win)
+    assert len(seen) >= 2
+    assert win.progress_bar.value() == win.progress_bar.maximum()
+    assert win.last_output is not None
+
+
+def test_domain_error_shown(qtbot, win, plvf_file, boxes):
+    fill_plvf(win, plvf_file)
+    win.set_field("half_angle", "35")
+    run_and_wait(qtbot, win)
+    assert "0–30" in win.status_label.text()
+    assert any(kind == "warning" for kind, _ in boxes)
+    assert win.last_output is None and not win.export_button.isEnabled()
+    assert win.run_button.isEnabled()
+
+
+def test_missing_fields_message(win, boxes):
+    win.set_field("input_type", "plvf")
+    win.start_run()
+    text = win.status_label.text()
+    for f in ("input", "plvf_unit", "half_angle", "diameter", "focal", "fnumber", "distance"):
+        assert LABELS[f] in text, f
+    assert win.run_thread is None
+    assert any(kind == "warning" for kind, _ in boxes)
+
+
+def visible(w, name):
+    return w.findChild(QWidget, name).isVisibleTo(w)
+
+
+def test_input_type_switch_visibility(win):
+    win.set_field("input_type", "raw")
+    assert visible(win, "i0") and visible(win, "dark") and visible(win, "roi")
+    assert not visible(win, "plvf_unit") and not visible(win, "od_base")
+    win.set_field("input_type", "plvf")
+    assert visible(win, "plvf_unit") and visible(win, "q_ext")
+    assert not visible(win, "i0") and not visible(win, "saturation")
+    win.set_field("input_type", "odmap")
+    assert visible(win, "od_base") and not visible(win, "plvf_unit") and not visible(win, "i0")
+
+
+def test_magnification_toggle(win):
+    assert visible(win, "distance") and not visible(win, "magnification")
+    win.set_field("use_magnification", True)
+    assert visible(win, "magnification") and not visible(win, "distance")
+
+
+def test_hidden_raw_fields_not_sent_for_plvf(qtbot, win, plvf_file):
+    win.set_field("i0", "C:/nowhere/i0.npz")  # typed while raw, then switched away
+    fill_plvf(win, plvf_file)
+    run_and_wait(qtbot, win)
+    assert win.last_output is not None, win.status_label.text()
+
+
+def test_form_change_invalidates_result(qtbot, win, plvf_file):
+    fill_plvf(win, plvf_file)
+    run_and_wait(qtbot, win)
+    assert win.export_button.isEnabled()
+    win.set_field("half_angle", "12")
+    assert win.last_output is None and not win.export_button.isEnabled()
+
+
+def test_change_during_run_discards_result(qtbot, win, plvf_40_frames):
+    fill_plvf(win, plvf_40_frames)
+    with qtbot.waitSignal(win.run_done, timeout=30000):
+        win.start_run()
+        win.set_field("diameter", "8")
+    assert win.last_output is None and not win.export_button.isEnabled()
+
+
+def test_export_without_result_writes_nothing(win, tmp_path, boxes):
+    win.export_to(tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+    assert boxes
+
+
+def test_camera_label_live(win):
+    win.set_field("focal", "85")
+    win.set_field("fnumber", "2.8")
+    win.set_field("distance", "500")
+    assert "1.81" in win.camera_label.text()
+
+
+def test_close_during_run(qtbot, win, plvf_40_frames):
+    fill_plvf(win, plvf_40_frames)
+    win.start_run()
+    t = win.run_thread
+    assert t is not None
+    win.close()
+    assert not t.isRunning()
+    qtbot.wait(50)  # late queued signals must be ignored without error
+    assert win.last_output is None
+
+
+def test_worker_stops_at_next_progress_point_when_interrupted(qtbot, corrector, plvf_40_frames):
+    from PySide6.QtCore import QThread, Qt
+
+    from sprayod.gui.worker import Worker
+    from sprayod.pipeline import RunParams
+
+    params = RunParams("plvf", plvf_40_frames, 10.0, 7.0, 85.0, 2.8, plvf_unit="mm", distance=500.0)
+    thread = QThread()
+    worker = Worker(params, corrector)
+    worker.moveToThread(thread)
+    got = []
+    worker.progress.connect(lambda f, s: thread.requestInterruption(), Qt.DirectConnection)
+    worker.finished.connect(lambda o: got.append("finished"), Qt.DirectConnection)
+    worker.failed.connect(lambda m: got.append(m), Qt.DirectConnection)
+    worker.stopped.connect(thread.quit, Qt.DirectConnection)
+    thread.started.connect(worker.run)
+    thread.start()
+    assert thread.wait(10000)
+    assert got == []
