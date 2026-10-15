@@ -1,10 +1,12 @@
-"""Background worker: runs pipeline.compute() off the GUI thread."""
+"""Background workers: run pipeline.compute() and pipeline.export() off the GUI thread."""
 from __future__ import annotations
+
+from pathlib import Path
 
 from PySide6.QtCore import QObject, QThread, Signal, Slot
 
 from sprayod.engine import Corrector
-from sprayod.pipeline import RunParams, compute
+from sprayod.pipeline import RunOutput, RunParams, compute, export
 
 
 class _Cancelled(Exception):
@@ -55,5 +57,37 @@ class Worker(QObject):
         else:
             if not self._interrupted():
                 self.finished.emit(out)
+        finally:
+            self.stopped.emit()
+
+
+class ExportWorker(QObject):
+    """Create with a RunOutput, move to a QThread, connect thread.started -> run.
+
+    Emits exactly one of finished(ExportReport) / failed(str), then `stopped`
+    (connect it to QThread.quit). There is no cancel: save_result stages files
+    under temp names, so a save is always allowed to end.
+    """
+
+    finished = Signal(object)
+    failed = Signal(str)
+    stopped = Signal()
+
+    def __init__(self, output: RunOutput, out_dir: Path, fmt: str):
+        super().__init__()
+        self.output = output
+        self.out_dir = Path(out_dir)
+        self.fmt = fmt
+
+    @Slot()
+    def run(self) -> None:
+        try:
+            report = export(self.output, self.out_dir, self.fmt)
+        except (OSError, ValueError) as e:
+            self.failed.emit(f"Export failed: {e}")
+        except Exception as e:  # noqa: BLE001 - never let a worker exception vanish
+            self.failed.emit(f"Unexpected error during export: {e}")
+        else:
+            self.finished.emit(report)
         finally:
             self.stopped.emit()

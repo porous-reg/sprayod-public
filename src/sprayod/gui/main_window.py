@@ -14,8 +14,8 @@ from PySide6.QtWidgets import (
 from sprayod.engine import Corrector
 from sprayod.gui.form import LABELS, TOOLTIPS, FormState, camera_summary
 from sprayod.gui.results import ResultsPanel
-from sprayod.gui.worker import Worker
-from sprayod.pipeline import ExportReport, InputError, RunOutput, export
+from sprayod.gui.worker import ExportWorker, Worker
+from sprayod.pipeline import ExportReport, InputError, RunOutput
 
 TYPE_FIELDS = {
     "raw": ("i0", "i0_key", "dark", "dark_key", "roi", "saturation"),
@@ -27,6 +27,7 @@ EXPORT_ONLY = ("out_dir", "fmt")
 CAMERA = ("focal", "fnumber", "distance", "magnification", "use_magnification")
 STAGES = {"load": "Loading", "convert": "Converting", "correct": "Correcting", "done": "Finishing"}
 ERROR_STYLE = "color: #c62828;"
+PROGRESS_MAX = 1000
 
 _orphans: set[QThread] = set()  # threads still running after a timed-out close
 
@@ -40,6 +41,7 @@ def wait_for_orphans() -> None:
 
 class MainWindow(QMainWindow):
     run_done = Signal()  # after every run ends (success, failure or discard)
+    export_done = Signal()  # after every export ends (success or failure)
 
     def __init__(self, corrector: Corrector | None = None, parent=None):
         super().__init__(parent)
@@ -50,6 +52,9 @@ class MainWindow(QMainWindow):
         self.last_output: RunOutput | None = None
         self.run_thread: QThread | None = None
         self._worker: Worker | None = None
+        self.export_thread: QThread | None = None
+        self._export_worker: ExportWorker | None = None
+        self._export_path: Path | None = None
         self._generation = 0  # bumped on every input change
         self._run_generation = -1
         self._closing = False
@@ -99,7 +104,7 @@ class MainWindow(QMainWindow):
         self.export_button = QPushButton("Export…", objectName="export_button", enabled=False)
         self.run_button.clicked.connect(self.start_run)
         self.export_button.clicked.connect(self._export_clicked)
-        self.progress_bar = QProgressBar(objectName="progress_bar", minimum=0, maximum=1000)
+        self.progress_bar = QProgressBar(objectName="progress_bar", minimum=0, maximum=PROGRESS_MAX)
         self.progress_bar.setValue(0)
         self.progress_bar.setTextVisible(False)
         self.status_label = QLabel("Fill in the form, then press Run.", objectName="status_label",
@@ -255,7 +260,7 @@ class MainWindow(QMainWindow):
 
     # ---------- run ----------
     def start_run(self) -> None:
-        if self.run_thread is not None:
+        if self.run_thread is not None or self.export_thread is not None:
             return
         try:
             params = self._effective_state().to_params()
@@ -284,7 +289,7 @@ class MainWindow(QMainWindow):
     def _on_progress(self, fraction: float, stage: str) -> None:
         if self._closing:
             return
-        self.progress_bar.setValue(round(max(0.0, min(1.0, fraction)) * 1000))
+        self.progress_bar.setValue(round(max(0.0, min(1.0, fraction)) * PROGRESS_MAX))
         self._set_status(f"{STAGES.get(stage, stage)}… {fraction:.0%}")
 
     def _on_finished(self, out: RunOutput) -> None:
@@ -330,29 +335,77 @@ class MainWindow(QMainWindow):
             self.set_field("out_dir", out)
         self.export_to(Path(out))
 
-    def export_to(self, path: Path) -> ExportReport | None:
+    def export_to(self, path: Path) -> bool:
+        """Start saving the current result to `path` in a background thread.
+
+        Returns at once: True if a save was started (export_done follows when
+        it ends), False if there is nothing to save or a run/save is active.
+        """
+        if self.run_thread is not None or self.export_thread is not None:
+            return False
         if self.last_output is None:
             self._error("There is no current result. Press Run first.", "Nothing to export")
-            return None
-        try:
-            report = export(self.last_output, Path(path), self.state.fmt or "npz")
-        except (OSError, ValueError) as e:
-            self._error(f"Export failed: {e}", "Export failed")
-            return None
-        except Exception as e:  # noqa: BLE001 - never let a GUI slot raise
-            self._error(f"Unexpected error during export: {e}", "Export failed")
-            return None
-        self._set_status(f"Saved {len(report.files)} files to {path}")
+            return False
+        path = Path(path)
+        self._export_path = path
+        self._set_status(f"Saving to {path}… (large stacks can take a minute)")
+        self.run_button.setEnabled(False)
+        self.export_button.setEnabled(False)
+        self._form_box.setEnabled(False)
+        self.progress_bar.setRange(0, 0)  # busy indicator: the save has no progress steps
+
+        thread = QThread(self)
+        worker = ExportWorker(self.last_output, path, self.state.fmt or "npz")
+        worker.moveToThread(thread)
+        thread.started.connect(worker.run)
+        worker.finished.connect(self._on_export_finished)
+        worker.failed.connect(self._on_export_failed)
+        worker.stopped.connect(thread.quit)
+        thread.finished.connect(self._on_export_thread_finished)
+        self.export_thread, self._export_worker = thread, worker
+        thread.start()
+        return True
+
+    def _on_export_finished(self, report: ExportReport) -> None:
+        if self._closing:
+            return
+        self._set_status(f"Saved {len(report.files)} files to {self._export_path}")
         if report.not_deleted:
             QMessageBox.warning(
                 self, "Old files kept",
                 "These old result files in the output folder could not be deleted and may be "
                 "stale:\n" + "\n".join(report.not_deleted))
-        return report
+
+    def _on_export_failed(self, message: str) -> None:
+        if self._closing:
+            return
+        self._error(message, "Export failed")
+
+    def _on_export_thread_finished(self) -> None:
+        thread, worker = self.export_thread, self._export_worker
+        if thread is None:
+            return
+        thread.wait()  # finished is emitted just before the thread fully exits
+        self.export_thread, self._export_worker = None, None
+        worker.deleteLater()
+        thread.deleteLater()
+        if not self._closing:
+            self.progress_bar.setRange(0, PROGRESS_MAX)
+            self.progress_bar.setValue(PROGRESS_MAX if self.last_output is not None else 0)
+            self.run_button.setEnabled(True)
+            self.export_button.setEnabled(self.last_output is not None)
+            self._form_box.setEnabled(True)
+            self.export_done.emit()
 
     # ---------- close ----------
     def closeEvent(self, event) -> None:
         self._closing = True
+        saving = self.export_thread
+        if saving is not None and saving.isRunning():
+            # never abandon a save: wait until the staged files are moved into place
+            self._set_status("Saving… the window closes when the save has ended.")
+            saving.quit()  # the event loop ends as soon as the save slot returns
+            saving.wait()
         thread = self.run_thread
         if thread is not None and thread.isRunning():
             thread.requestInterruption()

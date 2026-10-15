@@ -42,6 +42,11 @@ def run_and_wait(qtbot, w, timeout=30000):
         w.start_run()
 
 
+def export_and_wait(qtbot, w, path, timeout=30000):
+    with qtbot.waitSignal(w.export_done, timeout=timeout):
+        assert w.export_to(path) is True
+
+
 def test_widgets_have_object_names(win):
     for name in ("run_button", "export_button", "progress_bar", "status_label",
                  "camera_label", "input_type_combo"):
@@ -54,9 +59,10 @@ def test_run_and_export(qtbot, win, tmp_path, plvf_file):
     run_and_wait(qtbot, win)
     assert win.last_output is not None and win.export_button.isEnabled()
     assert not list(tmp_path.glob("out*"))  # nothing written before Export
-    win.export_to(tmp_path / "out")
+    export_and_wait(qtbot, win, tmp_path / "out")
     assert (tmp_path / "out" / "tau_true.npz").exists()
-    assert "out" in win.status_label.text()
+    assert str(tmp_path / "out") in win.status_label.text()
+    assert win.run_button.isEnabled() and win.export_button.isEnabled()
 
 
 def test_run_keeps_event_loop_alive(qtbot, win, plvf_40_frames):
@@ -134,7 +140,7 @@ def test_change_during_run_discards_result(qtbot, win, plvf_40_frames):
 
 
 def test_export_without_result_writes_nothing(win, tmp_path, boxes):
-    win.export_to(tmp_path / "out")
+    assert win.export_to(tmp_path / "out") is False
     assert not (tmp_path / "out").exists()
     assert boxes
 
@@ -195,8 +201,8 @@ def test_export_unexpected_error(qtbot, win, plvf_file, boxes, monkeypatch):
     def boom(*a, **k):
         raise RuntimeError("kaboom")
 
-    monkeypatch.setattr("sprayod.gui.main_window.export", boom)
-    assert win.export_to(plvf_file.parent / "o") is None
+    monkeypatch.setattr("sprayod.gui.worker.export", boom)
+    export_and_wait(qtbot, win, plvf_file.parent / "o")
     assert "Unexpected error during export: kaboom" in win.status_label.text()
     assert any(kind == "warning" for kind, _ in boxes)
 
@@ -213,3 +219,81 @@ def test_wait_for_orphans_joins_threads(qtbot):
     t.quit()
     main_window.wait_for_orphans()
     assert not t.isRunning() and not main_window._orphans
+
+
+# ---------- export in a background thread ----------
+@pytest.fixture
+def blocked_save(monkeypatch):
+    """Replace save_result with one that waits until the test releases it."""
+    import threading
+
+    gate = threading.Event()
+    calls = []
+
+    def fake(out_dir, *a, **k):
+        calls.append("started")
+        assert gate.wait(20), "test did not release the save"
+        calls.append("done")
+        return [], []
+
+    monkeypatch.setattr("sprayod.pipeline.save_result", fake)
+    return gate, calls
+
+
+def test_export_returns_immediately_and_shows_busy(qtbot, win, tmp_path, plvf_file, blocked_save):
+    gate, calls = blocked_save
+    fill_plvf(win, plvf_file)
+    run_and_wait(qtbot, win)
+    with qtbot.waitSignal(win.export_done, timeout=20000):
+        assert win.export_to(tmp_path / "out") is True  # returns while the save still waits
+        assert "Saving" in win.status_label.text()
+        assert not win.run_button.isEnabled() and not win.export_button.isEnabled()
+        assert win.progress_bar.maximum() == 0  # busy indicator
+        win.start_run()  # ignored while saving
+        assert win.run_thread is None
+        assert win.export_to(tmp_path / "out2") is False  # one save at a time
+        gate.set()
+    assert calls == ["started", "done"]
+    assert win.run_button.isEnabled() and win.export_button.isEnabled()
+    assert win.progress_bar.maximum() == 1000
+    assert "Saved" in win.status_label.text()
+
+
+def test_export_failure_shows_error_and_reenables(qtbot, win, tmp_path, plvf_file, boxes, monkeypatch):
+    fill_plvf(win, plvf_file)
+    run_and_wait(qtbot, win)
+
+    def disk_full(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr("sprayod.pipeline.save_result", disk_full)
+    export_and_wait(qtbot, win, tmp_path / "out")
+    assert "Export failed: disk full" in win.status_label.text()
+    assert any(kind == "warning" for kind, _ in boxes)
+    assert win.run_button.isEnabled() and win.export_button.isEnabled()
+    assert win.progress_bar.maximum() == 1000
+    assert win.last_output is not None  # the result is kept for another try
+
+
+def test_export_not_deleted_warning(qtbot, win, tmp_path, plvf_file, boxes, monkeypatch):
+    fill_plvf(win, plvf_file)
+    run_and_wait(qtbot, win)
+    monkeypatch.setattr("sprayod.pipeline.save_result", lambda *a, **k: ([], ["flags.tif"]))
+    export_and_wait(qtbot, win, tmp_path / "out")
+    assert any(kind == "warning" and "flags.tif" in a[2] for kind, a in boxes)
+
+
+def test_close_during_export_waits_for_save(qtbot, win, tmp_path, plvf_file, blocked_save):
+    import threading
+
+    gate, calls = blocked_save
+    fill_plvf(win, plvf_file)
+    run_and_wait(qtbot, win)
+    assert win.export_to(tmp_path / "out") is True
+    t = win.export_thread
+    qtbot.waitUntil(lambda: calls == ["started"], timeout=10000)
+    threading.Timer(0.3, gate.set).start()
+    win.close()  # must block until the save has ended
+    assert calls == ["started", "done"]
+    assert not t.isRunning()
+    qtbot.wait(50)  # late queued signals must be ignored without error
