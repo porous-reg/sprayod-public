@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 
 from sprayod.engine import Corrector
 from sprayod.gui.form import LABELS, TOOLTIPS, FormState, camera_summary
+from sprayod.gui.results import ResultsPanel
 from sprayod.gui.worker import Worker
 from sprayod.pipeline import ExportReport, InputError, RunOutput, export
 
@@ -28,6 +29,13 @@ STAGES = {"load": "Loading", "convert": "Converting", "correct": "Correcting", "
 ERROR_STYLE = "color: #c62828;"
 
 _orphans: set[QThread] = set()  # threads still running after a timed-out close
+
+
+def wait_for_orphans() -> None:
+    """Block until threads kept alive after a timed-out close have ended."""
+    for t in list(_orphans):
+        t.wait()
+    _orphans.clear()
 
 
 class MainWindow(QMainWindow):
@@ -108,15 +116,12 @@ class MainWindow(QMainWindow):
         lv.addWidget(self.progress_bar)
         lv.addWidget(self.status_label)
 
-        # Task 4 replaces this placeholder with the results panel
-        self.results_area = QLabel("Results appear here after a run.", objectName="results_area")
-        self.results_area.setMinimumWidth(320)
-        self.results_area.setStyleSheet("color: gray; border: 1px dashed gray;")
-        self.results_area.setAlignment(Qt.AlignCenter)
+        self.results = ResultsPanel()
+        self.results.setMinimumWidth(320)
 
         split = QSplitter()
         split.addWidget(left)
-        split.addWidget(self.results_area)
+        split.addWidget(self.results)
         split.setStretchFactor(1, 1)
         split.setCollapsible(0, False)
         self.setCentralWidget(split)
@@ -235,6 +240,10 @@ class MainWindow(QMainWindow):
     def _set_output(self, out: RunOutput | None) -> None:
         self.last_output = out
         self.export_button.setEnabled(out is not None)
+        if out is None:
+            self.results.clear()
+        else:
+            self.results.show_output(out)
 
     def _set_status(self, text: str, error: bool = False) -> None:
         self.status_label.setText(text)
@@ -329,6 +338,9 @@ class MainWindow(QMainWindow):
             report = export(self.last_output, Path(path), self.state.fmt or "npz")
         except (OSError, ValueError) as e:
             self._error(f"Export failed: {e}", "Export failed")
+            return None
+        except Exception as e:  # noqa: BLE001 - never let a GUI slot raise
+            self._error(f"Unexpected error during export: {e}", "Export failed")
             return None
         self._set_status(f"Saved {len(report.files)} files to {path}")
         if report.not_deleted:

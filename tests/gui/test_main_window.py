@@ -176,3 +176,40 @@ def test_worker_stops_at_next_progress_point_when_interrupted(qtbot, corrector, 
     thread.start()
     assert thread.wait(10000)
     assert got == []
+
+
+def test_results_panel_follows_run(qtbot, win, plvf_file):
+    fill_plvf(win, plvf_file)
+    assert win.results.measured_image is None
+    run_and_wait(qtbot, win)
+    assert win.results.measured_image is not None
+    assert "Flagged" in win.results.summary_label.text()
+    win.set_field("diameter", "8")  # result invalidated
+    assert win.results.measured_image is None and win.results.summary_label.text() == ""
+
+
+def test_export_unexpected_error(qtbot, win, plvf_file, boxes, monkeypatch):
+    fill_plvf(win, plvf_file)
+    run_and_wait(qtbot, win)
+
+    def boom(*a, **k):
+        raise RuntimeError("kaboom")
+
+    monkeypatch.setattr("sprayod.gui.main_window.export", boom)
+    assert win.export_to(plvf_file.parent / "o") is None
+    assert "Unexpected error during export: kaboom" in win.status_label.text()
+    assert any(kind == "warning" for kind, _ in boxes)
+
+
+def test_wait_for_orphans_joins_threads(qtbot):
+    from PySide6.QtCore import QThread
+
+    from sprayod.gui import main_window
+
+    t = QThread()
+    t.start()
+    main_window._orphans.add(t)
+    t.finished.connect(lambda: main_window._orphans.discard(t))
+    t.quit()
+    main_window.wait_for_orphans()
+    assert not t.isRunning() and not main_window._orphans
