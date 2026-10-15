@@ -17,10 +17,14 @@ dependencies = [
 
 [project.optional-dependencies]
 train = ["pandas", "lightgbm", "scikit-learn", "torch", "joblib"]
-dev = ["pytest"]
+gui = ["PySide6>=6.6"]
+dev = ["pytest", "pytest-qt"]
 
 [project.scripts]
 sprayod = "sprayod.cli:main"
+
+[project.gui-scripts]
+sprayod-gui = "sprayod.gui.app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
