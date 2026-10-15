@@ -11,7 +11,7 @@ requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "KAIST FTPL" }]
 dependencies = [
-    "numpy", "scipy", "miepython>=3",
+    "numpy", "scipy", "miepython>=3,<4",  # tested 3.0.2-3.3.0
     "tifffile", "h5py", "matplotlib", "Pillow", "imageio",
 ]
 

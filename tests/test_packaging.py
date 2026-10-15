@@ -40,4 +40,4 @@ def test_runtime_dependencies_exclude_training_stack():
     runtime = _names(proj["dependencies"])
     assert not runtime & {"lightgbm", "pandas", "torch", "scikit-learn"}
     assert {"lightgbm", "pandas"} <= _names(proj["optional-dependencies"]["train"])
-    assert "miepython>=3" in proj["dependencies"]
+    assert "miepython>=3,<4" in proj["dependencies"]  # 3.3 changed single_sphere; pin the major

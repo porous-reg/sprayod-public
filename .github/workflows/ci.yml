@@ -35,7 +35,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build exe in a clean venv (includes the self-test)
+      # fails if the exe self-test hash differs from REFERENCE_TAU_SHA256 (sprayod/gui/selftest.py)
+      - name: Build exe in a clean venv, pinned to packaging/constraints.txt, with self-test
         shell: pwsh
         run: ./packaging/build_exe.ps1
       - name: Zip

@@ -66,19 +66,37 @@ Students and colleagues without Python can use the Windows exe.
 
 No installation and no Python are necessary. The first start can take some seconds, because Windows scans the files.
 
+The exe has no code signature. Windows SmartScreen can show "Windows protected your PC". Click "More info", then "Run anyway". Do this only for the zip file from the official release of this project. Do not do this for an exe from an unknown source.
+
 Self-test: this command does a headless check of the exe. It opens no window.
 
 ```
 sprayod-gui.exe --self-test C:\temp\sprayod-selftest
 ```
 
-The exit code is 0 if the test passes. The exe has no console, so the result goes to `selftest.json` in the folder you give. This file has the SHA-256 hash of the corrected OD (`tau_true_sha256`), N_eq (2.8) and the list of written files. If the test fails, the folder has `selftest_error.txt`. With Python, `python -m sprayod.gui --self-test DIR` must give the same hash.
+The exe has no console, so the result goes to `selftest.json` in the folder you give. This file has:
 
-The self-test input is a built-in synthetic PLVF stack (4 x 32 x 32). It is SYNTHETIC - not measurement data. The self-test checks that the program runs. It does not check accuracy.
+- `tau_true_sha256`: the SHA-256 hash of the corrected OD, and `reference_tau_sha256`: the hash that this version of sprayod must give.
+- `reference_values`: some corrected OD values with their reference values and the difference (`drift`). `max_abs_drift` is the largest difference. The tolerance is 1e-6.
+- `ok`: true if the hash is equal to the reference and all values are in the tolerance.
+- N_eq (2.8) and the list of written files.
 
-License note: the GUI uses Qt through PySide6. Qt and PySide6 are licensed under the LGPL v3. The exe is a folder ("onedir") build, not one file. The Qt DLLs (`Qt6*.dll` in the `_internal` folder) are separate files. You can replace them with your own build of the same Qt version.
+| Exit code | Meaning |
+|---|---|
+| 0 | The result is equal to the reference. |
+| 1 | Error. The folder has `selftest_error.txt`. |
+| 2 | The folder is missing in the command. |
+| 3 | The result is different from the reference. See `max_abs_drift` for the size of the difference. |
 
-To build the exe yourself, run `powershell -File packaging\build_exe.ps1`. The script makes a clean virtual environment in `build\venv`, installs `sprayod[gui,build]` there, builds the exe and runs the self-test. The result is `dist\sprayod-gui\sprayod-gui.exe`. Do not build from a large Python installation with `-NoVenv`: the bundle can then get other packages (for example CUDA or OpenCV) and become very large.
+With Python, `python -m sprayod.gui --self-test DIR` must give the same result.
+
+The self-test input is a built-in synthetic PLVF stack (4 x 32 x 32). It is SYNTHETIC - not measurement data. The self-test checks that the program runs and gives the same numbers as the reference build. It does not check accuracy against experiments.
+
+`BUILD_VERSIONS.txt` (next to `sprayod-gui.exe`) lists the Python version and the exact package versions in the exe.
+
+License note: the GUI uses Qt through PySide6. Qt and PySide6 are licensed under the LGPL v3. The licence texts are in the `LICENSES` folder next to `sprayod-gui.exe`: `LGPL-3.0.txt`, `GPL-3.0.txt` (the LGPL v3 refers to it), `THIRD_PARTY_NOTICES.txt` and `LICENSE.txt` (sprayod, MIT). The package metadata of PySide6 and shiboken6 is in `_internal\*.dist-info`. The exe is a folder ("onedir") build, not one file. The Qt DLLs (`Qt6*.dll` in the `_internal` folder) and the PySide6 modules are separate files. You can replace them with your own build of the same Qt version.
+
+To build the exe yourself, run `powershell -File packaging\build_exe.ps1`. The script makes a clean virtual environment in `build\venv` (or brings an existing one to the pinned versions), installs `sprayod[gui,build]` with the versions in `packaging\constraints.txt`, builds the exe, writes `BUILD_VERSIONS.txt` and runs the self-test. The build fails if the self-test hash is different from the reference. The result is `dist\sprayod-gui\sprayod-gui.exe`. Do not build from a large Python installation with `-NoVenv`: the bundle can then get other packages (for example CUDA or OpenCV) and become very large.
 
 ## Camera and diffuser inputs
 

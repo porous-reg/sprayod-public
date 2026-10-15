@@ -39,8 +39,9 @@ The screenshot shows a run on the built-in self-test PLVF stack (SYNTHETIC - not
 - Fill in four groups (Input, Spray, Camera, Output), push Run, look at the results, then push Export.
 - The diffuser half-angle is HALF of the full diffuser angle. You must select the OD base (odmap) or the PLVF unit (plvf). The GUI has no default for them.
 - The gray shaded parts of the correction curve are outside the supported range. There, the corrected value is the table limit and is not physical (flag bit 1).
-- Self-test (no window): `sprayod-gui.exe --self-test DIR` writes `DIR\selftest.json` and gives exit code 0.
-- Qt (PySide6) is LGPL v3. The exe is a folder build, so you can replace the Qt DLLs.
+- Self-test (no window): `sprayod-gui.exe --self-test DIR` writes `DIR\selftest.json`. Exit code 0 means that the result is equal to the reference.
+- The exe is not signed. Windows SmartScreen can warn: use "More info", "Run anyway" only for the zip from the official release.
+- Qt (PySide6) is LGPL v3. The licence texts are in the `LICENSES` folder of the exe. The exe is a folder build, so you can replace the Qt DLLs.
 
 See [docs/usage.md](docs/usage.md) for the full GUI and exe instructions.
 

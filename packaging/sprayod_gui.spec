@@ -10,8 +10,11 @@ SRC = os.path.join(ROOT, "src")
 
 # the correction table and model card, loaded with importlib.resources("sprayod.models")
 datas = collect_data_files("sprayod", includes=["models/*.npz", "models/*.json"])
-# imageio reads its own version from the package metadata at import time
-datas += copy_metadata("imageio")
+# imageio reads its own version from the package metadata at import time; the other
+# dist-info folders carry the licence fields and licence files of the bundled packages
+for dist in ("imageio", "PySide6", "PySide6_Essentials", "shiboken6", "numpy", "scipy",
+             "matplotlib", "pillow", "h5py", "tifffile", "miepython"):
+    datas += copy_metadata(dist)
 
 hiddenimports = (
     collect_submodules("sprayod")
@@ -67,3 +70,12 @@ coll = COLLECT(
     upx=False,
     name="sprayod-gui",
 )
+
+# licence texts next to sprayod-gui.exe: dist\sprayod-gui\LICENSES
+import shutil
+
+lic_dir = os.path.join(DISTPATH, "sprayod-gui", "LICENSES")
+os.makedirs(lic_dir, exist_ok=True)
+for name in ("LGPL-3.0.txt", "GPL-3.0.txt", "THIRD_PARTY_NOTICES.txt"):
+    shutil.copy2(os.path.join(SPECPATH, "licenses", name), lic_dir)
+shutil.copy2(os.path.join(ROOT, "LICENSE"), os.path.join(lic_dir, "LICENSE.txt"))

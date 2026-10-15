@@ -1,7 +1,8 @@
 """GUI entry point: `sprayod-gui` or `python -m sprayod.gui`.
 
 `sprayod-gui --self-test OUT_DIR` runs a headless check (no window) and
-writes OUT_DIR/selftest.json. Exit code 0 means success.
+writes OUT_DIR/selftest.json. Exit code 0: result equals the reference;
+1: error (OUT_DIR/selftest_error.txt); 2: usage; 3: result differs from the reference.
 """
 from __future__ import annotations
 
@@ -25,6 +26,10 @@ def _self_test(args: list[str]) -> int:
         (out / "selftest_error.txt").write_text(traceback.format_exc(), encoding="utf-8")
         _log(traceback.format_exc())
         return 1
+    if not res["ok"]:
+        _log(f"self-test MISMATCH: tau_true_sha256={res['tau_true_sha256']} "
+             f"(reference {res['reference_tau_sha256']}), max drift {res['max_abs_drift']:.3g}")
+        return 3
     _log(f"self-test OK: tau_true_sha256={res['tau_true_sha256']}")
     return 0
 

@@ -16,6 +16,18 @@ import numpy as np
 PLVF_LO, PLVF_HI = 0.0005, 0.007
 SHAPE = (4, 32, 32)
 
+# Reference result of run() (sprayod 0.1.0, lut.npz of 2026-10-15). Same on numpy 2.2.6 /
+# scipy 1.16.2 / miepython 3.0.2 and numpy 2.5.4 / scipy 1.18.1 / miepython 3.3.0.
+# Change these only when the table or the pipeline changes on purpose.
+REFERENCE_TAU_SHA256 = "d6bfa6b6cbcf487cb9ff3b752d3cf397d0d67cbfd66dae1e7cab823fb3c8c01b"
+REFERENCE_VALUES: list[tuple[tuple[int, int, int], float]] = [
+    ((0, 0, 0), 0.4808536767959595),
+    ((1, 7, 13), 2.4458441734313965),
+    ((2, 16, 16), 4.557727336883545),
+    ((3, 31, 31), 7.843259811401367),
+]
+TOLERANCE = 1e-6  # on the sample values; shows the size of a drift when the hash differs
+
 
 def synthetic_plvf() -> np.ndarray:
     """Deterministic smooth ramp, SYNTHETIC - not measurement data."""
@@ -27,6 +39,28 @@ def tau_sha256(tau: np.ndarray) -> str:
     """SHA-256 of the exact float32 tau_true bytes (little-endian, C order)."""
     arr = np.ascontiguousarray(tau, dtype="<f4")
     return hashlib.sha256(arr.tobytes()).hexdigest()
+
+
+def check_reference(tau: np.ndarray) -> dict:
+    """Compare tau_true with the reference: exact hash and sample values within TOLERANCE."""
+    digest = tau_sha256(tau)
+    samples = []
+    for idx, ref in REFERENCE_VALUES:
+        got = float(tau[idx])
+        samples.append({"index": list(idx), "reference": ref, "value": got, "drift": got - ref})
+    drift = max((abs(s["drift"]) for s in samples), default=0.0)
+    drift = drift if np.isfinite(drift) else float("inf")
+    hash_ok = digest == REFERENCE_TAU_SHA256
+    values_ok = all(np.isfinite(s["value"]) for s in samples) and drift <= TOLERANCE
+    return {
+        "tau_true_sha256": digest,
+        "reference_tau_sha256": REFERENCE_TAU_SHA256,
+        "hash_ok": hash_ok,
+        "values_ok": bool(values_ok),
+        "max_abs_drift": drift,
+        "reference_values": samples,
+        "ok": bool(hash_ok and values_ok),
+    }
 
 
 def run(out_dir: Path) -> dict:
@@ -46,8 +80,8 @@ def run(out_dir: Path) -> dict:
     output = compute(params)
     rep = export(output, out_dir / "result", "npz")
     result = {
-        "tau_true_sha256": tau_sha256(output.result.tau_true),
-        "n_eq": float(output.camera.n_eq),
+        **check_reference(output.result.tau_true),
+        "n_eq": round(float(output.camera.n_eq), 6),
         "flag_fraction": float(output.result.flag_fraction),
         "files": sorted(p.relative_to(out_dir).as_posix() for p in rep.files),
     }
