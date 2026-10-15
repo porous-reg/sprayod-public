@@ -1,16 +1,14 @@
 """Mie efficiencies for homogeneous spheres (via miepython)."""
 from __future__ import annotations
 
-import math
-
 import miepython
 
 
 def _mie(diameter_um: float, wavelength_nm: float, n_particle: float, n_medium: float):
-    m = n_particle / n_medium                      # relative index
-    lam_um = wavelength_nm * 1e-3 / n_medium       # wavelength in the medium
-    x = math.pi * diameter_um / lam_um
-    return miepython.single_sphere(m, x, 0)        # (qext, qsca, qback, g)
+    # public API, stable across miepython 3.x (single_sphere changed its signature in 3.3)
+    # efficiencies() uses the vacuum wavelength and the absolute index of the sphere
+    return miepython.efficiencies(n_particle, diameter_um, wavelength_nm * 1e-3,
+                                  n_env=n_medium)  # (qext, qsca, qback, g)
 
 
 def q_ext(diameter_um: float, wavelength_nm: float = 525.0,

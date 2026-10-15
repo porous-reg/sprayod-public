@@ -92,13 +92,14 @@ def save_result(
     fmt: Literal["npz", "tif", "mat"] = "npz",
     plvf_true: np.ndarray | None = None,
     tau_meas: np.ndarray | None = None,
-) -> list[Path]:
+) -> tuple[list[Path], list[str]]:
     """Write tau_true, flags, [plvf_true], metadata.json, preview.png, [preview.gif].
 
     Everything is written to temp names first and moved into place at the end,
     so a failure never leaves a half-written result set. After the move, known
     output files from an earlier run (KNOWN_OUTPUTS) that are not part of this
-    set are deleted; other files in ``out_dir`` are not touched. ``tau_meas`` (optional)
+    set are deleted (every delete is tried; names that
+    could not be removed are returned as the second item instead of raising); other files in ``out_dir`` are not touched. ``tau_meas`` (optional)
     adds the measured panel to preview.png. The GIF is only made for pixel
     (3-D) results; ROI-mode results (1-D) get a line-plot preview.
     """
@@ -129,6 +130,10 @@ def save_result(
             tmp.unlink(missing_ok=True)
         raise
     written = {final.name for _, final in staged}
+    not_deleted: list[str] = []
     for name in sorted(KNOWN_OUTPUTS - written):
-        (out_dir / name).unlink(missing_ok=True)
-    return [final for _, final in staged]
+        try:
+            (out_dir / name).unlink(missing_ok=True)
+        except OSError:
+            not_deleted.append(name)
+    return [final for _, final in staged], not_deleted

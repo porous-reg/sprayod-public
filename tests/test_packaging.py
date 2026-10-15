@@ -1,7 +1,13 @@
 """Runtime packaging checks: the runtime must not need the training stack."""
 import ast
-import tomllib
 from pathlib import Path
+
+import pytest
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    tomllib = pytest.importorskip("tomli")
 
 ROOT = Path(__file__).resolve().parents[1]
 FORBIDDEN = {"lightgbm", "pandas", "torch", "sklearn"}
@@ -34,4 +40,4 @@ def test_runtime_dependencies_exclude_training_stack():
     runtime = _names(proj["dependencies"])
     assert not runtime & {"lightgbm", "pandas", "torch", "scikit-learn"}
     assert {"lightgbm", "pandas"} <= _names(proj["optional-dependencies"]["train"])
-    assert "miepython>=3" in proj["dependencies"]
+    assert "miepython>=3,<4" in proj["dependencies"]  # 3.3 changed single_sphere; pin the major

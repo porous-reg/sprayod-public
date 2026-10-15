@@ -1,0 +1,1 @@
+"""sprayod GUI (PySide6)."""

@@ -5,3 +5,5 @@ __pycache__/
 .superpowers/
 docs/refs/*.pdf
 *.egg-info/
+build/
+dist/

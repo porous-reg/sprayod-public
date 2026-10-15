@@ -56,6 +56,10 @@ class Domain:
         ranges = {k: (float(v[0]), float(v[1])) for k, v in card["feature_ranges"].items()}
         return cls(ranges, card["support"], card.get("simulation"))
 
+    def limits(self) -> dict[str, tuple[float, float]]:
+        """Validated (min, max) per condition field, keyed like Condition."""
+        return {"half_angle_deg": self._ha, "n_eq": self._n, "diameter_um": self._d}
+
     def _normalize(self, ha, n, d):
         ha, n, d = np.asarray(ha, float), np.asarray(n, float), np.asarray(d, float)
         return np.column_stack(

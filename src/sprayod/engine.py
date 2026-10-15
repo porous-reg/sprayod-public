@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
@@ -34,7 +35,8 @@ class Corrector:
             self.lut = Lut.load(p)
         self.domain = Domain.from_card(card)
 
-    def correct(self, tau_meas, cond: Condition, chunk_frames: int = 16) -> CorrectionResult:
+    def correct(self, tau_meas, cond: Condition, chunk_frames: int = 16,
+                progress: Callable[[float], None] | None = None) -> CorrectionResult:
         self.domain.check(cond)
         if chunk_frames < 1:
             raise ValueError("chunk_frames must be >= 1")
@@ -54,5 +56,7 @@ class Corrector:
             f[(x < lo - SUPPORT_LOWER_TOL) | (x > hi)] |= FLAG_OUT_OF_SUPPORT  # NaN compares False
             out[s : s + chunk_frames] = np.interp(x, axis, curve)  # NaN in -> NaN out
             n_flagged += int(np.count_nonzero(f))
+            if progress is not None:
+                progress(min(s + chunk_frames, tau.shape[0]) / tau.shape[0])
         frac = n_flagged / tau.size if tau.size else 0.0
         return CorrectionResult(out, flags, axis, curve, frac)
