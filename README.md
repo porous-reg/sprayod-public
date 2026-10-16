@@ -26,6 +26,8 @@ sprayod correct --input-type raw --input frames.npz --key frames --i0 i0.npz --i
 
 Input types: `raw` (I and I0 images), `odmap` (OD maps, you give the log base), `plvf` (projected liquid volume fraction). See [docs/usage.md](docs/usage.md) for all options, outputs and flag bits.
 
+A real spray test set is in `examples/g2_plvf` (iso-octane ECN Spray G2 PLVF, 4 frames). Its `README.md` gives the settings and the expected result. The exe folder contains the same set.
+
 A synthetic example is in `examples/make_synthetic_raw.py`. Its data are labeled "SYNTHETIC - not measurement data".
 
 ## GUI and Windows exe

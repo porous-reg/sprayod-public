@@ -66,6 +66,8 @@ Students and colleagues without Python can use the Windows exe.
 
 No installation and no Python are necessary. The first start can take some seconds, because Windows scans the files.
 
+The exe folder contains a real spray test set: `examples\g2_plvf` (iso-octane ECN Spray G2 PLVF, 4 frames). Its `README.md` gives the settings to type in the GUI and the expected result. Use it to check that the exe works on your PC.
+
 The exe has no code signature. Windows SmartScreen can show "Windows protected your PC". Click "More info", then "Run anyway". Do this only for the zip file that you got from the lab or built yourself. Do not do this for an exe from an unknown source.
 
 Self-test: this command does a headless check of the exe. It opens no window.
@@ -195,6 +197,17 @@ The engine is a 4-D lookup table. It is built from the hybrid machine-learning m
 The table covers true OD from 0 to 8 (the training range). A measured OD above the supported range for the condition gets flag bit 1. Its corrected value is the table edge (up to 8). This value is not physical.
 
 V1 holdout: hybrid model RMSE 0.0871, MAE 0.0470. LUT RMSE 0.0879, MAE 0.0480. We chose the LUT variant and its 1.025 threshold after we saw the holdout numbers. See [paper_notes.md](paper_notes.md).
+
+## Real spray test set: iso-octane ECN Spray G2 PLVF (4 frames)
+
+The repository and the exe folder contain `examples/g2_plvf`: 4 frames (MATLAB cells 36, 53, 86 and 120) of the G2 PLVF, float32, unit mm.
+The folder `README.md` gives the settings and the expected result. `expected_summary.json` gives the exact values and the SHA-256 of `tau_true`. The test `tests/test_example_g2.py` checks that the package reproduces them.
+
+```
+sprayod correct --input-type plvf --input examples/g2_plvf/iso_octane_G2_PLVF_4frames.npz --key plvf --plvf-unit mm --q-ext auto --half-angle 10 --diameter 7 --focal 135 --fnumber 2.8 --distance 1230 --out g2_out
+```
+
+This set shows that the tool runs on real data. It does not validate the correction (there is no independent true OD).
 
 ## Example: iso-octane ECN Spray G2 PLVF (400 frames)
 
