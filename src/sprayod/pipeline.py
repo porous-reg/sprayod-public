@@ -15,9 +15,11 @@ from .camera import CameraResult, equivalent_fstop
 from .domain import FLAG_SATURATED, Condition, DomainError
 from .engine import CorrectionResult, Corrector
 from .export import save_result
-from .images import ROI_MESSAGE, ImageOptions, color_limits, images_metadata, remove_images, render_images
-from .io import load_array, load_odmap, od_from_raw, plvf_from_tau, tau_from_plvf
-from .io.formats import file_list_summary, png_folder_files
+from .images import (
+    ROI_MESSAGE, ImageOptions, color_limits, header_time_options, images_metadata, remove_images, render_images,
+)
+from .io import FrameRange, load_odmap, load_stack, od_from_raw, plvf_from_tau, tau_from_plvf
+from .io.formats import JPEG_WARNING, file_list_summary, image_folder_files, image_folder_kind
 from .mie import q_ext as mie_q_ext
 
 
@@ -47,6 +49,9 @@ class RunParams:
     n_particle: float = 1.395
     distance: float | None = None
     magnification: float | None = None
+    frames: str | None = None  # input frames "start:stop[:step]", 0-based, stop exclusive
+    i0_frames: str | None = None  # I0 from these frames of --i0, or of the input when --i0 is not given
+    dark_frames: str | None = None  # dark from these frames of --dark, or of the input when --dark is not given
 
 
 @dataclass
@@ -60,6 +65,7 @@ class RunOutput:
     metadata: dict
     warnings: list[str]
     support: tuple[float, float]  # measured-tau (lo, hi) the table is fitted on for this condition
+    frame_times_ms: np.ndarray | None = None  # .cine input: image number / header frame rate, from the trigger
 
 
 @dataclass
@@ -94,12 +100,30 @@ def saturation_mask(i0: np.ndarray, level: float, tau_shape: tuple, roi) -> np.n
     return sat[(slice(None), *roi)].any(axis=(1, 2))
 
 
-def load_frames(path, key: str | None, flag: str) -> np.ndarray:
-    """Load a 2-D image or a 3-D stack (frames, H, W); other shapes are an input error."""
-    arr = load_array(Path(path), key)
+def frame_range(text: str | None, flag: str) -> FrameRange | None:
+    """Parse a "start:stop[:step]" option; None stays None. Errors are InputError naming ``flag``."""
+    if text is None:
+        return None
+    try:
+        return FrameRange.parse(text, flag)
+    except ValueError as e:
+        raise InputError(str(e)) from None
+
+
+def load_frames(path, key: str | None, flag: str, frames: FrameRange | None = None) -> tuple[np.ndarray, int]:
+    """Load a 2-D image or a 3-D stack (frames, H, W) -> (array, frame count of the file).
+
+    Other shapes are an input error.
+    """
+    try:
+        arr, total = load_stack(Path(path), key, frames)
+    except (KeyError, OSError):
+        raise
+    except ValueError as e:
+        raise InputError(f"{flag}: {e}") from None
     if arr.ndim not in (2, 3):
         raise InputError(f"{flag} must be a 2-D image or a 3-D stack (frames, H, W), got shape {arr.shape}")
-    return arr
+    return arr, total
 
 
 def average_stack(arr: np.ndarray, n: int) -> tuple[np.ndarray, int | None]:
@@ -113,6 +137,66 @@ def average_stack(arr: np.ndarray, n: int) -> tuple[np.ndarray, int | None]:
     return arr, None
 
 
+def _reference_file(a: RunParams, kind: str) -> tuple[Path | None, str | None, bool]:
+    """(path, key, from the input file?) of the I0 or dark reference; path None when there is none."""
+    path, frames = getattr(a, kind), getattr(a, f"{kind}_frames")
+    if path is not None:
+        return Path(path), getattr(a, f"{kind}_key"), False
+    if frames is not None:
+        return Path(a.input), a.key, True
+    return None, None, False
+
+
+def _load_reference(a: RunParams, kind: str, n: int, input_range: range | None):
+    """I0 or dark ('i0' / 'dark') from its own file or from frames of the input file.
+
+    Returns (reference, every frame read, source metadata, warnings). Frames of
+    the input file are always averaged to one frame; a separate file follows
+    average_stack (averaged unless it has 1 or n frames).
+    """
+    path, key, same = _reference_file(a, kind)
+    text = getattr(a, f"{kind}_frames")
+    fr = frame_range(text, f"--{kind}-frames")
+    stack, total = load_frames(path, key, "--input" if same else f"--{kind}", fr)
+    if same:
+        ref = stack.mean(axis=0, dtype=np.float64).astype(np.float32) if stack.ndim == 3 else stack
+        m = stack.shape[0] if stack.ndim == 3 else 1
+    else:
+        ref, m = average_stack(stack, n)
+    source = {"file": str(path), "key": key, "same_as_input": same, "frames": text,
+              "frames_read": stack.shape[0] if stack.ndim == 3 else 1, "frames_averaged": m,
+              "file_frame_count": total}
+    warnings = []
+    if same and input_range is not None:
+        used = fr.indices(total) if fr is not None else range(total)
+        if set(used) & set(input_range):
+            warnings.append(f"the {kind} frames overlap the input frames (--{kind}-frames {text}, "
+                            f"--frames {a.frames or 'all'}); the reference should have no spray")
+    return ref, stack, source, warnings
+
+
+def _folder_records(a: RunParams) -> tuple[dict, list[str]]:
+    """file lists of image-folder inputs (the frames used, in order) and the JPEG warnings."""
+    out: dict = {}
+    warnings: list[str] = []
+    items = [("input", Path(a.input), a.frames, "--frames")]
+    if a.input_type == "raw":
+        for kind in ("i0", "dark"):
+            path, _, _ = _reference_file(a, kind)
+            items.append((kind, path, getattr(a, f"{kind}_frames"), f"--{kind}-frames"))
+    for name, path, text, flag in items:
+        if path is None or not path.is_dir():
+            continue
+        files = image_folder_files(path)
+        fr = frame_range(text, flag)
+        out[f"{name}_files"] = file_list_summary([files[i] for i in fr.indices(len(files))] if fr else files)
+        if image_folder_kind(path) == "jpg":
+            msg = f"{path.name} ({name}): {JPEG_WARNING}"
+            if msg not in warnings:
+                warnings.append(msg)
+    return out, warnings
+
+
 def _validate(p: RunParams) -> float | None:
     """Check input-type-specific options; return a numeric q_ext or None for 'auto'."""
     if p.distance is None and p.magnification is None:
@@ -124,12 +208,16 @@ def _validate(p: RunParams) -> float | None:
         raise InputError("--od-base {e,10} is required for --input-type odmap (confusing them is a 2.3x error)")
     if t == "plvf" and p.plvf_unit is None:
         raise InputError("--plvf-unit {mm,um} is required for --input-type plvf")
-    if t == "raw" and p.i0 is None:
-        raise InputError("--i0 is required for --input-type raw")
+    if t == "raw" and p.i0 is None and p.i0_frames is None:
+        raise InputError("--i0 or --i0-frames is required for --input-type raw "
+                         "(--i0-frames without --i0 takes the I0 frames from the input file)")
     if t != "raw":
-        for flag, v in (("--i0", p.i0), ("--dark", p.dark), ("--roi", p.roi), ("--saturation", p.saturation)):
+        for flag, v in (("--i0", p.i0), ("--dark", p.dark), ("--roi", p.roi), ("--saturation", p.saturation),
+                        ("--i0-frames", p.i0_frames), ("--dark-frames", p.dark_frames)):
             if v is not None:
                 raise InputError(f"{flag} is only valid for --input-type raw")
+    for text, flag in ((p.frames, "--frames"), (p.i0_frames, "--i0-frames"), (p.dark_frames, "--dark-frames")):
+        frame_range(text, flag)
     for flag, v in (("--wavelength", p.wavelength), ("--n-particle", p.n_particle)):
         if not (math.isfinite(v) and v > 0):
             raise InputError(f"{flag} must be a finite number > 0, got {v}")
@@ -142,6 +230,21 @@ def _validate(p: RunParams) -> float | None:
     if not (math.isfinite(q) and q > 0):
         raise InputError(f"--q-ext must be a finite number > 0, got {p.q_ext!r}")
     return q
+
+
+def _cine_record(a: RunParams, fr: FrameRange | None) -> tuple[dict | None, np.ndarray | None]:
+    """metadata block and frame times (ms from the trigger) for a .cine input, else (None, None)."""
+    path = Path(a.input)
+    if path.suffix.lower() != ".cine" or path.is_dir():
+        return None, None
+    from .io.cine import cine_info, image_numbers
+
+    info = cine_info(path)
+    nums = image_numbers(path, fr)
+    block = {**info, "first_selected_image_no": int(nums[0]), "last_selected_image_no": int(nums[-1]),
+             "image_number_note": "image 0 is the camera trigger"}
+    times = 1000.0 * nums / info["frame_rate_hz"] if info["frame_rate_hz"] > 0 else None
+    return block, times
 
 
 def compute(
@@ -175,7 +278,9 @@ def compute(
     warnings = d.warnings(a.wavelength, a.n_particle)
 
     q = q_user if q_user is not None else float(mie_q_ext(a.diameter, a.wavelength, a.n_particle))
-    data = load_frames(a.input, a.key, "--input")
+    fr = frame_range(a.frames, "--frames")
+    data, total = load_frames(a.input, a.key, "--input", fr)
+    input_range = (fr.indices(total) if fr is not None else range(total)) if data.ndim == 3 else None
     if roi is not None:
         h, w = data.shape[-2:]
         ys, xs = roi
@@ -184,21 +289,23 @@ def compute(
     report(0.2, "convert")
     sat = None
     averaged: dict[str, int] = {}
+    sources: dict[str, dict] = {}
     if a.input_type == "raw":
         n = data.shape[0] if data.ndim == 3 else 1
-        i0_in = load_frames(a.i0, a.i0_key, "--i0")
-        i0, m = average_stack(i0_in, n)
-        if m is not None:
-            averaged["i0_frames_averaged"] = m
+        i0, i0_in, sources["i0_source"], w = _load_reference(a, "i0", n, input_range)
+        warnings += w
+        if sources["i0_source"]["frames_averaged"] is not None:
+            averaged["i0_frames_averaged"] = sources["i0_source"]["frames_averaged"]
         dark = None
-        if a.dark:
-            dark, m = average_stack(load_frames(a.dark, a.dark_key, "--dark"), n)
-            if m is not None:
-                averaged["dark_frames_averaged"] = m
+        if a.dark is not None or a.dark_frames is not None:
+            dark, _, sources["dark_source"], w = _load_reference(a, "dark", n, input_range)
+            warnings += w
+            if sources["dark_source"]["frames_averaged"] is not None:
+                averaged["dark_frames_averaged"] = sources["dark_source"]["frames_averaged"]
         tau_meas, _ = od_from_raw(data, i0, dark, roi)
         if a.saturation is not None:
             # an averaged I0 hides one saturated frame, so test every I0 frame
-            sat_i0 = i0_in.max(axis=0) if "i0_frames_averaged" in averaged else i0
+            sat_i0 = i0_in.max(axis=0) if i0_in.ndim == 3 and i0.ndim == 2 else i0
             sat = saturation_mask(sat_i0, a.saturation, tau_meas.shape, roi)
     elif a.input_type == "odmap":
         tau_meas = load_odmap(data, a.od_base)
@@ -206,6 +313,9 @@ def compute(
         tau_meas = tau_from_plvf(data, a.diameter, q, a.plvf_unit)
     if tau_meas.ndim == 2:
         tau_meas = tau_meas[None]
+    files, w = _folder_records(a)
+    warnings += w
+    cine_block, times = _cine_record(a, fr)
 
     report(0.4, "correct")
     res = corrector.correct(tau_meas, cond, progress=lambda f: report(0.4 + 0.55 * f, "correct"))
@@ -230,14 +340,17 @@ def compute(
         "model_sha256": corrector.model_sha256,
         "card_sha256": corrector.card_sha256,
         **averaged,
+        **sources,
+        "input_frames": {"frames": a.frames, "frames_used": data.shape[0] if data.ndim == 3 else 1,
+                         "file_frame_count": total},
+        **files,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "units": "tau = -ln(I/I0), natural log",
     }
-    for name, path in (("input", a.input), ("i0", a.i0), ("dark", a.dark)):
-        if path is not None and Path(path).is_dir():  # PNG folder: record the frame order used
-            meta[f"{name}_files"] = file_list_summary(png_folder_files(Path(path)))
+    if cine_block is not None:
+        meta["input_cine"] = cine_block
     report(1.0, "done")
-    return RunOutput(a, cam, cond, tau_meas, res, plvf_true, meta, warnings, d.support(cond))
+    return RunOutput(a, cam, cond, tau_meas, res, plvf_true, meta, warnings, d.support(cond), times)
 
 
 def export(
@@ -251,7 +364,8 @@ def export(
 
     ``progress`` gets the image fraction 0-1. ROI-mode results have no images:
     they are skipped with a warning in the report. Image options are checked
-    against the data before anything is written.
+    against the data before anything is written. A .cine input without a frame
+    rate or times array gets its frame times from the cine header.
     """
     meta = {**output.metadata, "arguments": {**output.metadata["arguments"], "out": str(out_dir), "format": fmt}}
     warnings: list[str] = []
@@ -261,6 +375,7 @@ def export(
         images = None
     limits = None
     if images is not None:
+        images = header_time_options(images, output)
         limits = color_limits(tau_true, images.scale)
         meta["images"] = images_metadata(images, tau_true, limits)
     files, not_deleted = save_result(

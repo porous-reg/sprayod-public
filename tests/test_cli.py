@@ -355,3 +355,49 @@ def test_cli_render_failure_exit_2(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("sprayod.pipeline.render_images", boom)
     assert main(_plvf_args(tmp_path) + ["--images", "png"]) == 2
     assert "disk full" in capsys.readouterr().err
+
+
+# ---------- frame ranges and I0 from frames ----------
+def _video_args(tmp_path, *extra):
+    a = np.concatenate([np.full((1, 4, 4), 50.0), np.full((2, 4, 4), 2000.0), np.full((4, 4, 4), 1000.0)])
+    a = a.astype(np.float32)
+    np.save(tmp_path / "v.npy", a)
+    return ["correct", "--input-type", "raw", "--input", str(tmp_path / "v.npy"), *extra, *CAM,
+            "--out", str(tmp_path / "o")]
+
+
+def test_cli_frames_and_i0_frames(tmp_path):
+    assert main(_video_args(tmp_path, "--frames", "3:7", "--i0-frames", "1:3", "--dark-frames", "0:1")) == 0
+    meta = json.loads((tmp_path / "o" / "metadata.json").read_text())
+    assert meta["input_frames"] == {"frames": "3:7", "frames_used": 4, "file_frame_count": 7}
+    assert meta["i0_source"]["frames"] == "1:3" and meta["i0_source"]["frames_averaged"] == 2
+    assert meta["dark_source"]["frames"] == "0:1"
+    with np.load(tmp_path / "o" / "tau_true.npz") as z:
+        assert z["tau_true"].shape == (4, 4, 4)
+
+
+@pytest.mark.parametrize("extra,word", [
+    (["--frames", "5:2", "--i0-frames", "0:3"], "--frames"),
+    (["--frames", "3:7", "--i0-frames=-1:3"], "--i0-frames"),
+    (["--frames", "3:7", "--i0-frames", "0:3", "--dark-frames", "0:1:0"], "--dark-frames"),
+    (["--frames", "3:7"], "--i0 or --i0-frames"),
+    (["--frames", "30:40", "--i0-frames", "0:3"], "7 frames"),
+])
+def test_cli_bad_frame_options_exit_2(tmp_path, capsys, extra, word):
+    assert main(_video_args(tmp_path, *extra)) == 2
+    err = capsys.readouterr().err
+    assert word in err and "Traceback" not in err
+    assert not (tmp_path / "o").exists()
+
+
+def test_cli_jpeg_warning_on_stderr(tmp_path, capsys):
+    from PIL import Image
+
+    d = tmp_path / "jpgs"
+    d.mkdir()
+    for i in range(3):
+        Image.fromarray(np.full((8, 8), 200 if i == 0 else 80, np.uint8)).save(d / f"f_{i}.jpg", quality=95)
+    rc = main(["correct", "--input-type", "raw", "--input", str(d), "--frames", "1:3", "--i0-frames", "0:1",
+               *CAM, "--out", str(tmp_path / "o")])
+    assert rc == 0
+    assert "JPEG is lossy" in capsys.readouterr().err

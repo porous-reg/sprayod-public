@@ -6,7 +6,7 @@ import os
 import re
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 
@@ -34,6 +34,9 @@ class ImageOptions:
     times_ms: np.ndarray | None = None
     cmap: str = "viridis"
     times_key: str | None = None  # name of the times array (recorded in metadata.json only)
+    times_source: str | None = None  # where times_ms came from, e.g. "cine header" (metadata.json)
+    times_note: str = ""  # subtitle under the frame time, e.g. "time from camera trigger"
+    header_rate_hz: float | None = None  # cine header frame rate behind times_ms (metadata.json only)
 
     def __post_init__(self) -> None:
         if self.scale not in ("fixed", "auto"):
@@ -83,8 +86,27 @@ def frame_times_ms(n: int, opts: ImageOptions) -> np.ndarray | None:
 
 def time_source(opts: ImageOptions) -> str:
     if opts.times_ms is not None:
+        if opts.times_source:
+            return opts.times_source
         return "times_key" if opts.times_key else "times_array"
     return "frame_rate" if opts.frame_rate_hz is not None else "none"
+
+
+def header_time_options(opts: ImageOptions, output) -> ImageOptions:
+    """``opts`` with the cine-header frame times of ``output`` (a RunOutput) when it has them.
+
+    Used only when neither a frame rate nor a times array is given. The time
+    is image number / header frame rate (ms from the camera trigger, image 0)
+    plus the time offset.
+    """
+    times = getattr(output, "frame_times_ms", None)
+    if times is None or opts.frame_rate_hz is not None or opts.times_ms is not None:
+        return opts
+    off = float(opts.time_offset_ms)
+    note = "time from camera trigger" if off == 0 else f"time from camera trigger {off:+g} ms"
+    rate = output.metadata.get("input_cine", {}).get("frame_rate_hz")
+    return replace(opts, times_ms=np.asarray(times, dtype=np.float64) + off, time_offset_ms=0.0,
+                   times_source="cine header", times_note=note, header_rate_hz=rate)
 
 
 def color_limits(tau_true: np.ndarray, scale: str) -> tuple[float, float]:
@@ -108,7 +130,8 @@ def images_metadata(opts: ImageOptions, tau_true: np.ndarray, limits: tuple[floa
     return {
         "folder": IMAGE_DIR, "png": opts.png, "gif": opts.gif, "scale": opts.scale,
         "vmin": vmin, "vmax": vmax, "cmap": opts.cmap, "gif_fps": opts.gif_fps, "gif_step": opts.gif_step,
-        "time_source": time_source(opts), "frame_rate_hz": opts.frame_rate_hz,
+        "time_source": time_source(opts),
+        "frame_rate_hz": opts.frame_rate_hz if opts.header_rate_hz is None else opts.header_rate_hz,
         "time_offset_ms": opts.time_offset_ms, "times_key": opts.times_key,
         "first_time_ms": None if t is None else float(t[0]), "last_time_ms": None if t is None else float(t[-1]),
         "note": "display only - use the saved arrays for quantitative work",
@@ -124,7 +147,10 @@ def _labels(n: int, opts: ImageOptions) -> list[tuple[str, str]]:
     t = frame_times_ms(n, opts)
     if t is None:
         return [(f"Frame {k + 1}/{n}", "") for k in range(n)]
-    sub = "time from first frame" if opts.times_ms is None and opts.time_offset_ms == 0 else ""
+    if opts.times_ms is not None:
+        sub = opts.times_note
+    else:
+        sub = "time from first frame" if opts.time_offset_ms == 0 else ""
     return [(f"t = {v:.3f} ms", sub) for v in t]
 
 
