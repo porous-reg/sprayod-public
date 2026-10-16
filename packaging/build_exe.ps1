@@ -72,6 +72,12 @@ try {
         throw "self-test hash $($res.tau_true_sha256) differs from reference $reference (max drift $($res.max_abs_drift))"
     }
     Write-Host "Self-test hash matches the reference: $reference"
+    foreach ($f in @("README.md", "iso_octane_G2_PLVF_4frames.npz", "expected_summary.json")) {
+        if (-not (Test-Path (Join-Path $root "dist\sprayod-gui\examples\g2_plvf\$f"))) {
+            throw "real spray test set file missing from the bundle: examples\g2_plvf\$f"
+        }
+    }
+    Write-Host "Real spray test set included: dist\sprayod-gui\examples\g2_plvf"
     $size = (Get-ChildItem "$root\dist\sprayod-gui" -Recurse -File | Measure-Object Length -Sum).Sum
     Write-Host ("Built dist\sprayod-gui\sprayod-gui.exe, bundle size {0:N0} MB" -f ($size / 1MB))
 }

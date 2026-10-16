@@ -78,4 +78,9 @@ lic_dir = os.path.join(DISTPATH, "sprayod-gui", "LICENSES")
 os.makedirs(lic_dir, exist_ok=True)
 for name in ("LGPL-3.0.txt", "GPL-3.0.txt", "THIRD_PARTY_NOTICES.txt"):
     shutil.copy2(os.path.join(SPECPATH, "licenses", name), lic_dir)
+
+# real spray test set next to sprayod-gui.exe: dist\sprayod-gui\examples\g2_plvf
+ex_dir = os.path.join(DISTPATH, "sprayod-gui", "examples", "g2_plvf")
+shutil.rmtree(ex_dir, ignore_errors=True)
+shutil.copytree(os.path.join(ROOT, "examples", "g2_plvf"), ex_dir)
 shutil.copy2(os.path.join(ROOT, "LICENSE"), os.path.join(lic_dir, "LICENSE.txt"))
