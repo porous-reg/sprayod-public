@@ -174,6 +174,8 @@ sprayod correct --input-type plvf --input plvf.npz --key plvf --plvf-unit mm --q
 
 Supported: `.npz` (use `--key` if the file has more than one array), `.mat` (v5 and v7.3), `.tif`, and a folder of PNG files. Arrays must have shape (frames, H, W) or (H, W). A 2-D array is one frame. Other shapes give an error.
 
+Give the whole stack in one file. You do not need to split it into frames. A MATLAB cell array of frames (for example `PLVF.mat`, a 1 x 400 cell of 512 x 512 frames) loads as one (400, 512, 512) stack in cell order. All cells must have the same shape.
+
 PNG folder: the tool reads the `.png` files in natural name order (`f_2.png` before `f_10.png`). It records the order in `metadata.json` (`input_files`: count, first, last, and all names up to 50 files). The PNG files must be grayscale. The tool refuses palette (indexed-color) PNG files, because their values are color-table indices, not intensities.
 
 ## Outputs
