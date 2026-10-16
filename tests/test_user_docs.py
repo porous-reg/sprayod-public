@@ -39,3 +39,23 @@ def test_build_script_copies_docs():
     ps1 = (ROOT / "packaging" / "build_exe.ps1").read_text(encoding="utf-8")
     for key in ("build_user_docs.py", "README_EN.txt", "README_KO.txt", "sprayod_User_Guide.pdf"):
         assert key in ps1, key
+
+
+@pytest.mark.parametrize("path", README, ids=lambda p: p.name)
+def test_readme_mentions_cine_and_image_folders(path):
+    text = path.read_text(encoding="utf-8-sig")
+    assert ".cine" in text and "I0" in text and ".bmp" in text
+
+
+@pytest.mark.parametrize("path", PDFS, ids=lambda p: p.name)
+def test_pdf_guide_covers_camera_formats(path):
+    pypdf = pytest.importorskip("pypdf")
+    text = _norm(" ".join(page.extract_text() or "" for page in pypdf.PdfReader(str(path)).pages))
+    for key in (".cine", "I0 frames", "start:stop", "JPEG", "AVI", "25000"):
+        assert key in text, key
+
+
+def test_usage_md_covers_frames():
+    text = (ROOT / "docs" / "usage.md").read_text(encoding="utf-8")
+    for key in ("--frames", "--i0-frames", "--dark-frames", ".cine", "cine header", "JPEG"):
+        assert key in text, key

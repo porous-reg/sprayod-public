@@ -18,6 +18,7 @@ START
 
 FOUR STEPS (left side of the window, top to bottom), then Run and Export
 1. Input:  input type raw / odmap / plvf, file, dataset key.
+           Also Phantom .cine and image folders (.png/.tif/.bmp/.jpg); I0 frames = I0 from the same video.
            odmap: select the OD base (e or 10; wrong base = 2.3x error).
            plvf:  select the PLVF unit (mm or um; wrong unit = 1000x error).
 2. Spray:  diffuser HALF-angle (20 deg diffuser -> 10), droplet diameter (um).

@@ -16,6 +16,7 @@ Jonsson & Berrocal, Opt. Express 28, 37612 (2020))으로 만들었다.
 
 네 단계 (창 왼쪽, 위에서 아래로) -> Run -> Export
 1. Input:  입력 유형 raw / odmap / plvf, 파일, dataset key.
+           Phantom .cine와 영상 폴더(.png/.tif/.bmp/.jpg)도 가능; I0 frames = 같은 영상에서 I0.
            odmap: OD 밑(e 또는 10)을 꼭 선택 (잘못 고르면 2.3배 오차).
            plvf:  PLVF 단위(mm 또는 um)를 꼭 선택 (잘못 고르면 1000배 오차).
 2. Spray:  디퓨저 "반각" (20도 디퓨저 -> 10), 액적 직경(um).

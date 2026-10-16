@@ -144,17 +144,29 @@ sprayod-gui.exe --self-test C:\temp\sprayod-selftest
 
 | Input type | 데이터 | 언제 쓰나 | 추가 항목 |
 |---|---|---|---|
-| `raw` | 카메라 영상 I와 I0 | 원본 영상이 있을 때 | Reference image I0 (필수), Dark image, ROI, Saturation level |
+| `raw` | 카메라 영상 I와 I0 | 원본 영상이 있을 때 | Reference image I0 또는 I0 frames (필수), Dark image, Dark frames, ROI, Saturation level |
 | `odmap` | OD 지도 | 다른 소프트웨어로 OD를 이미 계산했을 때 | OD logarithm base (필수) |
 | `plvf` | PLVF 지도 | 가공된 PLVF 데이터만 있을 때 | PLVF unit (필수), Q_ext |
 
-- **Input file**: `.npz`, `.mat`(v5 또는 v7.3), `.tif` 파일, 또는 흑백 PNG 파일 폴더(**Folder…** 사용). 전체 스택(프레임, 높이, 너비)을 파일 하나로 준다.
+- **Input file**: 파일 하나 또는 영상 폴더(**Folder…** 사용). 전체 스택(프레임, 높이, 너비)을 파일 하나로 준다.
+
+| 입력 | 설명 |
+|---|---|
+| `.npy`, `.npz`, `.mat`(v5, v7.3), `.tif` | 배열 또는 스택 하나. MATLAB 셀 배열 프레임도 읽는다. |
+| `.cine` | Phantom 고속 카메라 영상: 비압축, 흑백 (예: 12비트, 값 0–4095). 고른 프레임만 읽는다. |
+| 영상 폴더 | 프레임마다 흑백 영상 하나: `.png`, `.tif`/`.tiff`, `.bmp`, `.jpg`/`.jpeg`. 폴더 하나에 한 종류만. 자연 이름 순서(f_2가 f_10보다 앞). 16비트 TIFF/PNG는 값을 그대로 유지한다. |
+
+- **JPEG**는 손실 압축이라 밝기 값이 바뀌고 OD가 치우친다. 읽기는 하지만 "JPEG is lossy; intensities are changed; OD is biased" 경고를 낸다. 가능하면 PNG나 TIFF를 쓴다.
+- **AVI, MP4는 지원하지 않는다.** 압축된 8비트 영상을 저장하므로 압축이 밝기 값을 바꾸고, 8비트는 OD에 너무 적다. 카메라 소프트웨어에서 `.cine`, TIFF, PNG로 내보낸다.
+- 컬러(RGB)와 팔레트 영상은 거부한다. 값이 밝기가 아니기 때문이다.
+- **Frames (start:stop[:step])**: 쓸 입력 프레임. 첫 프레임은 0이고 stop은 포함하지 않는다: `200:400` = 프레임 200–399. step은 선택: `0:1000:10` = 10프레임마다 하나. 비우면 전체 프레임. float32로 4 GB가 넘는 `.cine`는 프레임 범위가 필요하다.
 - **Dataset key**: 파일 안의 변수 이름 (예: `plvf`, `PLVF`). 변수가 하나뿐인 파일은 비워 둬도 된다.
 - **OD logarithm base**(`odmap`)와 **PLVF unit**(`plvf`)에는 기본값이 없다. 반드시 골라야 한다.
     - OD 밑을 잘못 고르면 **2.3배**(ln 10) 오차가 생긴다.
     - PLVF 단위(mm와 um)를 잘못 고르면 **1000배** 오차가 생긴다.
 - **Extinction efficiency Q_ext**(`plvf`): `auto` 또는 숫자. PLVF 파일을 만들 때 쓴 Q_ext와 같은 값을 넣는다.
 - `raw` 전용: **ROI** `y0:y1,x0:x1`을 주면 ROI 평균으로 프레임마다 OD 하나를 낸다. **Saturation level**을 주면 I0가 그 값 이상인 화소에 플래그를 붙인다.
+- `raw` 전용: **I0 frames** (Frames와 같은 형식). I0 = 이 프레임들의 평균. **Reference image I0**를 비우면 입력 파일에서 읽는다 (예: 같은 영상의 분사 전 프레임). I0 파일을 주면 그 파일에서 읽는다. **Dark frames**도 같다. I0 프레임이 입력 프레임과 겹치면 경고가 나온다.
 
 ### 4.2 Spray (분무)
 
@@ -187,7 +199,7 @@ sprayod-gui.exe --self-test C:\temp\sprayod-selftest
 | Frame PNGs | 꺼짐 | 프레임마다 PNG 하나 (측정 \| 보정 τ), `images` 폴더 |
 | GIF animation | 꺼짐 | `animation.gif` 하나, `images` 폴더 |
 | Colour scale | fixed 0–8 | `fixed 0–8`: 모든 프레임에 τ 0–8. `auto`: 0부터 보정 τ의 99번째 백분위수까지 (최소 0.1) |
-| Frame rate (Hz) | 비어 있음 | 카메라 프레임 속도. 넣으면 라벨에 ms 단위 시간이 표시된다. 비우면 프레임 번호. |
+| Frame rate (Hz) | 비어 있음 | 카메라 프레임 속도. 넣으면 라벨에 ms 단위 시간이 표시된다. 비우면 프레임 번호 (`.cine`: 파일 헤더로 계산한 카메라 트리거 기준 시간). |
 | Time of first frame (ms) | 0 | 0: 첫 프레임 기준 시간 (분사 시작 시점은 모름) |
 | GIF fps | 10 | 재생 속도, 0 초과 50 이하 |
 | GIF: every Nth frame | 1 | GIF에 1, 1+N, 1+2N, … 번째 프레임만 쓴다. |
@@ -197,7 +209,21 @@ sprayod-gui.exe --self-test C:\temp\sprayod-selftest
 - 400 프레임이면 "GIF: every Nth frame"을 4 이상으로 한다. GIF 한 프레임이 1000 × 480 화소라서 전체 프레임 GIF는 크고 느리다.
 - Output 그룹을 바꿔도 결과는 지워지지 않는다. 실행 후에 바꿔도 된다.
 
-### 4.5 Run (실행)
+### 4.5 고속 카메라 영상(.cine)과 같은 영상의 I0
+
+Phantom 촬영 예 (alkylate 분무, `shot1.cine`: 304 × 304 화소, 12비트, 초당 25000 프레임, 14,881 프레임):
+
+1. 분무가 없는 프레임을 찾는다. 프레임별 평균 밝기를 프레임 번호에 대해 그린다. 이 파일은 150 프레임(6 ms)마다 분사가 반복된다. 프레임 1100–1199는 조용하고, 프레임 1200에서 분사가 시작된다.
+2. Input type `raw`, Input file `shot1.cine`, **Frames** `1200:1250` (50 프레임, 2 ms).
+3. **Reference image I0**는 비우고 **I0 frames**에 `1100:1200`. I0는 분사 전 100 프레임의 평균이 된다.
+4. Spray, Camera: 실제 값. (반각 10, 직경 7, 135 mm, f/2.8, 1230 mm는 자리표시 값일 뿐이다.)
+5. Output: Frame PNGs를 켠다. Frame rate는 비워 둔다. 라벨은 카메라 트리거 기준 시간(영상 번호 / 25000 Hz)을 보여 준다.
+
+파일 전체(14,881 프레임)는 float32로 5.5 GB가 필요하다. sprayod는 프레임 범위를 고르라는 메시지와 함께 멈춘다.
+
+주의: OD에는 배경광(소광) 영상이 필요하다. 분무가 영상을 어둡게 만들어야 한다. `shot1.cine`는 어두운 배경에 밝은 분무(산란광)가 찍힌 영상이다. 설정 방법만 보여 주며, 이 파일의 OD 값은 유효하지 않다.
+
+### 4.6 Run (실행)
 
 **Run**을 누르면 계산이 백그라운드에서 돈다. 진행 막대와 상태 줄이 단계(Loading, Converting, Correcting, Finishing)를 보여 준다.
 
@@ -206,7 +232,7 @@ sprayod-gui.exe --self-test C:\temp\sprayod-selftest
 - 끝나면 상태 줄에 예를 들어 "Done: 4 frames, N_eq = 2.80, flagged pixels 0.9%. Press Export to save."가 나온다.
 - 실행 후 Input, Spray, Camera 항목을 바꾸면 결과가 지워지고 Export가 비활성화된다. Run을 다시 누른다.
 
-### 4.6 결과 영역
+### 4.7 결과 영역
 
 ![결과](img/07_results_panel.png){: .fig-res}
 
@@ -219,7 +245,7 @@ sprayod-gui.exe --self-test C:\temp\sprayod-selftest
 - **Correction curve**: 현재 조건의 변환 곡선, 측정 τ → 보정 τ (빨강). 점선은 항등선(보정 없음)이다.
 - **회색 영역**은 "outside supported range (table limit, not physical)", 즉 지원 범위 밖이다. 이곳에서는 표가 한계값(8 근처의 평평한 부분)을 준다. 이 영역의 화소에는 플래그 비트 1이 붙는다.
 
-### 4.7 Export (저장)
+### 4.8 Export (저장)
 
 **Export…**를 누른다. 상태 줄에 예를 들어 "Saved 6 files to … and 5 images to …\images"가 나온다.
 
@@ -267,7 +293,8 @@ sprayod-gui.exe --self-test C:\temp\sprayod-selftest
 - 카메라 계산 결과 (θc, N_eq, 작동 거리)와 실제 사용한 Q_ext 값
 - 경고와 `flag_fraction`
 - sprayod 버전, 표의 SHA-256 해시(`model_sha256`)와 모델 카드의 해시(`card_sha256`)
-- PNG 폴더 입력일 때 파일 순서, 영상을 저장했을 때 영상 설정, 시각(UTC)
+- 사용한 프레임(`input_frames`), I0와 dark의 출처(`i0_source`, `dark_source`: 파일, 프레임, 평균한 개수), cine 헤더(`input_cine`), 폴더 입력일 때 파일 순서
+- 영상을 저장했을 때 영상 설정, 시각(UTC)
 
 `metadata.json`은 결과와 함께 보관한다. 숫자가 어떻게 나왔는지 보여 주는 기록이다. 이 파일이 없으면 결과를 재현하거나 검토할 수 없다.
 
@@ -335,10 +362,15 @@ exe 폴더에는 실제 분무 시험 세트 `examples\g2_plvf\iso_octane_G2_PLV
 | "Windows의 PC 보호" | SmartScreen. 추가 정보 → 실행 (연구실에서 받은 zip일 때만). |
 | GIF 저장이 느리거나 GIF가 크다 | "GIF: every Nth frame"을 4 이상으로 하거나 PNG만 저장한다. |
 | "Inputs changed. Press Run again before exporting." | 실행 후 입력을 바꿨다. Run을 다시 누른다. |
+| "… frames of … need … GB as float32 …" | 고른 범위가 너무 크다. Frames에 더 작은 범위를 넣는다 (예: `1200:1700`). |
+| "… the folder mixes image types …" | 폴더 하나에 영상 종류 하나만 둔다. |
+| "… colour image …" 또는 "… palette …" | 프레임을 흑백 영상으로 저장한다. |
+| "--i0 or --i0-frames is required …" | `raw`에는 Reference image I0 또는 I0 frames가 필요하다. |
 
 ## 9. 라이선스와 문의
 
 - sprayod: MIT 라이선스 (`LICENSES\LICENSE.txt`).
+- `.cine` 파일은 pycine(LGPL v3)으로 읽는다. pycine는 `_internal\pycine`의 별도 Python 파일 폴더이므로 바꿀 수 있다.
 - GUI는 PySide6를 통해 Qt를 쓰며 LGPL v3를 따른다. 라이선스 문서는 `LICENSES` 폴더에 있다: `LGPL-3.0.txt`, `GPL-3.0.txt`, `THIRD_PARTY_NOTICES.txt`. exe는 폴더 형태 빌드이므로 `_internal`의 Qt DLL을 같은 Qt 버전의 직접 빌드한 DLL로 바꿀 수 있다.
 - 시뮬레이션 참고문헌: Jönsson & Berrocal, *Opt. Express* 28, 37612 (2020).
 - 시험 세트 참고문헌: Hwang et al., *Fuel* 280 (2020) 118359.
