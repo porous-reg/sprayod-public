@@ -20,6 +20,14 @@ def _pick(keys: list[str], key: str | None, path: Path) -> str:
     return key
 
 
+def _stack_cells(frames: list[np.ndarray], path: Path, name: str) -> np.ndarray:
+    """Stack the frames of a MATLAB cell array (in MATLAB linear order) into (n, ...)."""
+    shapes = {np.shape(f) for f in frames}
+    if len(shapes) != 1:
+        raise ValueError(f"{path.name}: cell array {name!r} holds frames of different shapes {sorted(shapes)}")
+    return np.stack([np.asarray(f, dtype=np.float32) for f in frames])
+
+
 def _load_mat(path: Path, key: str | None) -> np.ndarray:
     import h5py
 
@@ -30,13 +38,21 @@ def _load_mat(path: Path, key: str | None) -> np.ndarray:
         with h5py.File(path, "r") as f:
             names = [k for k, v in f.items() if isinstance(v, h5py.Dataset)]
             k = _pick(names, key, path)
-            data = np.asarray(f[k])
+            ds = f[k]
+            if ds.dtype == h5py.ref_dtype:  # cell array: references to one frame each
+                refs = np.asarray(ds).T.ravel(order="F")  # MATLAB linear order
+                return _stack_cells([np.asarray(f[r]).T for r in refs], path, k)
+            data = np.asarray(ds)
         return np.ascontiguousarray(data.T)
     import scipy.io
 
     m = scipy.io.loadmat(path)  # v5: already in MATLAB axis order
     names = [k for k in m if not k.startswith("__")]
-    return np.asarray(m[_pick(names, key, path)])
+    k = _pick(names, key, path)
+    a = np.asarray(m[k])
+    if a.dtype == object:  # cell array, e.g. a 1x400 cell of 512x512 frames
+        return _stack_cells(list(a.ravel(order="F")), path, k)
+    return a
 
 
 def _natural_key(name: str) -> tuple:
