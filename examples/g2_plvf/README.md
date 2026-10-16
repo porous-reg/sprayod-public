@@ -35,6 +35,19 @@ CLI:
 sprayod correct --input-type plvf --input examples/g2_plvf/iso_octane_G2_PLVF_4frames.npz --key plvf --plvf-unit mm --q-ext auto --half-angle 10 --diameter 7 --focal 135 --fnumber 2.8 --distance 1230 --out g2_out
 ```
 
+### Images (optional, display only)
+
+| Field | Value |
+|---|---|
+| Frame PNGs / GIF animation | on / on |
+| Times | `--times-key time_from_first_cell_ms` (CLI only). The times are from the first of the 400 cells, not from SOI (SOI is not known). In the GUI, use Frame rate `67200` instead: the labels then show the time from the first of the 4 frames. |
+
+```
+sprayod correct --input-type plvf --input examples/g2_plvf/iso_octane_G2_PLVF_4frames.npz --key plvf --plvf-unit mm --q-ext auto --half-angle 10 --diameter 7 --focal 135 --fnumber 2.8 --distance 1230 --out g2_out --images png,gif --times-key time_from_first_cell_ms
+```
+
+The tool writes `g2_out/images/frame_0001.png` … `frame_0004.png` and `animation.gif`. The labels are t = 0.536, 0.789, 1.280 and 1.786 ms.
+
 ## Expected result
 
 Spray region = measured τ > 0.05.

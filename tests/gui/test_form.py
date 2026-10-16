@@ -137,3 +137,34 @@ def test_clean_path():
     assert clean_path(r' "C:\a b\x.npz" ') == r"C:\a b\x.npz"
     assert clean_path(r"  C:\x  ") == r"C:\x"
     assert clean_path(None) == ""
+
+
+# ---------- image options ----------
+def test_image_options_none_when_unchecked():
+    assert FormState().to_image_options() is None
+
+
+def test_image_options_from_checkboxes():
+    o = FormState(images_png=True, images_gif=False, image_scale="auto", frame_rate="67200",
+                  time_offset_ms="0.5", gif_fps="5", gif_step="4").to_image_options()
+    assert o.png and not o.gif and o.scale == "auto"
+    assert o.frame_rate_hz == 67200.0 and o.time_offset_ms == 0.5 and o.gif_fps == 5.0 and o.gif_step == 4
+    d = FormState(images_gif=True).to_image_options()
+    assert d.gif and not d.png and d.scale == "fixed" and d.frame_rate_hz is None and d.gif_step == 1
+
+
+@pytest.mark.parametrize("field,value,label", [
+    ("frame_rate", "-1", "frame_rate"), ("frame_rate", "abc", "frame_rate"), ("gif_fps", "0", "gif_fps"),
+    ("gif_step", "1.5", "gif_step"), ("gif_step", "0", "gif_step"), ("time_offset_ms", "1,5", "time_offset_ms"),
+])
+def test_image_options_validation(field, value, label):
+    with pytest.raises(InputError) as e:
+        FormState(images_png=True, **{field: value}).to_image_options()
+    assert LABELS[label] in str(e.value)
+
+
+def test_image_labels():
+    assert LABELS["images_png"] == "Frame PNGs" and LABELS["images_gif"] == "GIF animation"
+    assert LABELS["image_scale"] == "Colour scale" and LABELS["frame_rate"] == "Frame rate (Hz)"
+    assert LABELS["time_offset_ms"] == "Time of first frame (ms)"
+    assert LABELS["gif_fps"] == "GIF fps" and LABELS["gif_step"] == "GIF: every Nth frame"

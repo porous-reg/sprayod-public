@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from sprayod.engine import Corrector
-from sprayod.gui.form import LABELS, TOOLTIPS, FormState, camera_summary, clean_path
+from sprayod.gui.form import LABELS, SCALE_CHOICES, TOOLTIPS, FormState, camera_summary, clean_path
 from sprayod.gui.results import ResultsPanel
 from sprayod.gui.worker import ExportWorker, Worker
 from sprayod.pipeline import ExportReport, InputError, RunOutput
@@ -23,7 +23,8 @@ TYPE_FIELDS = {
     "plvf": ("plvf_unit", "q_ext"),
 }
 # changing these does not change the computed result, so they keep it valid
-EXPORT_ONLY = ("out_dir", "fmt")
+IMAGE_FIELDS = ("images_png", "images_gif", "image_scale", "frame_rate", "time_offset_ms", "gif_fps", "gif_step")
+EXPORT_ONLY = ("out_dir", "fmt", *IMAGE_FIELDS)
 CAMERA = ("focal", "fnumber", "distance", "magnification", "use_magnification")
 STAGES = {"load": "Loading", "convert": "Converting", "correct": "Correcting", "done": "Finishing"}
 ERROR_STYLE = "color: #c62828;"
@@ -91,6 +92,10 @@ class MainWindow(QMainWindow):
         col.addWidget(cam)
         col.addWidget(self._group("Output", [
             ("out_dir", "path", "dir"), ("fmt", "combo", ["npz", "tif", "mat"]),
+            ("images_png", "check", LABELS["images_png"]), ("images_gif", "check", LABELS["images_gif"]),
+            ("image_scale", "combo", list(SCALE_CHOICES)),
+            ("frame_rate", "text", "empty: frame number"), ("time_offset_ms", "text", None),
+            ("gif_fps", "text", None), ("gif_step", "text", None),
         ]))
         col.addStretch(1)
         self._form_box = form
@@ -346,6 +351,11 @@ class MainWindow(QMainWindow):
         if self.last_output is None:
             self._error("There is no current result. Press Run first.", "Nothing to export")
             return False
+        try:
+            images = self.state.to_image_options()
+        except InputError as e:
+            self._error(str(e), "Check the image settings")
+            return False
         path = Path(path)
         self._export_path = path
         self._set_status(f"Saving to {path}… (large stacks can take a minute)")
@@ -355,9 +365,10 @@ class MainWindow(QMainWindow):
         self.progress_bar.setRange(0, 0)  # busy indicator: the save has no progress steps
 
         thread = QThread(self)
-        worker = ExportWorker(self.last_output, path, self.state.fmt or "npz")
+        worker = ExportWorker(self.last_output, path, self.state.fmt or "npz", images)
         worker.moveToThread(thread)
         thread.started.connect(worker.run)
+        worker.progress.connect(self._on_export_progress)
         worker.finished.connect(self._on_export_finished)
         worker.failed.connect(self._on_export_failed)
         worker.stopped.connect(thread.quit)
@@ -366,10 +377,22 @@ class MainWindow(QMainWindow):
         thread.start()
         return True
 
+    def _on_export_progress(self, fraction: float) -> None:
+        if self._closing:
+            return
+        self.progress_bar.setRange(0, PROGRESS_MAX)  # the arrays are saved; images have steps
+        self.progress_bar.setValue(round(max(0.0, min(1.0, fraction)) * PROGRESS_MAX))
+        self._set_status(f"Writing images to {self._export_path}… {fraction:.0%}")
+
     def _on_export_finished(self, report: ExportReport) -> None:
         if self._closing:
             return
-        self._set_status(f"Saved {len(report.files)} files to {self._export_path}")
+        text = f"Saved {len(report.files)} files to {self._export_path}"
+        if report.images:
+            text += f" and {len(report.images)} images to {self._export_path / 'images'}"
+        if report.warnings:
+            text += "\nWarnings: " + "; ".join(report.warnings)
+        self._set_status(text)
         if report.not_deleted:
             QMessageBox.warning(
                 self, "Old files kept",

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
@@ -15,6 +15,7 @@ from .camera import CameraResult, equivalent_fstop
 from .domain import FLAG_SATURATED, Condition, DomainError
 from .engine import CorrectionResult, Corrector
 from .export import save_result
+from .images import ROI_MESSAGE, ImageOptions, images_metadata, render_images
 from .io import load_array, load_odmap, od_from_raw, plvf_from_tau, tau_from_plvf
 from .io.formats import file_list_summary, png_folder_files
 from .mie import q_ext as mie_q_ext
@@ -65,6 +66,8 @@ class RunOutput:
 class ExportReport:
     files: list[Path]
     not_deleted: list[str]
+    images: list[Path] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
 
 def parse_roi(text: str) -> tuple[slice, slice]:
@@ -237,9 +240,31 @@ def compute(
     return RunOutput(a, cam, cond, tau_meas, res, plvf_true, meta, warnings, d.support(cond))
 
 
-def export(output: RunOutput, out_dir: Path, fmt: Literal["npz", "tif", "mat"] = "npz") -> ExportReport:
+def export(
+    output: RunOutput,
+    out_dir: Path,
+    fmt: Literal["npz", "tif", "mat"] = "npz",
+    images: ImageOptions | None = None,
+    progress: Callable[[float], None] | None = None,
+) -> ExportReport:
+    """Write the result (save_result), then the frame PNGs / GIF when ``images`` is given.
+
+    ``progress`` gets the image fraction 0-1. ROI-mode results have no images:
+    they are skipped with a warning in the report. Image options are checked
+    against the data before anything is written.
+    """
     meta = {**output.metadata, "arguments": {**output.metadata["arguments"], "out": str(out_dir), "format": fmt}}
+    warnings: list[str] = []
+    tau_true = output.result.tau_true
+    if images is not None and tau_true.ndim != 3:
+        warnings.append(f"no images written: {ROI_MESSAGE}")
+        images = None
+    if images is not None:
+        meta["images"] = images_metadata(images, tau_true)
     files, not_deleted = save_result(
         Path(out_dir), output.result, meta, fmt, output.plvf_true, tau_meas=output.tau_meas
     )
-    return ExportReport(files, not_deleted)
+    written = []
+    if images is not None:
+        written = render_images(output.tau_meas, tau_true, Path(out_dir), images, progress)
+    return ExportReport(files, not_deleted, written, warnings)

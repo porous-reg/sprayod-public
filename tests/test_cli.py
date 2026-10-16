@@ -268,3 +268,68 @@ def test_cli_rejects_bad_input_ndim(tmp_path, capsys, shape):
 def test_cli_rejects_bad_i0_ndim(tmp_path, capsys):
     assert main(_raw_args(tmp_path, np.full((2, 4, 4), 1000.0), np.full((1, 2, 4, 4), 4000.0))) == 2
     assert "--i0" in capsys.readouterr().err
+
+
+# ---------- images ----------
+def test_cli_images_png_gif_with_frame_rate(tmp_path):
+    rc = main(_plvf_args(tmp_path) + ["--images", "png,gif", "--frame-rate", "67200", "--gif-step", "2"])
+    assert rc == 0
+    img = tmp_path / "o" / "images"
+    assert sorted(p.name for p in img.iterdir()) == ["animation.gif", "frame_0001.png", "frame_0002.png"]
+    meta = json.loads((tmp_path / "o" / "metadata.json").read_text())
+    im = meta["images"]
+    assert im["png"] and im["gif"] and im["gif_step"] == 2 and im["scale"] == "fixed"
+    assert im["time_source"] == "frame_rate" and im["frame_rate_hz"] == 67200
+    assert [im["vmin"], im["vmax"]] == [0, 8]
+
+
+def test_cli_no_images_by_default(tmp_path):
+    assert main(_plvf_args(tmp_path)) == 0
+    assert not (tmp_path / "o" / "images").exists()
+    assert "images" not in json.loads((tmp_path / "o" / "metadata.json").read_text())
+
+
+def test_cli_frame_rate_and_times_key_exclusive(tmp_path, capsys):
+    rc = main(_plvf_args(tmp_path) + ["--images", "png", "--frame-rate", "67200", "--times-key", "t"])
+    assert rc == 2
+    assert "--frame-rate" in capsys.readouterr().err
+    assert not (tmp_path / "o").exists()
+
+
+@pytest.mark.parametrize("extra", [
+    ["--images", "jpg"], ["--gif-fps", "0"], ["--gif-step", "0"], ["--frame-rate", "-1"],
+    ["--frame-rate", "inf"], ["--time-offset-ms", "nan"],
+])
+def test_cli_bad_image_options_exit_2(tmp_path, capsys, extra):
+    assert main(_plvf_args(tmp_path) + ["--images", "png,gif", *extra]) == 2
+    assert "error" in capsys.readouterr().err
+    assert not (tmp_path / "o").exists()
+
+
+def test_cli_times_key_length_mismatch_exit_2(tmp_path, capsys):
+    args = _plvf_args(tmp_path)
+    np.savez(tmp_path / "p.npz", plvf=np.full((2, 8, 8), 0.002, np.float32), t=np.array([0.1, 0.2, 0.3]))
+    assert main(args + ["--images", "png", "--times-key", "t"]) == 2
+    assert not (tmp_path / "o").exists()
+
+
+def test_cli_images_roi_mode_warns_and_skips(tmp_path, capsys):
+    np.save(tmp_path / "I.npy", np.full((3, 6, 6), 1000.0, np.float32))
+    np.save(tmp_path / "I0.npy", np.full((6, 6), 4000.0, np.float32))
+    argv = ["correct", "--input-type", "raw", "--input", str(tmp_path / "I.npy"), "--i0", str(tmp_path / "I0.npy"),
+            "--roi", "1:4,2:5", *CAM, "--out", str(tmp_path / "o"), "--images", "png,gif"]
+    assert main(argv) == 0
+    assert "ROI mode" in capsys.readouterr().err
+    assert (tmp_path / "o" / "tau_true.npz").exists() and not (tmp_path / "o" / "images").exists()
+
+
+def test_cli_times_key_on_shipped_example(tmp_path):
+    from pathlib import Path
+
+    ex = Path(__file__).resolve().parents[1] / "examples" / "g2_plvf" / "iso_octane_G2_PLVF_4frames.npz"
+    argv = ["correct", "--input-type", "plvf", "--input", str(ex), "--key", "plvf", "--plvf-unit", "mm",
+            *CAM, "--out", str(tmp_path / "o"), "--images", "png,gif", "--times-key", "time_from_first_cell_ms"]
+    assert main(argv) == 0
+    assert len(list((tmp_path / "o" / "images").glob("frame_*.png"))) == 4
+    im = json.loads((tmp_path / "o" / "metadata.json").read_text())["images"]
+    assert im["time_source"] == "times_key" and im["times_key"] == "time_from_first_cell_ms"
