@@ -152,14 +152,15 @@ sprayod correct --input-type raw --input frames.npz --key frames --i0 i0.npz --i
 I0 and dark from frames of the same video:
 
 ```
-sprayod correct --input-type raw --input shot1.cine --frames 1200:1250 --i0-frames 1100:1200 \
-    [--dark-frames START:STOP] --half-angle 10 --diameter 7 --focal 135 --fnumber 2.8 --distance 1230 --out result
+sprayod correct --input-type raw --input "MeOH_Norm_Ta333_Tf293_Pa100_DEG00_(1).cine" --frames 4:70 --i0-frames 0:4 \
+    [--dark-frames START:STOP] --half-angle 10 --diameter 10 --focal 135 --fnumber 2.8 --distance 1230 --out result
 ```
 
 - `--i0-frames` without `--i0`: the tool reads these frames from the INPUT file and averages them to one I0 image. Use frames without spray (before the injection).
-- `--i0-frames` with `--i0`: the tool reads these frames from the `--i0` file. Then the stack rule above applies.
+- `--i0-frames` with `--i0`: the tool reads these frames from the `--i0` file and also averages them to one I0 image. (Without `--i0-frames`, the stack rule above applies.)
 - `--dark-frames` works the same way with `--dark` (for example frames with the light off).
 - With `--saturation`, every I0 frame is tested before the average.
+- When the I0 frames come from a `.cine` file and `--saturation` is not given, the tool uses the automatic level WhiteLevel − BlackLevel from the cine header (4000 for black 64 and white 4064). `metadata.json` records it in `saturation`. A `--saturation` value for a cine file is in the same units: counts above the black level.
 - If the I0 (or dark) frames of the input file overlap the `--frames`, the tool gives a warning.
 - `metadata.json` records `i0_source` and `dark_source`: file, key, frames, the number of frames averaged and the frame count of the file.
 - To find the frames without spray, plot the mean intensity of each frame against the frame number. Take a quiet range before the injection.
@@ -216,9 +217,10 @@ Give the whole stack in one file. You do not need to split it into frames. A MAT
 ### Phantom .cine
 
 - The tool reads the header (frame rate, image count, first image number, bit depth). `metadata.json` records it in `input_cine`.
-- The values are 0 to 4095 for a 12-bit camera. The camera black level is 0.
-- The tool refuses compressed and colour cine files.
-- A stack larger than 4 GB (as float32) gives an error. Select fewer frames with `--frames`. For example, 14,881 frames of 304 x 304 need 5.5 GB.
+- Only uncompressed, monochrome cine files with 16-bit storage (for example 12-bit images) are supported. The tool refuses compressed, colour and 8-bit cine files.
+- Values: raw counts − BlackLevel of the header (for example 64), as float32. There is no clipping and no rounding: dark noise below the black level gives small negative values. OD = −ln(I/I0) uses these values. `metadata.json` records `black_level`, `white_level`, `real_bpp` and the units in `input_cine` (and `i0_source` / `dark_source`).
+- A file that is not a readable cine (wrong type, 0 images, truncated) gives the error "not a readable Phantom cine file".
+- A stack larger than 4 GB (as float32) gives an error. Select fewer frames with `--frames` (or `--i0-frames`, `--dark-frames`; the message names the option). For example, 14,881 frames of 304 x 304 need 5.5 GB.
 - Time labels: see "Images and animation". Image numbers count from the camera trigger (image 0).
 
 ### Image folders
@@ -265,7 +267,7 @@ Time labels:
 - With `--frame-rate`, the time of frame k is `offset + 1000 × (k − 1) / frame rate` ms.
 - Without `--time-offset-ms`, the time is from the first frame. The image then shows "time from first frame". The start of injection (SOI) is not known for the G2 data, so the time is not time after SOI.
 - With `--times-key`, the tool uses the times in the file. The array must have one value per frame.
-- `.cine` input without `--frame-rate` and `--times-key`: the time is image number / frame rate from the cine header, in ms from the camera trigger (image 0). The image shows "time from camera trigger". `metadata.json` records `time_source: "cine header"`. `--time-offset-ms` adds a shift. `--frame-rate` replaces the header time (time from the first selected frame).
+- `.cine` input without `--frame-rate` and `--times-key`: the time is image number / frame rate from the cine header, in ms from the camera trigger (image 0). The image shows "time from camera trigger". `metadata.json` records `time_source: "cine header"`. `--time-offset-ms` adds a shift (recorded as `time_offset_ms`). `--frame-rate` replaces the header time (time from the first selected frame).
 - Without a frame rate or a times key, the label is the frame number (`Frame 3/400`).
 
 The GUI has the same settings in the Output box: "Frame PNGs", "GIF animation", "Colour scale", "Frame rate (Hz)", "Time of first frame (ms)", "GIF fps" and "GIF: every Nth frame". A change of these settings does not remove the result.

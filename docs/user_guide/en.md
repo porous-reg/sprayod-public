@@ -153,7 +153,7 @@ Select the **Input type**. The form shows only the fields for this type.
 | Input | Notes |
 |---|---|
 | `.npy`, `.npz`, `.mat` (v5, v7.3), `.tif` | One array or stack. MATLAB cell arrays of frames are also read. |
-| `.cine` | Phantom high-speed video: uncompressed, monochrome (for example 12-bit, values 0–4095). Only the selected frames are read. |
+| `.cine` | Phantom high-speed video: only 16-bit uncompressed monochrome (for example 12-bit images; 8-bit, compressed and colour files are refused). Values = raw counts − black level. Only the selected frames are read. |
 | Image folder | One grayscale image per frame: `.png`, `.tif`/`.tiff`, `.bmp` or `.jpg`/`.jpeg`. One type per folder. Natural name order (f_2 before f_10). 16-bit TIFF/PNG keep their values. |
 
 - **JPEG** is lossy: it changes the intensities, so the OD is biased. sprayod reads it but gives the warning "JPEG is lossy; intensities are changed; OD is biased". Use PNG or TIFF if you can.
@@ -166,7 +166,7 @@ Select the **Input type**. The form shows only the fields for this type.
     - a wrong PLVF unit (mm vs um) gives an error of **1000 times**.
 - **Extinction efficiency Q_ext** (`plvf`): `auto`, or a number. Use the same Q_ext that was used to make the PLVF file.
 - `raw` only: **ROI** `y0:y1,x0:x1` gives one OD per frame from the ROI means. **Saturation level** flags pixels where I0 is at or above this level.
-- `raw` only: **I0 frames** (same syntax as Frames). I0 = the mean of these frames. With **Reference image I0** empty, the frames come from the input file (for example the frames before the injection in the same video). With an I0 file, they come from that file. **Dark frames** work the same way. A warning tells you when the I0 frames overlap the input frames.
+- `raw` only: **I0 frames** (same syntax as Frames). I0 = the mean of these frames. With **Reference image I0** empty, the frames come from the input file (for example the frames before the injection in the same video). With an I0 file, they come from that file (also averaged). For a cine I0 without a Saturation level, the level is WhiteLevel − BlackLevel from the header. **Dark frames** work the same way. A warning tells you when the I0 frames overlap the input frames.
 
 ### 4.2 Spray
 
@@ -211,17 +211,19 @@ Select the **Input type**. The form shows only the fields for this type.
 
 ### 4.5 High-speed video (.cine) with I0 from the same video
 
-Example settings for a Phantom recording (alkylate spray, `shot1.cine`: 304 × 304 pixels, 12-bit, 25000 frames/s, 14,881 frames):
+Example: a diffused back-illumination (DBI) extinction recording of a methanol spray, `MeOH_Norm_Ta333_Tf293_Pa100_DEG00_(1).cine` (Phantom, 512 × 512 pixels, 12-bit, 17000 frames/s, 201 frames, black level 64).
 
-1. Find the frames without spray. Plot the mean intensity of each frame against the frame number. In this file the injection repeats every 150 frames (6 ms). Frames 1100 to 1199 are quiet; an injection starts at frame 1200.
-2. Input type `raw`, Input file `shot1.cine`, **Frames** `1200:1250` (50 frames, 2 ms).
-3. **Reference image I0** empty, **I0 frames** `1100:1200`. I0 is then the mean of 100 frames before the injection.
-4. Spray and Camera: your own values. (Half-angle 10, diameter 7, 135 mm, f/2.8, 1230 mm are placeholders only.)
-5. Output: tick Frame PNGs. Leave the Frame rate empty: the labels then show the time from the camera trigger (image number / 25000 Hz).
+1. Find the frames without spray. Plot the mean intensity of each frame against the frame number. Frames 0 to 3 are before the injection (the lab's MATLAB analysis also uses frames 1:4 for Io, which is `0:4` here). The image gets darker from frame 5; the darkest frame is about 45.
+2. Input type `raw`, Input file: the cine file, **Frames** `4:70` (66 frames).
+3. **Reference image I0** empty, **I0 frames** `0:4`. I0 is then the mean of the 4 frames before the injection.
+4. Spray: diameter 10 µm (the lab's assumption for this data). Half-angle 10 and camera 135 mm, f/2.8, 1230 mm are placeholders: use your real values.
+5. Output: tick Frame PNGs. Leave the Frame rate empty: the labels then show the time from the camera trigger (image number / 17000 Hz; frame 45 = 2.647 ms).
 
-The whole file (14,881 frames) needs 5.5 GB as float32. sprayod stops with a message: select a frame range.
+Result (one run on the author's PC, 2026-10-16): about 10 s for 66 frames with images, flagged pixels 1.1 %, measured τ up to 4.8. The measured τ is equal (difference below 1e-6) to −ln((D − 64)/(Io − 64)) computed directly from the raw counts. Without the black-level subtraction (raw counts, as in the lab macro), τ in the spray is about 18 % lower on average.
 
-Warning: OD needs a back-lit (extinction) image, where the spray makes the image darker. `shot1.cine` shows bright spray on a dark background (scattered light). It shows the settings only. Its OD values are not valid.
+The values are camera counts above the black level (raw − 64), not clipped. The I0 saturation flag uses WhiteLevel − BlackLevel = 4000 automatically.
+
+The whole file must fit in 4 GB as float32; for a longer movie, select a frame range.
 
 ### 4.6 Run
 

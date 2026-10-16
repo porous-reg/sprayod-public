@@ -51,7 +51,7 @@ def test_readme_mentions_cine_and_image_folders(path):
 def test_pdf_guide_covers_camera_formats(path):
     pypdf = pytest.importorskip("pypdf")
     text = _norm(" ".join(page.extract_text() or "" for page in pypdf.PdfReader(str(path)).pages))
-    for key in (".cine", "I0 frames", "start:stop", "JPEG", "AVI", "25000"):
+    for key in (".cine", "I0 frames", "start:stop", "JPEG", "AVI", "17000"):
         assert key in text, key
 
 
