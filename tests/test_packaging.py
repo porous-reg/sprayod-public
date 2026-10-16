@@ -41,3 +41,12 @@ def test_runtime_dependencies_exclude_training_stack():
     assert not runtime & {"lightgbm", "pandas", "torch", "scikit-learn"}
     assert {"lightgbm", "pandas"} <= _names(proj["optional-dependencies"]["train"])
     assert "miepython>=3,<4" in proj["dependencies"]  # 3.3 changed single_sphere; pin the major
+
+
+def test_pycine_runtime_dependency_pinned_and_bundled():
+    proj = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    assert "pycine>=0.3,<0.4" in proj["dependencies"]
+    assert "pycine==0.3.2" in (ROOT / "packaging" / "constraints.txt").read_text(encoding="utf-8").splitlines()
+    spec = (ROOT / "packaging" / "sprayod_gui.spec").read_text(encoding="utf-8")
+    assert '"pycine.cine"' in spec and 'module_collection_mode={"pycine": "py"}' in spec
+    assert "pycine" in (ROOT / "packaging" / "licenses" / "THIRD_PARTY_NOTICES.txt").read_text(encoding="utf-8")

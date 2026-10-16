@@ -144,17 +144,29 @@ Select the **Input type**. The form shows only the fields for this type.
 
 | Input type | Data | Use it when | Extra fields |
 |---|---|---|---|
-| `raw` | camera images I and I0 | you have the original images | Reference image I0 (required), Dark image, ROI, Saturation level |
+| `raw` | camera images I and I0 | you have the original images | Reference image I0 or I0 frames (required), Dark image, Dark frames, ROI, Saturation level |
 | `odmap` | OD maps | your software already computed the OD | OD logarithm base (required) |
 | `plvf` | PLVF maps | you only have processed PLVF data | PLVF unit (required), Q_ext |
 
-- **Input file**: an `.npz`, `.mat` (v5 or v7.3), `.tif` file or a folder of grayscale PNG files (use **Folder…**). Give the whole stack (frames, height, width) in one file.
+- **Input file**: a file or a folder of images (use **Folder…**). Give the whole stack (frames, height, width) in one file.
+
+| Input | Notes |
+|---|---|
+| `.npy`, `.npz`, `.mat` (v5, v7.3), `.tif` | One array or stack. MATLAB cell arrays of frames are also read. |
+| `.cine` | Phantom high-speed video: only 16-bit uncompressed monochrome (for example 12-bit images; 8-bit, compressed and colour files are refused). Values = raw counts − black level. Only the selected frames are read. |
+| Image folder | One grayscale image per frame: `.png`, `.tif`/`.tiff`, `.bmp` or `.jpg`/`.jpeg`. One type per folder. Natural name order (f_2 before f_10). 16-bit TIFF/PNG keep their values. |
+
+- **JPEG** is lossy: it changes the intensities, so the OD is biased. sprayod reads it but gives the warning "JPEG is lossy; intensities are changed; OD is biased". Use PNG or TIFF if you can.
+- **AVI and MP4 are not supported.** They store compressed 8-bit images: the compression changes the intensities and 8 bits are too few for OD. Export `.cine`, TIFF or PNG from the camera software.
+- Colour (RGB) and palette images are refused: their values are not intensities.
+- **Frames (start:stop[:step])**: the input frames to use. The first frame is 0, and stop is not included: `200:400` = frames 200 to 399. Optional step: `0:1000:10` = every 10th frame. Empty = all frames. A `.cine` file larger than 4 GB (as float32) needs a frame range.
 - **Dataset key**: the variable name in the file, for example `plvf` or `PLVF`. A file with one variable needs no key.
 - **OD logarithm base** (`odmap`) and **PLVF unit** (`plvf`) have no default. You must select them:
     - a wrong OD base gives an error of **2.3 times** (ln 10);
     - a wrong PLVF unit (mm vs um) gives an error of **1000 times**.
 - **Extinction efficiency Q_ext** (`plvf`): `auto`, or a number. Use the same Q_ext that was used to make the PLVF file.
 - `raw` only: **ROI** `y0:y1,x0:x1` gives one OD per frame from the ROI means. **Saturation level** flags pixels where I0 is at or above this level.
+- `raw` only: **I0 frames** (same syntax as Frames). I0 = the mean of these frames. With **Reference image I0** empty, the frames come from the input file (for example the frames before the injection in the same video). With an I0 file, they come from that file (also averaged). For a cine I0 without a Saturation level, the level is WhiteLevel − BlackLevel from the header. **Dark frames** work the same way. A warning tells you when the I0 frames overlap the input frames.
 
 ### 4.2 Spray
 
@@ -187,7 +199,7 @@ Select the **Input type**. The form shows only the fields for this type.
 | Frame PNGs | off | One PNG per frame (measured \| corrected τ) in the folder `images`. |
 | GIF animation | off | One `animation.gif` in the folder `images`. |
 | Colour scale | fixed 0–8 | `fixed 0–8`: τ 0 to 8 for all frames. `auto`: 0 to the 99th percentile of the corrected τ (minimum 0.1). |
-| Frame rate (Hz) | empty | Camera frame rate. The labels then show the time in ms. Empty: the label is the frame number. |
+| Frame rate (Hz) | empty | Camera frame rate. The labels then show the time in ms. Empty: the label is the frame number (`.cine`: the time from the camera trigger, from the file header). |
 | Time of first frame (ms) | 0 | 0: time from the first frame (the start of injection is not known). |
 | GIF fps | 10 | Playback speed, more than 0 and at most 50. |
 | GIF: every Nth frame | 1 | The GIF uses frames 1, 1+N, 1+2N, … |
@@ -197,7 +209,23 @@ Select the **Input type**. The form shows only the fields for this type.
 - For 400 frames, use "GIF: every Nth frame" = 4 or more. Each GIF frame is 1000 × 480 pixels, so a GIF of all frames is large and slow to write.
 - A change in the Output group does not remove the result. You can change it after the run.
 
-### 4.5 Run
+### 4.5 High-speed video (.cine) with I0 from the same video
+
+Example: a diffused back-illumination (DBI) extinction recording of a methanol spray, `MeOH_Norm_Ta333_Tf293_Pa100_DEG00_(1).cine` (Phantom, 512 × 512 pixels, 12-bit, 17000 frames/s, 201 frames, black level 64).
+
+1. Find the frames without spray. Plot the mean intensity of each frame against the frame number. Frames 0 to 3 are before the injection (the lab's MATLAB analysis also uses frames 1:4 for Io, which is `0:4` here). The image gets darker from frame 5; the darkest frame is about 45.
+2. Input type `raw`, Input file: the cine file, **Frames** `4:70` (66 frames).
+3. **Reference image I0** empty, **I0 frames** `0:4`. I0 is then the mean of the 4 frames before the injection.
+4. Spray: diameter 10 µm (the lab's assumption for this data). Half-angle 10 and camera 135 mm, f/2.8, 1230 mm are placeholders: use your real values.
+5. Output: tick Frame PNGs. Leave the Frame rate empty: the labels then show the time from the camera trigger (image number / 17000 Hz; frame 45 = 2.647 ms).
+
+Result (one run on the author's PC, 2026-10-16): about 10 s for 66 frames with images, flagged pixels 1.1 %, measured τ up to 4.8. The measured τ is equal (difference below 1e-6) to −ln((D − 64)/(Io − 64)) computed directly from the raw counts. Without the black-level subtraction (raw counts, as in the lab macro), τ in the spray is about 18 % lower on average.
+
+The values are camera counts above the black level (raw − 64), not clipped. The I0 saturation flag uses WhiteLevel − BlackLevel = 4000 automatically.
+
+The whole file must fit in 4 GB as float32; for a longer movie, select a frame range.
+
+### 4.6 Run
 
 Click **Run**. The calculation runs in the background. The progress bar and the status line show the stage (Loading, Converting, Correcting, Finishing).
 
@@ -206,7 +234,7 @@ Click **Run**. The calculation runs in the background. The progress bar and the 
 - At the end, the status line shows for example "Done: 4 frames, N_eq = 2.80, flagged pixels 0.9%. Press Export to save."
 - If you change an input, spray or camera field after the run, the result is removed and Export is disabled. Click Run again.
 
-### 4.6 Results panel
+### 4.7 Results panel
 
 ![Results](img/07_results_panel.png){: .fig-res}
 
@@ -219,7 +247,7 @@ Click **Run**. The calculation runs in the background. The progress bar and the 
 - **Correction curve**: the map measured τ → corrected τ for your condition (red). The dotted line is the identity (no correction).
 - The **grey region** is "outside supported range (table limit, not physical)". There, the table gives its limit value (the flat part at 8). Pixels in this region get flag bit 1.
 
-### 4.7 Export
+### 4.8 Export
 
 Click **Export…**. The status line then shows for example "Saved 6 files to … and 5 images to …\images".
 
@@ -267,7 +295,8 @@ Each pixel in `flags` has a value. The bits add up (for example 3 = 1 + 2).
 - the camera result (θc, N_eq, working distance) and the Q_ext value used,
 - warnings and `flag_fraction`,
 - the sprayod version and the SHA-256 hashes of the table (`model_sha256`) and of the model card (`card_sha256`),
-- the PNG file order (for a PNG folder input), the image settings (if images were written) and the time (UTC).
+- the frames used (`input_frames`), the I0 and dark source (`i0_source`, `dark_source`: file, frames, number averaged), the cine header (`input_cine`) and the image file order (folder input),
+- the image settings (if images were written) and the time (UTC).
 
 Keep `metadata.json` together with the result. It is the record of how the numbers were made. Without it, nobody can repeat or check the result.
 
@@ -335,10 +364,15 @@ Expected result (spray region = measured τ > 0.05):
 | "Windows protected your PC" | SmartScreen. Click More info → Run anyway (only for the zip from the lab). |
 | GIF export is slow or the GIF is large | Set "GIF: every Nth frame" to 4 or more, or write only PNGs. |
 | "Inputs changed. Press Run again before exporting." | You changed an input after the run. Click Run again. |
+| "… frames of … need … GB as float32 …" | The selection is too large. Enter a smaller range in Frames, for example `1200:1700`. |
+| "… the folder mixes image types …" | Keep one image type per folder. |
+| "… colour image …" or "… palette …" | Save the frames as grayscale images. |
+| "--i0 or --i0-frames is required …" | `raw` needs a Reference image I0 or I0 frames. |
 
 ## 9. Licences and contact
 
 - sprayod: MIT licence (`LICENSES\LICENSE.txt`).
+- `.cine` files are read with pycine (LGPL v3). It is a separate folder of Python files, `_internal\pycine`, which you can replace.
 - The GUI uses Qt through PySide6 under the LGPL v3. The licence texts are in the `LICENSES` folder: `LGPL-3.0.txt`, `GPL-3.0.txt`, `THIRD_PARTY_NOTICES.txt`. The exe is a folder build, so you can replace the Qt DLLs in `_internal` with your own build of the same Qt version.
 - Simulation reference: Jönsson & Berrocal, *Opt. Express* 28, 37612 (2020).
 - Test set reference: Hwang et al., *Fuel* 280 (2020) 118359.

@@ -18,12 +18,18 @@ def _build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="command", required=True)
     c = sub.add_parser("correct", help="convert a spray file to measured OD, correct it, write results")
     c.add_argument("--input-type", choices=["raw", "odmap", "plvf"])
-    c.add_argument("--input", help="input file or PNG folder")
+    c.add_argument("--input", help="input file (.npy .npz .tif .mat .cine) or image folder (png/tif/bmp/jpg)")
     c.add_argument("--key", help="array key for npz/mat input")
+    c.add_argument("--frames", metavar="START:STOP[:STEP]",
+                   help="input frames to use: 0-based, stop exclusive (e.g. 200:400); default all")
     c.add_argument("--i0", help="reference (no-spray) image, raw only")
     c.add_argument("--i0-key")
+    c.add_argument("--i0-frames", metavar="START:STOP[:STEP]",
+                   help="raw only: I0 = mean of these frames of --i0, or of the input file when --i0 is not given")
     c.add_argument("--dark", help="dark frame, raw only")
     c.add_argument("--dark-key")
+    c.add_argument("--dark-frames", metavar="START:STOP[:STEP]",
+                   help="raw only: dark = mean of these frames of --dark, or of the input file when --dark is not given")
     c.add_argument("--roi", help="y0:y1,x0:x1 (raw only; one tau per frame from ROI means)")
     c.add_argument("--od-base", choices=["e", "10"], help="log base of the OD map (required for odmap)")
     c.add_argument("--plvf-unit", choices=["mm", "um"], help="PLVF unit (required for plvf)")
@@ -46,7 +52,8 @@ def _build_parser() -> argparse.ArgumentParser:
                    help="colour scale: fixed 0-8 or auto (0 to the 99th percentile)")
     i.add_argument("--gif-fps", type=float, default=10.0, help="GIF frames per second")
     i.add_argument("--gif-step", type=int, default=1, help="GIF uses every Nth frame")
-    i.add_argument("--frame-rate", type=float, help="camera frame rate in Hz (e.g. 67200) for time labels")
+    i.add_argument("--frame-rate", type=float, help="camera frame rate in Hz (e.g. 67200) for time labels; "
+                   ".cine input: default from the file header (time from the camera trigger)")
     i.add_argument("--time-offset-ms", type=float, default=0.0, help="time of the first frame in ms")
     i.add_argument("--times-key", help="key of a 1-D array of frame times in ms in the input npz/mat")
     return p
@@ -101,6 +108,7 @@ def _params(a: argparse.Namespace) -> RunParams:
         plvf_unit=a.plvf_unit, q_ext=q_ext, wavelength=a.wavelength, n_particle=a.n_particle,
         half_angle=a.half_angle, diameter=a.diameter, focal=a.focal, fnumber=a.fnumber,
         distance=a.distance, magnification=a.magnification,
+        frames=a.frames, i0_frames=a.i0_frames, dark_frames=a.dark_frames,
     )
 
 

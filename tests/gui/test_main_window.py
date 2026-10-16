@@ -342,3 +342,36 @@ def test_export_bad_image_field_shows_error(qtbot, win, tmp_path, plvf_file, box
     assert win.export_to(tmp_path / "out") is False
     assert LABELS["gif_fps"] in win.status_label.text()
     assert not (tmp_path / "out").exists()
+
+
+def test_frame_fields_visibility(win):
+    win.set_field("input_type", "raw")
+    assert visible(win, "frames") and visible(win, "i0_frames") and visible(win, "dark_frames")
+    win.set_field("input_type", "plvf")
+    assert visible(win, "frames") and not visible(win, "i0_frames") and not visible(win, "dark_frames")
+
+
+def test_raw_run_with_i0_frames_from_input(qtbot, win, tmp_path):
+    import numpy as np
+
+    a = np.concatenate([np.full((3, 6, 6), 2000.0), np.full((4, 6, 6), 1000.0)]).astype(np.float32)
+    np.save(tmp_path / "v.npy", a)
+    win.set_field("input_type", "raw")
+    for k, v in {"input": str(tmp_path / "v.npy"), "frames": "3:7", "i0_frames": "0:3", "half_angle": "10",
+                 "diameter": "7", "focal": "85", "fnumber": "2.8", "distance": "500"}.items():
+        win.set_field(k, v)
+    run_and_wait(qtbot, win)
+    out = win.last_output
+    assert out is not None, win.status_label.text()
+    assert out.tau_meas.shape == (4, 6, 6) and out.metadata["i0_source"]["frames_averaged"] == 3
+
+
+def test_corrupt_cine_shows_error(qtbot, win, tmp_path, boxes):
+    (tmp_path / "bad.cine").write_bytes(bytes(200))
+    win.set_field("input_type", "raw")
+    for k, v in {"input": str(tmp_path / "bad.cine"), "frames": "1:2", "i0_frames": "0:1", "half_angle": "10",
+                 "diameter": "7", "focal": "85", "fnumber": "2.8", "distance": "500"}.items():
+        win.set_field(k, v)
+    run_and_wait(qtbot, win)
+    assert win.last_output is None
+    assert "not a readable Phantom cine file" in win.status_label.text()

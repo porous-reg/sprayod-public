@@ -30,10 +30,10 @@ The screenshot shows a run on the built-in self-test PLVF stack (SYNTHETIC - not
 
 Fill in the four groups on the left from top to bottom. Then push **Run**.
 
-1. **Input.** Select the input type (`raw`, `odmap` or `plvf`) and the input file or PNG folder. The form shows only the fields for that input type.
+1. **Input.** Select the input type (`raw`, `odmap` or `plvf`) and the input file (also a Phantom `.cine` video) or image folder. The form shows only the fields for that input type. "Frames (start:stop[:step])" selects input frames (see "Frame ranges" below); empty means all frames.
    - `odmap`: you must select the OD logarithm base (`e` or `10`). The GUI has no default. A wrong base gives a 2.3 times error.
    - `plvf`: you must select the PLVF unit (`mm` or `um`). The GUI has no default.
-   - `raw`: give the I0 image. The dark image, ROI and saturation level are optional.
+   - `raw`: give the I0 image, or "I0 frames" (then I0 is the mean of these frames; with the I0 file empty, they come from the input file). The dark image, "Dark frames", ROI and saturation level are optional.
 2. **Spray.** Give the diffuser half-angle and the droplet diameter. Keep the wavelength (525 nm) and the refractive index (1.395) unless you know that they are different.
    - Warning: the half-angle is HALF of the full diffuser angle. A diffuser with a 20 deg full angle needs 10.
 3. **Camera.** Give the focal length, the F-number and the working distance (or the magnification). The GUI shows the equivalent F-stop N_eq below the fields. Check it before you push Run.
@@ -147,6 +147,24 @@ sprayod correct --input-type raw --input frames.npz --key frames --i0 i0.npz --i
 - With `--roi`, the tool gives one OD per frame from the ROI means.
 - `--saturation LEVEL` flags pixels where I0 is at or above LEVEL (bit 4).
 - I0 (and dark) can be one image or a stack. A stack with the same frame count as I is used frame by frame. A stack with a different frame count is averaged to one image, and `metadata.json` records `i0_frames_averaged` (or `dark_frames_averaged`). With `--saturation`, a pixel is flagged if it is saturated in any I0 frame.
+- You must give `--i0` or `--i0-frames`.
+
+I0 and dark from frames of the same video:
+
+```
+sprayod correct --input-type raw --input "MeOH_Norm_Ta333_Tf293_Pa100_DEG00_(1).cine" --frames 4:70 --i0-frames 0:4 \
+    [--dark-frames START:STOP] --half-angle 10 --diameter 10 --focal 135 --fnumber 2.8 --distance 1230 --out result
+```
+
+- `--i0-frames` without `--i0`: the tool reads these frames from the INPUT file and averages them to one I0 image. Use frames without spray (before the injection).
+- `--i0-frames` with `--i0`: the tool reads these frames from the `--i0` file and also averages them to one I0 image. (Without `--i0-frames`, the stack rule above applies.)
+- `--dark-frames` works the same way with `--dark` (for example frames with the light off).
+- With `--saturation`, every I0 frame is tested before the average.
+- When the I0 frames come from a `.cine` file and `--saturation` is not given, the tool uses the automatic level WhiteLevel − BlackLevel from the cine header (4000 for black 64 and white 4064). `metadata.json` records it in `saturation`. A `--saturation` value for a cine file is in the same units: counts above the black level.
+- If the I0 (or dark) frames of the input file overlap the `--frames`, the tool gives a warning.
+- `metadata.json` records `i0_source` and `dark_source`: file, key, frames, the number of frames averaged and the frame count of the file.
+- To find the frames without spray, plot the mean intensity of each frame against the frame number. Take a quiet range before the injection.
+- OD needs a back-lit (extinction) image: the spray makes the image darker. A scattered-light image (bright spray on a dark background) gives no valid OD.
 
 ### odmap (OD maps)
 
@@ -172,11 +190,46 @@ sprayod correct --input-type plvf --input plvf.npz --key plvf --plvf-unit mm --q
 
 `--wavelength` and `--n-particle` must be finite numbers above 0. A numeric `--q-ext` must also be a finite number above 0.
 
-Supported: `.npz` (use `--key` if the file has more than one array), `.mat` (v5 and v7.3), `.tif`, and a folder of PNG files. Arrays must have shape (frames, H, W) or (H, W). A 2-D array is one frame. Other shapes give an error.
+| Input | Notes |
+|---|---|
+| `.npy`, `.npz` | Use `--key` if the npz file has more than one array. |
+| `.mat` | MATLAB v5 and v7.3, also cell arrays of frames. |
+| `.tif`, `.tiff` | One multi-page stack. |
+| `.cine` | Phantom high-speed camera video: uncompressed, monochrome, 16-bit storage (for example 12-bit images). The tool reads only the frames in `--frames`. |
+| Image folder | One file per frame: `.png`, `.tif`/`.tiff`, `.bmp` or `.jpg`/`.jpeg`. Grayscale only. |
+
+Arrays must have shape (frames, H, W) or (H, W). A 2-D array is one frame. Other shapes give an error.
+
+The tool does not read AVI, MP4 or other video formats. They store compressed (lossy) 8-bit images. The compression changes the intensities, and 8 bits are too few for OD. Export the frames from the camera software as `.cine`, TIFF or PNG instead.
 
 Give the whole stack in one file. You do not need to split it into frames. A MATLAB cell array of frames (for example `PLVF.mat`, a 1 x 400 cell of 512 x 512 frames) loads as one (400, 512, 512) stack in cell order. All cells must have the same shape.
 
-PNG folder: the tool reads the `.png` files in natural name order (`f_2.png` before `f_10.png`). It records the order in `metadata.json` (`input_files`: count, first, last, and all names up to 50 files). The PNG files must be grayscale. The tool refuses palette (indexed-color) PNG files, because their values are color-table indices, not intensities.
+### Frame ranges
+
+`--frames START:STOP[:STEP]` selects the input frames. It works for all input types and all file types.
+
+- The first frame is 0. STOP is not included: `200:400` is frames 200 to 399 (200 frames).
+- STEP is optional: `0:1000:10` is every 10th frame. Negative numbers are not allowed.
+- `200:` is frame 200 to the end. A STOP after the last frame is cut to the last frame (Python slice rules).
+- `--i0-frames` and `--dark-frames` use the same syntax.
+- `metadata.json` records `input_frames`: the range, the number of frames used and the frame count of the file.
+
+### Phantom .cine
+
+- The tool reads the header (frame rate, image count, first image number, bit depth). `metadata.json` records it in `input_cine`.
+- Only uncompressed, monochrome cine files with 16-bit storage (for example 12-bit images) are supported. The tool refuses compressed, colour and 8-bit cine files.
+- Values: raw counts − BlackLevel of the header (for example 64), as float32. There is no clipping and no rounding: dark noise below the black level gives small negative values. OD = −ln(I/I0) uses these values. `metadata.json` records `black_level`, `white_level`, `real_bpp` and the units in `input_cine` (and `i0_source` / `dark_source`).
+- A file that is not a readable cine (wrong type, 0 images, truncated) gives the error "not a readable Phantom cine file".
+- A stack larger than 4 GB (as float32) gives an error. Select fewer frames with `--frames` (or `--i0-frames`, `--dark-frames`; the message names the option). For example, 14,881 frames of 304 x 304 need 5.5 GB.
+- Time labels: see "Images and animation". Image numbers count from the camera trigger (image 0).
+
+### Image folders
+
+- The tool reads the files in natural name order (`f_2.png` before `f_10.png`). With `--frames`, it reads only the selected files.
+- One image type per folder (`.tif` and `.tiff` count as one type, `.jpg` and `.jpeg` too). Mixed types give an error with the list of extensions. The tool ignores other files.
+- The files must be grayscale. 16-bit TIFF and PNG keep their 16-bit values. The tool refuses palette (indexed-color) and colour (RGB) images, because their values are not intensities.
+- JPEG: the tool reads it, but it gives the warning "JPEG is lossy; intensities are changed; OD is biased". The warning goes to the screen (CLI) or the status line (GUI) and to `metadata.json`. Use PNG or TIFF if you can.
+- `metadata.json` records the files used (`input_files`, `i0_files`, `dark_files`: count, first, last, and all names up to 50 files).
 
 ## Outputs
 
@@ -187,7 +240,7 @@ The tool writes these files to `--out`. `--format` selects `npz`, `tif` or `mat`
 | `tau_true` | Corrected OD (natural log). |
 | `plvf_true` | Corrected PLVF (plvf input only). |
 | `flags` | Flag bits per pixel. |
-| `metadata.json` | Arguments, camera, Q_ext, warnings, `flag_fraction`, hashes of the table (`model_sha256`) and of the model card (`card_sha256`), PNG file order, time. |
+| `metadata.json` | Arguments, camera, Q_ext, warnings, `flag_fraction`, hashes of the table (`model_sha256`) and of the model card (`card_sha256`), frames used, I0/dark source, cine header, image file order, time. |
 | `preview.png`, `preview.gif` | Display only. Use the arrays for quantitative work. |
 | `images/frame_0001.png` …, `images/animation.gif` | Only with `--images`. Display only. See "Images and animation". |
 
@@ -201,7 +254,7 @@ Use `--images` to write viewable images to the folder `images` in `--out`. The i
 |---|---|---|
 | `--images png,gif` | none | `png`: one PNG per frame (`frame_0001.png`, …). `gif`: one animation (`animation.gif`). Give one or both. |
 | `--image-scale {fixed,auto}` | `fixed` | `fixed`: colour scale τ 0 to 8 for all frames. `auto`: 0 to the 99th percentile of the corrected τ of all frames (minimum 0.1). The scale is the same for all frames. |
-| `--frame-rate HZ` | none | Camera frame rate. The frame labels show the time in ms (for example `t = 1.786 ms`). |
+| `--frame-rate HZ` | none (`.cine`: the header) | Camera frame rate. The frame labels show the time in ms (for example `t = 1.786 ms`). |
 | `--time-offset-ms MS` | 0 | Time of the first frame in ms. Use it with `--frame-rate` only. With `--times-key`, the tool stops with an error. |
 | `--times-key KEY` | none | Name of a 1-D array of frame times in ms in the input npz/mat file. Do not use it with `--frame-rate`. |
 | `--gif-fps FPS` | 10 | GIF playback speed (more than 0, at most 50). Most GIF viewers play faster rates slower. |
@@ -214,6 +267,7 @@ Time labels:
 - With `--frame-rate`, the time of frame k is `offset + 1000 × (k − 1) / frame rate` ms.
 - Without `--time-offset-ms`, the time is from the first frame. The image then shows "time from first frame". The start of injection (SOI) is not known for the G2 data, so the time is not time after SOI.
 - With `--times-key`, the tool uses the times in the file. The array must have one value per frame.
+- `.cine` input without `--frame-rate` and `--times-key`: the time is image number / frame rate from the cine header, in ms from the camera trigger (image 0). The image shows "time from camera trigger". `metadata.json` records `time_source: "cine header"`. `--time-offset-ms` adds a shift (recorded as `time_offset_ms`). `--frame-rate` replaces the header time (time from the first selected frame).
 - Without a frame rate or a times key, the label is the frame number (`Frame 3/400`).
 
 The GUI has the same settings in the Output box: "Frame PNGs", "GIF animation", "Colour scale", "Frame rate (Hz)", "Time of first frame (ms)", "GIF fps" and "GIF: every Nth frame". A change of these settings does not remove the result.

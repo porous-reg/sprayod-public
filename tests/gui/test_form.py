@@ -174,3 +174,34 @@ def test_image_options_gif_fps_above_50():
     with pytest.raises(InputError) as e:
         FormState(images_gif=True, gif_fps="60").to_image_options()
     assert LABELS["gif_fps"] in str(e.value) and "50" in str(e.value)
+
+
+# ---------- frame ranges ----------
+RAW = dict(input_type="raw", input="v.cine", half_angle="10", diameter="7", focal="135", fnumber="2.8",
+           distance="1230")
+
+
+def test_frame_labels_and_tooltips():
+    assert LABELS["frames"] == "Frames (start:stop[:step])"
+    assert LABELS["i0_frames"] == "I0 frames" and LABELS["dark_frames"] == "Dark frames"
+    assert "0-based" in TOOLTIPS["frames"] and "stop" in TOOLTIPS["frames"]
+    assert "input file" in TOOLTIPS["i0_frames"]
+
+
+def test_i0_frames_replace_the_i0_file():
+    assert "i0" not in FormState(**RAW, i0_frames="0:100").required_fields()
+    p = FormState(**RAW, frames=" 200:400 ", i0_frames="0:100", dark_frames="").to_params()
+    assert p.i0 is None and p.i0_frames == "0:100" and p.frames == "200:400" and p.dark_frames is None
+
+
+def test_i0_file_or_frames_required_message():
+    with pytest.raises(InputError) as e:
+        FormState(**RAW).to_params()
+    assert LABELS["i0"] in str(e.value) and LABELS["i0_frames"] in str(e.value)
+
+
+@pytest.mark.parametrize("field", ["frames", "i0_frames", "dark_frames"])
+def test_bad_frame_text_names_the_field(field):
+    with pytest.raises(InputError) as e:
+        FormState(**{**RAW, "i0_frames": "0:10", field: "5:2"}).to_params()
+    assert LABELS[field] in str(e.value)

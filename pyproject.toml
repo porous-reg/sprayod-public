@@ -13,6 +13,7 @@ authors = [{ name = "KAIST CNP^2" }]
 dependencies = [
     "numpy", "scipy", "miepython>=3,<4",  # tested 3.0.2-3.3.0
     "tifffile", "h5py", "matplotlib", "Pillow", "imageio",
+    "pycine>=0.3,<0.4",  # Phantom .cine reading (LGPL-3.0); tested 0.3.2
 ]
 
 [project.optional-dependencies]
