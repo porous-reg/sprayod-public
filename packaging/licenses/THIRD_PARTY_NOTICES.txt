@@ -12,6 +12,10 @@ the _internal folder (Qt6*.dll, PySide6\*.pyd, shiboken6\*). You can replace the
 your own build of the same Qt / PySide6 version. Package metadata of PySide6 and
 shiboken6 (including their licence fields) is in _internal\*.dist-info.
 
+pycine (Phantom .cine reading, https://github.com/ottomatic-io/pycine) is used under the
+LGPL-3.0. It is a separate folder of plain Python files, _internal\pycine; you can replace
+it with your own version of pycine 0.3.x. Its licence file is in _internal\pycine-*.dist-info.
+
 Other bundled packages and their licences: Python (PSF), numpy, scipy, matplotlib,
 Pillow, h5py, tifffile, imageio, miepython and their dependencies. Their exact versions
 are in BUILD_VERSIONS.txt next to sprayod-gui.exe. Their licence files are in the

@@ -13,7 +13,7 @@ datas = collect_data_files("sprayod", includes=["models/*.npz", "models/*.json"]
 # imageio reads its own version from the package metadata at import time; the other
 # dist-info folders carry the licence fields and licence files of the bundled packages
 for dist in ("imageio", "PySide6", "PySide6_Essentials", "shiboken6", "numpy", "scipy",
-             "matplotlib", "pillow", "h5py", "tifffile", "miepython"):
+             "matplotlib", "pillow", "h5py", "tifffile", "miepython", "pycine"):
     datas += copy_metadata(dist)
 
 hiddenimports = (
@@ -22,6 +22,7 @@ hiddenimports = (
     + ["scipy.interpolate", "scipy.io", "scipy.io.matlab"]
     + ["h5py", "tifffile", "imageio", "imageio.v2", "PIL.Image", "PIL.PngImagePlugin"]
     + ["miepython"]
+    + ["pycine", "pycine.file", "pycine.raw", "pycine.cine", "pycine.linLUT"]  # not pycine.color (needs cv2)
 )
 
 excludes = [
@@ -48,6 +49,9 @@ a = Analysis(
     runtime_hooks=[],
     excludes=excludes,
     noarchive=False,
+    # pycine is LGPL-3.0: ship it as plain .py files in _internal\pycine (not inside the PYZ
+    # archive) so users can replace it
+    module_collection_mode={"pycine": "py"},
 )
 pyz = PYZ(a.pure)
 
