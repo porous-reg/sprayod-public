@@ -306,3 +306,39 @@ def test_export_button_strips_quoted_out_dir(qtbot, win, tmp_path, plvf_file):
     with qtbot.waitSignal(win.export_done, timeout=30000):
         win.export_button.click()
     assert (tmp_path / "res" / "tau_true.npz").exists()
+
+
+# ---------- images ----------
+def test_image_fields_do_not_invalidate_result(qtbot, win, plvf_file):
+    fill_plvf(win, plvf_file)
+    run_and_wait(qtbot, win)
+    for name, value in (("images_png", True), ("images_gif", True), ("image_scale", "auto"),
+                        ("frame_rate", "67200"), ("time_offset_ms", "1"), ("gif_fps", "5"), ("gif_step", "2")):
+        win.set_field(name, value)
+        assert win.last_output is not None and win.export_button.isEnabled(), name
+
+
+def test_export_with_images(qtbot, win, tmp_path, plvf_40_frames):
+    fill_plvf(win, plvf_40_frames)
+    run_and_wait(qtbot, win)
+    win.set_field("images_png", True)
+    win.set_field("images_gif", True)
+    win.set_field("frame_rate", "67200")
+    win.set_field("gif_step", "4")
+    seen = []
+    win.progress_bar.valueChanged.connect(seen.append)
+    export_and_wait(qtbot, win, tmp_path / "out", timeout=60000)
+    img = tmp_path / "out" / "images"
+    assert len(list(img.glob("frame_*.png"))) == 40 and (img / "animation.gif").exists()
+    assert len(seen) >= 2  # determinate progress while the images are written
+    assert "Saved" in win.status_label.text()
+
+
+def test_export_bad_image_field_shows_error(qtbot, win, tmp_path, plvf_file, boxes):
+    fill_plvf(win, plvf_file)
+    run_and_wait(qtbot, win)
+    win.set_field("images_png", True)
+    win.set_field("gif_fps", "0")
+    assert win.export_to(tmp_path / "out") is False
+    assert LABELS["gif_fps"] in win.status_label.text()
+    assert not (tmp_path / "out").exists()

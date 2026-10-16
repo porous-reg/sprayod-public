@@ -108,3 +108,52 @@ def test_export_records_out_and_format(tmp_path):
     args = json.loads((tmp_path / "o" / "metadata.json").read_text(encoding="utf-8"))["arguments"]
     assert args["out"] == str(tmp_path / "o") and args["format"] == "tif"
     assert "out" not in out.metadata["arguments"]
+
+
+def test_export_with_images(tmp_path):
+    from sprayod.images import ImageOptions
+
+    out = compute(_params(_plvf(tmp_path, frames=3)))
+    seen = []
+    rep = export(out, tmp_path / "o", images=ImageOptions(scale="auto"), progress=seen.append)
+    assert [p.name for p in rep.images] == ["frame_0001.png", "frame_0002.png", "frame_0003.png", "animation.gif"]
+    assert rep.warnings == [] and seen[-1] == pytest.approx(1.0)
+    meta = json.loads((tmp_path / "o" / "metadata.json").read_text(encoding="utf-8"))
+    assert meta["images"]["scale"] == "auto" and meta["images"]["time_source"] == "none"
+    assert meta["images"]["vmax"] >= 0.1
+
+
+def test_export_without_images_has_empty_lists(tmp_path):
+    rep = export(compute(_params(_plvf(tmp_path))), tmp_path / "o")
+    assert rep.images == [] and rep.warnings == []
+
+
+def test_export_without_images_removes_earlier_images(tmp_path):
+    from sprayod.images import ImageOptions
+
+    out = compute(_params(_plvf(tmp_path, frames=2)))
+    export(out, tmp_path / "o", images=ImageOptions())
+    (tmp_path / "o" / "images" / "notes.txt").write_text("user")
+    rep = export(out, tmp_path / "o")
+    assert [p.name for p in (tmp_path / "o" / "images").iterdir()] == ["notes.txt"]
+    assert rep.not_deleted == []
+    (tmp_path / "o" / "images" / "notes.txt").unlink()
+    export(out, tmp_path / "o", images=ImageOptions())
+    export(out, tmp_path / "o")
+    assert not (tmp_path / "o" / "images").exists()
+
+
+def test_export_auto_limits_computed_once(tmp_path, monkeypatch):
+    from sprayod import images, pipeline
+
+    calls = []
+    real = images.color_limits
+
+    def counted(*a):
+        calls.append(1)
+        return real(*a)
+
+    monkeypatch.setattr(images, "color_limits", counted)
+    monkeypatch.setattr(pipeline, "color_limits", counted)
+    export(compute(_params(_plvf(tmp_path))), tmp_path / "o", images=images.ImageOptions(scale="auto"))
+    assert len(calls) == 1

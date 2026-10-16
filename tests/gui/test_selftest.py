@@ -78,3 +78,11 @@ def test_main_self_test_returns_3_on_reference_mismatch(tmp_path, monkeypatch):
     assert main(["sprayod-gui", "--self-test", str(tmp_path)]) == 3
     saved = _json.loads((tmp_path / "selftest.json").read_text(encoding="utf-8"))
     assert saved["ok"] is False and saved["hash_ok"] is False and saved["values_ok"] is True
+
+
+def test_selftest_writes_images(tmp_path):
+    from sprayod.gui.selftest import run
+
+    res = run(tmp_path)
+    assert res["images"] == ["result/images/animation.gif"] + [f"result/images/frame_000{i}.png" for i in range(1, 5)]
+    assert res["images_ok"] is True

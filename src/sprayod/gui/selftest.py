@@ -77,13 +77,20 @@ def run(out_dir: Path) -> dict:
         input_type="plvf", input=src, key="plvf", plvf_unit="mm", q_ext="auto",
         half_angle=10.0, diameter=7.0, focal=135.0, fnumber=2.8, distance=1230.0,
     )
+    from sprayod.images import ImageOptions
+
     output = compute(params)
-    rep = export(output, out_dir / "result", "npz")
+    # images too, so a frozen build proves its PNG/GIF writers work (does not change tau_true)
+    rep = export(output, out_dir / "result", "npz", images=ImageOptions(png=True, gif=True, frame_rate_hz=67200.0))
+    images = sorted(p.relative_to(out_dir).as_posix() for p in rep.images)
     result = {
         **check_reference(output.result.tau_true),
         "n_eq": round(float(output.camera.n_eq), 6),
         "flag_fraction": float(output.result.flag_fraction),
         "files": sorted(p.relative_to(out_dir).as_posix() for p in rep.files),
+        "images": images,
+        "images_ok": len(images) == SHAPE[0] + 1 and all((out_dir / p).stat().st_size > 0 for p in images),
     }
+    result["ok"] = bool(result["ok"] and result["images_ok"])
     (out_dir / "selftest.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     return result

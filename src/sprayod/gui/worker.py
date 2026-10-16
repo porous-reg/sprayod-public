@@ -6,6 +6,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QThread, Signal, Slot
 
 from sprayod.engine import Corrector
+from sprayod.images import ImageOptions
 from sprayod.pipeline import RunOutput, RunParams, compute, export
 
 
@@ -66,23 +67,27 @@ class ExportWorker(QObject):
 
     Emits exactly one of finished(ExportReport) / failed(str), then `stopped`
     (connect it to QThread.quit). There is no cancel: save_result stages files
-    under temp names, so a save is always allowed to end.
+    under temp names, so a save is always allowed to end. `progress(float)`
+    reports the image fraction 0-1 when images are written.
     """
 
+    progress = Signal(float)
     finished = Signal(object)
     failed = Signal(str)
     stopped = Signal()
 
-    def __init__(self, output: RunOutput, out_dir: Path, fmt: str):
+    def __init__(self, output: RunOutput, out_dir: Path, fmt: str, images: ImageOptions | None = None):
         super().__init__()
         self.output = output
         self.out_dir = Path(out_dir)
         self.fmt = fmt
+        self.images = images
 
     @Slot()
     def run(self) -> None:
         try:
-            report = export(self.output, self.out_dir, self.fmt)
+            report = export(self.output, self.out_dir, self.fmt, images=self.images,
+                            progress=lambda f: self.progress.emit(float(f)))
         except (OSError, ValueError) as e:
             self.failed.emit(f"Export failed: {e}")
         except Exception as e:  # noqa: BLE001 - never let a worker exception vanish

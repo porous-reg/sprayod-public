@@ -50,7 +50,7 @@ The right side shows the result of the run:
 - The correction curve (measured OD to corrected OD) for this condition. The gray shaded parts are "outside supported range". There, the corrected value is the table limit. It is not physical. Pixels in these parts get flag bit 1.
 - The flagged fraction (pixels with any flag) and the warnings. See "Validity domain and flags" below for the flag bits.
 
-If you change an input after a run, the GUI removes the result and disables Export. Push Run again. A change of the output folder or the format does not remove the result.
+If you change an input after a run, the GUI removes the result and disables Export. Push Run again. A change of the output folder, the format or the image settings does not remove the result.
 
 ### Export
 
@@ -189,8 +189,40 @@ The tool writes these files to `--out`. `--format` selects `npz`, `tif` or `mat`
 | `flags` | Flag bits per pixel. |
 | `metadata.json` | Arguments, camera, Q_ext, warnings, `flag_fraction`, hashes of the table (`model_sha256`) and of the model card (`card_sha256`), PNG file order, time. |
 | `preview.png`, `preview.gif` | Display only. Use the arrays for quantitative work. |
+| `images/frame_0001.png` …, `images/animation.gif` | Only with `--images`. Display only. See "Images and animation". |
 
 If `--out` already has results from an earlier run, the tool replaces them. It also deletes the earlier output files that this run does not write (for example `plvf_true.*`, `preview.gif`, or arrays in a different `--format`). It does not touch other files in the folder.
+
+## Images and animation
+
+Use `--images` to write viewable images to the folder `images` in `--out`. The images are for display only. Use the saved arrays for quantitative work.
+
+| Option | Default | Effect |
+|---|---|---|
+| `--images png,gif` | none | `png`: one PNG per frame (`frame_0001.png`, …). `gif`: one animation (`animation.gif`). Give one or both. |
+| `--image-scale {fixed,auto}` | `fixed` | `fixed`: colour scale τ 0 to 8 for all frames. `auto`: 0 to the 99th percentile of the corrected τ of all frames (minimum 0.1). The scale is the same for all frames. |
+| `--frame-rate HZ` | none | Camera frame rate. The frame labels show the time in ms (for example `t = 1.786 ms`). |
+| `--time-offset-ms MS` | 0 | Time of the first frame in ms. Use it with `--frame-rate` only. With `--times-key`, the tool stops with an error. |
+| `--times-key KEY` | none | Name of a 1-D array of frame times in ms in the input npz/mat file. Do not use it with `--frame-rate`. |
+| `--gif-fps FPS` | 10 | GIF playback speed (more than 0, at most 50). Most GIF viewers play faster rates slower. |
+| `--gif-step N` | 1 | The GIF uses every Nth frame (frames 1, 1+N, 1+2N, …). |
+
+Each image has two panels: measured τ and corrected τ. The two panels use the same colour scale. Pixels without a value (NaN) are magenta.
+
+Time labels:
+
+- With `--frame-rate`, the time of frame k is `offset + 1000 × (k − 1) / frame rate` ms.
+- Without `--time-offset-ms`, the time is from the first frame. The image then shows "time from first frame". The start of injection (SOI) is not known for the G2 data, so the time is not time after SOI.
+- With `--times-key`, the tool uses the times in the file. The array must have one value per frame.
+- Without a frame rate or a times key, the label is the frame number (`Frame 3/400`).
+
+The GUI has the same settings in the Output box: "Frame PNGs", "GIF animation", "Colour scale", "Frame rate (Hz)", "Time of first frame (ms)", "GIF fps" and "GIF: every Nth frame". A change of these settings does not remove the result.
+
+GIF size: the GIF frames are 1000 × 480 pixels. For 400 frames, use `--gif-step 4` or more. With `--gif-step 4`, the 400-frame G2 set gave a 3.1 MB GIF (100 frames) and 21 MB of PNGs. The image export took about 19 s more than the export without images. This was one run on the author's desktop (16-thread CPU, Python 3.12) on 2026-10-16. Your time can differ.
+
+ROI mode (`--roi`) gives one value per frame. It has no images: the tool writes the other outputs and gives a warning.
+
+A new export with images first writes the new images. Then it deletes the earlier `frame_*.png` and `animation.gif` in `images` that it did not write. If the image export fails, the earlier images stay. An export without `--images` deletes the earlier `frame_*.png` and `animation.gif`. It removes the folder `images` only when the folder is then empty. The tool does not touch other files.
 
 ## Engine
 
@@ -210,6 +242,8 @@ sprayod correct --input-type plvf --input examples/g2_plvf/iso_octane_G2_PLVF_4f
 ```
 
 This set shows that the tool runs on real data. It does not validate the correction (there is no independent true OD).
+
+To also write images with the time in ms, add `--images png,gif --times-key time_from_first_cell_ms` (see "Images and animation").
 
 ## Example: iso-octane ECN Spray G2 PLVF (400 frames)
 

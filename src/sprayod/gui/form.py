@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sprayod.camera import equivalent_fstop
+from sprayod.images import GIF_FPS_MAX, ImageOptions
 from sprayod.pipeline import InputError, RunParams
 
 LABELS: dict[str, str] = {
@@ -30,7 +31,16 @@ LABELS: dict[str, str] = {
     "n_particle": "Particle refractive index",
     "out_dir": "Output folder",
     "fmt": "Output format",
+    "images_png": "Frame PNGs",
+    "images_gif": "GIF animation",
+    "image_scale": "Colour scale",
+    "frame_rate": "Frame rate (Hz)",
+    "time_offset_ms": "Time of first frame (ms)",
+    "gif_fps": "GIF fps",
+    "gif_step": "GIF: every Nth frame",
 }
+
+SCALE_CHOICES = {"fixed 0–8": "fixed", "auto": "auto"}  # combo text -> ImageOptions.scale
 
 TOOLTIPS: dict[str, str] = {
     "half_angle": "Half of the full diffuser angle. A 20° diffuser → 10.",
@@ -40,6 +50,13 @@ TOOLTIPS: dict[str, str] = {
     "distance": "Distance from the lens to the spray plane.",
     "magnification": "Image magnification; used instead of working distance.",
     "q_ext": "Use 'auto' to compute it from Mie theory, or enter a number.",
+    "images_png": "One PNG per frame (measured | corrected τ) in the folder 'images'. Display only.",
+    "images_gif": "An animated GIF of the frames in the folder 'images'. Display only.",
+    "image_scale": "fixed: τ 0 to 8 for all frames. auto: 0 to the 99th percentile of corrected τ.",
+    "frame_rate": "Camera frame rate, e.g. 67200. Frame labels then show the time in ms. Empty: frame number.",
+    "time_offset_ms": "Time of the first frame in ms. 0: time from the first frame (SOI is not known).",
+    "gif_fps": "GIF playback speed in frames per second (at most 50).",
+    "gif_step": "The GIF uses every Nth frame. Use 4 or more for 400 frames to keep the GIF small.",
 }
 
 _NUMERIC = ("half_angle", "diameter", "focal", "fnumber", "distance", "magnification",
@@ -106,6 +123,13 @@ class FormState:
     out_dir: Path | str | None = None
     fmt: str = "npz"
     use_magnification: bool = False
+    images_png: bool = False
+    images_gif: bool = False
+    image_scale: str = "fixed 0–8"
+    frame_rate: str | float | None = None
+    time_offset_ms: str | float = "0"
+    gif_fps: str | float = "10"
+    gif_step: str | int = "1"
 
     def required_fields(self) -> list[str]:
         extra = {"raw": ["i0"], "odmap": ["od_base"], "plvf": ["plvf_unit"]}.get(self.input_type, [])
@@ -181,6 +205,33 @@ class FormState:
             distance=vals.get("distance"),
             magnification=vals.get("magnification"),
         )
+
+    def to_image_options(self) -> ImageOptions | None:
+        """ImageOptions for the export, or None when no image box is checked."""
+        if not (self.images_png or self.images_gif):
+            return None
+        problems: list[str] = []
+        scale = SCALE_CHOICES.get(self.image_scale, self.image_scale)
+        if scale not in ("fixed", "auto"):
+            problems.append(f"{LABELS['image_scale']}: must be fixed or auto")
+        rate = None
+        if not _blank(self.frame_rate):
+            rate = _num(LABELS["frame_rate"], self.frame_rate, problems)
+            if rate is not None and rate <= 0:
+                problems.append(f"{LABELS['frame_rate']}: must be positive")
+        offset = 0.0 if _blank(self.time_offset_ms) else _num(LABELS["time_offset_ms"], self.time_offset_ms, problems)
+        fps = _num(LABELS["gif_fps"], "" if _blank(self.gif_fps) else self.gif_fps, problems)
+        if fps is not None and fps <= 0:
+            problems.append(f"{LABELS['gif_fps']}: must be positive")
+        elif fps is not None and fps > GIF_FPS_MAX:
+            problems.append(f"{LABELS['gif_fps']}: must be at most {GIF_FPS_MAX:g} (GIF viewers play faster rates slower)")
+        step = _num(LABELS["gif_step"], "" if _blank(self.gif_step) else self.gif_step, problems)
+        if step is not None and (step < 1 or step != int(step)):
+            problems.append(f"{LABELS['gif_step']}: must be a whole number of 1 or more")
+        if problems:
+            raise InputError("Fix these fields: " + "; ".join(problems))
+        return ImageOptions(png=bool(self.images_png), gif=bool(self.images_gif), scale=scale, gif_fps=fps,
+                            gif_step=int(step), frame_rate_hz=rate, time_offset_ms=offset)
 
 
 def camera_summary(state: FormState, limits: dict) -> tuple[str, bool]:
