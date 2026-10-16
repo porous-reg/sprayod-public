@@ -6,16 +6,20 @@ from pathlib import Path
 
 from sprayod.camera import equivalent_fstop
 from sprayod.images import GIF_FPS_MAX, ImageOptions
+from sprayod.io.frames import FrameRange
 from sprayod.pipeline import InputError, RunParams
 
 LABELS: dict[str, str] = {
     "input_type": "Input type",
     "input": "Input file",
     "key": "Dataset key",
+    "frames": "Frames (start:stop[:step])",
     "i0": "Reference image I0",
     "i0_key": "I0 dataset key",
+    "i0_frames": "I0 frames",
     "dark": "Dark image",
     "dark_key": "Dark dataset key",
+    "dark_frames": "Dark frames",
     "roi": "ROI",
     "saturation": "Saturation level",
     "od_base": "OD logarithm base",
@@ -43,6 +47,13 @@ LABELS: dict[str, str] = {
 SCALE_CHOICES = {"fixed 0–8": "fixed", "auto": "auto"}  # combo text -> ImageOptions.scale
 
 TOOLTIPS: dict[str, str] = {
+    "input": "A file (.npy .npz .tif .mat .cine) or a folder of grayscale images (.png .tif .bmp .jpg).",
+    "frames": "Input frames to use, e.g. 200:400. 0-based (the first frame is 0); stop is exclusive "
+              "(200:400 = frames 200 to 399). Optional step: 0:1000:10. Empty: all frames.",
+    "i0_frames": "Frames that make I0 (their mean), e.g. 0:500. With 'Reference image I0' empty, "
+                 "they come from the input file (pre-injection frames of the same video). 0-based, stop exclusive.",
+    "dark_frames": "Frames that make the dark image (their mean). With 'Dark image' empty, they come from "
+                   "the input file. 0-based, stop exclusive.",
     "half_angle": "Half of the full diffuser angle. A 20° diffuser → 10.",
     "diameter": "Representative droplet diameter (Sauter mean).",
     "focal": "Lens focal length.",
@@ -53,7 +64,8 @@ TOOLTIPS: dict[str, str] = {
     "images_png": "One PNG per frame (measured | corrected τ) in the folder 'images'. Display only.",
     "images_gif": "An animated GIF of the frames in the folder 'images'. Display only.",
     "image_scale": "fixed: τ 0 to 8 for all frames. auto: 0 to the 99th percentile of corrected τ.",
-    "frame_rate": "Camera frame rate, e.g. 67200. Frame labels then show the time in ms. Empty: frame number.",
+    "frame_rate": "Camera frame rate, e.g. 67200. Frame labels then show the time in ms. Empty: frame number "
+                  "(.cine input: time from the camera trigger, from the file header).",
     "time_offset_ms": "Time of the first frame in ms. 0: time from the first frame (SOI is not known).",
     "gif_fps": "GIF playback speed in frames per second (at most 50).",
     "gif_step": "The GIF uses every Nth frame. Use 4 or more for 400 frames to keep the GIF small.",
@@ -111,6 +123,9 @@ class FormState:
     i0_key: str | None = None
     dark: Path | str | None = None
     dark_key: str | None = None
+    frames: str | None = None
+    i0_frames: str | None = None
+    dark_frames: str | None = None
     roi: str | None = None
     saturation: str | float | None = None
     od_base: str | None = None
@@ -132,7 +147,8 @@ class FormState:
     gif_step: str | int = "1"
 
     def required_fields(self) -> list[str]:
-        extra = {"raw": ["i0"], "odmap": ["od_base"], "plvf": ["plvf_unit"]}.get(self.input_type, [])
+        raw = [] if not _blank(self.i0_frames) else ["i0"]  # I0 frames alone: I0 from the input file
+        extra = {"raw": raw, "odmap": ["od_base"], "plvf": ["plvf_unit"]}.get(self.input_type, [])
         cam = "magnification" if self.use_magnification else "distance"
         return ["input", *extra, "half_angle", "diameter", "focal", "fnumber", cam]
 
@@ -143,7 +159,17 @@ class FormState:
         for f in self.required_fields():
             v = getattr(self, f)
             if _blank(clean_path(v) if f in _PATHS else v):
-                problems.append(f"{LABELS[f]}: required")
+                if f == "i0":
+                    problems.append(f"{LABELS['i0']} or {LABELS['i0_frames']}: required")
+                else:
+                    problems.append(f"{LABELS[f]}: required")
+        for f in ("frames", "i0_frames", "dark_frames"):
+            v = getattr(self, f)
+            if not _blank(v):
+                try:
+                    FrameRange.parse(v, LABELS[f])
+                except ValueError as e:
+                    problems.append(str(e))
         vals: dict[str, float | None] = {}
         for f in _NUMERIC:
             v = getattr(self, f)
@@ -183,6 +209,9 @@ class FormState:
             v = clean_path(v)
             return None if not v else Path(v)
 
+        def frames(v):
+            return None if _blank(v) else str(v).strip()
+
         return RunParams(
             input_type=self.input_type,
             input=Path(clean_path(self.input)),
@@ -195,6 +224,9 @@ class FormState:
             i0_key=opt(self.i0_key),
             dark=path(self.dark),
             dark_key=opt(self.dark_key),
+            frames=frames(self.frames),
+            i0_frames=frames(self.i0_frames),
+            dark_frames=frames(self.dark_frames),
             roi=opt(self.roi),
             saturation=vals.get("saturation"),
             od_base=opt(self.od_base),

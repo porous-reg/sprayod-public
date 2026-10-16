@@ -18,7 +18,7 @@ from sprayod.gui.worker import ExportWorker, Worker
 from sprayod.pipeline import ExportReport, InputError, RunOutput
 
 TYPE_FIELDS = {
-    "raw": ("i0", "i0_key", "dark", "dark_key", "roi", "saturation"),
+    "raw": ("i0", "i0_key", "i0_frames", "dark", "dark_key", "dark_frames", "roi", "saturation"),
     "odmap": ("od_base",),
     "plvf": ("plvf_unit", "q_ext"),
 }
@@ -71,9 +71,10 @@ class MainWindow(QMainWindow):
         col = QVBoxLayout(form)
         col.addWidget(self._group("Input", [
             ("input_type", "combo", ["raw", "odmap", "plvf"]),
-            ("input", "path", "file+dir"), ("key", "text", None),
+            ("input", "path", "file+dir"), ("key", "text", None), ("frames", "text", "empty: all frames"),
             ("i0", "path", "file+dir"), ("i0_key", "text", None),
-            ("dark", "path", "file+dir"), ("dark_key", "text", None),
+            ("i0_frames", "text", "e.g. 0:500 (empty I0 file: from the input)"),
+            ("dark", "path", "file+dir"), ("dark_key", "text", None), ("dark_frames", "text", None),
             ("roi", "text", "y0:y1,x0:x1"), ("saturation", "text", None),
             ("od_base", "combo", ["", "e", "10"]),
             ("plvf_unit", "combo", ["", "mm", "um"]), ("q_ext", "text", None),
@@ -193,7 +194,8 @@ class MainWindow(QMainWindow):
         else:
             p, _ = QFileDialog.getOpenFileName(
                 self, "Choose file", edit.text(),
-                "Images and arrays (*.npz *.npy *.tif *.tiff *.mat *.h5 *.hdf5 *.png);;All files (*)")
+                "Images, arrays and videos (*.npz *.npy *.tif *.tiff *.mat *.h5 *.hdf5 *.cine *.png *.bmp *.jpg *.jpeg);;"
+                "All files (*)")
         if p:
             edit.setText(p)
 

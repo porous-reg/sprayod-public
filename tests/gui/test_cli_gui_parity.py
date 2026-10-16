@@ -77,3 +77,14 @@ def test_odmap_cli_equals_gui(qtbot, corrector, tmp_path):
     _cli(fields, tmp_path / "cli")
     assert not (tmp_path / "gui" / "plvf_true.npz").exists()
     _same_outputs(tmp_path / "gui", tmp_path / "cli", ("tau_true", "flags"))
+
+
+def test_raw_frames_cli_equals_gui(qtbot, corrector, tmp_path):
+    src = tmp_path / "v.npy"
+    a = np.concatenate([np.full((1, 8, 8), 50.0), np.full((2, 8, 8), 2000.0), np.linspace(800, 1500, 4 * 64).reshape(4, 8, 8)])
+    np.save(src, a.astype(np.float32))
+    fields = {"input_type": "raw", "input": str(src), "frames": "3:7", "i0_frames": "1:3", "dark_frames": "0:1",
+              **CAMERA}
+    _gui(qtbot, corrector, fields, tmp_path / "gui")
+    _cli(fields, tmp_path / "cli")
+    _same_outputs(tmp_path / "gui", tmp_path / "cli", ("tau_true", "flags"))
