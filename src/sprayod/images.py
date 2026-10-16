@@ -19,6 +19,7 @@ GIF_FPS_MAX = 50.0  # GIF delays are in 10 ms units; most viewers play delays < 
 IMAGE_DIR = "images"
 GIF_NAME = "animation.gif"
 _FRAME_RE = re.compile(r"frame_\d+\.png")
+CINE_HEADER = "cine header"  # time source: image number / header frame rate (+ time offset)
 ROI_MESSAGE = "images need pixel data; ROI mode gives one value per frame"
 
 
@@ -55,7 +56,7 @@ class ImageOptions:
             if t.ndim != 1 or not np.isfinite(t).all():
                 raise ValueError("the times array must be 1-D and finite (ms)")
             self.times_ms = t
-            if self.time_offset_ms != 0:
+            if self.time_offset_ms != 0 and self.times_source != CINE_HEADER:
                 raise ValueError("a time offset cannot be used with a times array (the array gives the times)")
 
 
@@ -77,7 +78,7 @@ def frame_times_ms(n: int, opts: ImageOptions) -> np.ndarray | None:
         t = np.asarray(opts.times_ms, dtype=np.float64)
         if t.shape != (n,):
             raise ValueError(f"the times array has {t.size} values, but there are {n} frames")
-        return t
+        return t + opts.time_offset_ms if opts.times_source == CINE_HEADER else t
     if opts.frame_rate_hz is not None:
         _check_rate(opts.frame_rate_hz)
         return opts.time_offset_ms + 1000.0 * np.arange(n) / float(opts.frame_rate_hz)
@@ -97,7 +98,7 @@ def header_time_options(opts: ImageOptions, output) -> ImageOptions:
 
     Used only when neither a frame rate nor a times array is given. The time
     is image number / header frame rate (ms from the camera trigger, image 0)
-    plus the time offset.
+    plus the time offset (kept in ``time_offset_ms``).
     """
     times = getattr(output, "frame_times_ms", None)
     if times is None or opts.frame_rate_hz is not None or opts.times_ms is not None:
@@ -105,8 +106,8 @@ def header_time_options(opts: ImageOptions, output) -> ImageOptions:
     off = float(opts.time_offset_ms)
     note = "time from camera trigger" if off == 0 else f"time from camera trigger {off:+g} ms"
     rate = output.metadata.get("input_cine", {}).get("frame_rate_hz")
-    return replace(opts, times_ms=np.asarray(times, dtype=np.float64) + off, time_offset_ms=0.0,
-                   times_source="cine header", times_note=note, header_rate_hz=rate)
+    return replace(opts, times_ms=np.asarray(times, dtype=np.float64), times_source=CINE_HEADER,
+                   times_note=note, header_rate_hz=rate)
 
 
 def color_limits(tau_true: np.ndarray, scale: str) -> tuple[float, float]:

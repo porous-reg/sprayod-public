@@ -73,6 +73,14 @@ def test_i0_frames_saturation_uses_every_frame(tmp_path):
     assert (f[:, 1, 1] & FLAG_SATURATED).all() and np.count_nonzero(f & FLAG_SATURATED) == 6
 
 
+def test_i0_frames_of_separate_file_are_always_averaged(tmp_path):
+    np.save(tmp_path / "I.npy", np.full((2, 4, 4), 1000.0, np.float32))
+    np.save(tmp_path / "ref.npy", np.stack([np.full((4, 4), v, np.float32) for v in (9.0, 2000.0, 4000.0)]))
+    out = compute(_raw(tmp_path / "I.npy", i0=tmp_path / "ref.npy", i0_frames="1:3"))  # 2 frames, like the input
+    np.testing.assert_allclose(out.tau_meas, -np.log(1000.0 / 3000.0), rtol=1e-6)
+    assert out.metadata["i0_source"]["frames_averaged"] == 2
+
+
 def test_i0_frames_from_separate_i0_file(tmp_path):
     np.save(tmp_path / "I.npy", np.full((3, 4, 4), 1000.0, np.float32))
     np.save(tmp_path / "ref.npy", np.stack([np.full((4, 4), v, np.float32) for v in (9.0, 2000.0, 4000.0, 9.0)]))
@@ -117,25 +125,48 @@ def test_jpeg_folder_warns(tmp_path):
 
 # ---------- cine time labels ----------
 @pytest.fixture
-def fake_cine(monkeypatch, tmp_path):
-    from tests.io.test_cine import FakeCine
+def fake_cine(tmp_path):
+    from sprayod.io import cine
+    from tests.io.test_cine import write_cine
 
-    import pycine.file
-    import pycine.raw
+    cine._header_cached.cache_clear()
+    # stored images 0-9 are the no-spray reference (raw 3064), the rest have spray (raw 1564)
+    a = np.concatenate([np.full((10, 8, 8), 3064), np.full((20, 8, 8), 1564)])
+    a[3, 2, 2] = 4064  # one I0 frame reaches the white level
+    return write_cine(tmp_path / "shot.cine", a, first=-10, rate=1000.0)
 
-    f = FakeCine(n=30, h=8, w=8, first=-10, rate=1000.0)
-    real = f.read_frames
 
-    def frames(path, start_frame=False, start_frame_cine=False, count=None):
-        gen, setup, bpp = real(path, start_frame, start_frame_cine, count)
-        # images 0-9 (stored 0-9) are the no-spray reference, the rest have spray
-        return ((np.full_like(x, 3000) if x[0, 0] < 10 else np.full_like(x, 1500)) for x in gen), setup, bpp
+def test_cine_tau_uses_counts_above_black(fake_cine):
+    out = compute(_raw(fake_cine, frames="12:14", i0_frames="0:10"))
+    np.testing.assert_allclose(out.tau_meas[:, 0, 0], -np.log(1500.0 / 3000.0), rtol=1e-6)
+    assert out.metadata["input_cine"]["black_level"] == 64 and "BlackLevel" in out.metadata["input_cine"]["values"]
+    assert "BlackLevel" in out.metadata["i0_source"]["values"]
 
-    monkeypatch.setattr(pycine.file, "read_header", f.read_header)
-    monkeypatch.setattr(pycine.raw, "read_frames", frames)
-    p = tmp_path / "shot.cine"
-    p.write_bytes(b"")
-    return p
+
+def test_cine_automatic_saturation_level(fake_cine):
+    out = compute(_raw(fake_cine, frames="12:14", i0_frames="0:10"))
+    sat = out.metadata["saturation"]
+    assert sat["level"] == 4000.0 and "WhiteLevel" in sat["source"]
+    f = out.result.flags
+    assert (f[:, 2, 2] & FLAG_SATURATED).all() and np.count_nonzero(f & FLAG_SATURATED) == 2
+    explicit = compute(_raw(fake_cine, frames="12:14", i0_frames="0:10", saturation=5000))
+    assert explicit.metadata["saturation"]["source"] == "--saturation"
+    assert not np.count_nonzero(explicit.result.flags & FLAG_SATURATED)
+
+
+def test_cine_guard_names_the_i0_option(fake_cine, monkeypatch):
+    from sprayod.io import cine
+
+    monkeypatch.setattr(cine, "MAX_BYTES", 5 * 8 * 8 * 4)
+    with pytest.raises(InputError, match=r"--i0-frames.*I0 frames field"):
+        compute(_raw(fake_cine, frames="12:14", i0_frames="0:10"))
+
+
+def test_corrupt_cine_is_input_error(tmp_path):
+    p = tmp_path / "bad.cine"
+    p.write_bytes(bytes(200))
+    with pytest.raises(InputError, match="not a readable Phantom cine file"):
+        compute(_raw(p, frames="1:2", i0_frames="0:1"))
 
 
 def test_cine_header_time_labels(fake_cine, tmp_path):
@@ -158,6 +189,14 @@ def test_cine_header_times_with_offset_and_label(fake_cine):
     assert _labels(2, opts)[0] == ("t = 2.000 ms", "time from camera trigger")
     shifted = header_time_options(ImageOptions(time_offset_ms=-1.5), out)
     assert _labels(2, shifted)[0][0] == "t = 0.500 ms"
+    assert shifted.time_offset_ms == -1.5
+
+
+def test_cine_header_offset_kept_in_metadata(fake_cine, tmp_path):
+    out = compute(_raw(fake_cine, frames="12:14", i0_frames="0:10"))
+    export(out, tmp_path / "o", images=ImageOptions(png=True, gif=False, time_offset_ms=-1.5))
+    im = json.loads((tmp_path / "o" / "metadata.json").read_text(encoding="utf-8"))["images"]
+    assert im["time_offset_ms"] == -1.5 and im["first_time_ms"] == pytest.approx(0.5)
 
 
 def test_cine_frame_rate_overrides_header(fake_cine, tmp_path):

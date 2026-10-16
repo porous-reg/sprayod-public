@@ -22,7 +22,7 @@ hiddenimports = (
     + ["scipy.interpolate", "scipy.io", "scipy.io.matlab"]
     + ["h5py", "tifffile", "imageio", "imageio.v2", "PIL.Image", "PIL.PngImagePlugin"]
     + ["miepython"]
-    + ["pycine", "pycine.file", "pycine.raw", "pycine.cine", "pycine.linLUT"]  # not pycine.color (needs cv2)
+    + ["pycine", "pycine.cine"]  # header structures only; not pycine.color (needs cv2)
 )
 
 excludes = [

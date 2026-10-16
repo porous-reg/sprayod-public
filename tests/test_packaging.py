@@ -48,5 +48,5 @@ def test_pycine_runtime_dependency_pinned_and_bundled():
     assert "pycine>=0.3,<0.4" in proj["dependencies"]
     assert "pycine==0.3.2" in (ROOT / "packaging" / "constraints.txt").read_text(encoding="utf-8").splitlines()
     spec = (ROOT / "packaging" / "sprayod_gui.spec").read_text(encoding="utf-8")
-    assert '"pycine.raw"' in spec and 'module_collection_mode={"pycine": "py"}' in spec
+    assert '"pycine.cine"' in spec and 'module_collection_mode={"pycine": "py"}' in spec
     assert "pycine" in (ROOT / "packaging" / "licenses" / "THIRD_PARTY_NOTICES.txt").read_text(encoding="utf-8")

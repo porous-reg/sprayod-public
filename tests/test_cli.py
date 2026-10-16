@@ -401,3 +401,12 @@ def test_cli_jpeg_warning_on_stderr(tmp_path, capsys):
                *CAM, "--out", str(tmp_path / "o")])
     assert rc == 0
     assert "JPEG is lossy" in capsys.readouterr().err
+
+
+def test_cli_corrupt_cine_exit_2(tmp_path, capsys):
+    (tmp_path / "bad.cine").write_bytes(bytes(range(200)))
+    rc = main(["correct", "--input-type", "raw", "--input", str(tmp_path / "bad.cine"), "--frames", "1:2",
+               "--i0-frames", "0:1", *CAM, "--out", str(tmp_path / "o")])
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert "not a readable Phantom cine file" in err and "Traceback" not in err

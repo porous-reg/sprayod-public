@@ -110,13 +110,15 @@ def frame_range(text: str | None, flag: str) -> FrameRange | None:
         raise InputError(str(e)) from None
 
 
-def load_frames(path, key: str | None, flag: str, frames: FrameRange | None = None) -> tuple[np.ndarray, int]:
+def load_frames(path, key: str | None, flag: str, frames: FrameRange | None = None,
+                frames_flag: str = "--frames") -> tuple[np.ndarray, int]:
     """Load a 2-D image or a 3-D stack (frames, H, W) -> (array, frame count of the file).
 
-    Other shapes are an input error.
+    Other shapes are an input error. ``frames_flag`` names the frame option in
+    the .cine memory-guard message.
     """
     try:
-        arr, total = load_stack(Path(path), key, frames)
+        arr, total = load_stack(Path(path), key, frames, frames_flag)
     except (KeyError, OSError):
         raise
     except ValueError as e:
@@ -150,15 +152,16 @@ def _reference_file(a: RunParams, kind: str) -> tuple[Path | None, str | None, b
 def _load_reference(a: RunParams, kind: str, n: int, input_range: range | None):
     """I0 or dark ('i0' / 'dark') from its own file or from frames of the input file.
 
-    Returns (reference, every frame read, source metadata, warnings). Frames of
-    the input file are always averaged to one frame; a separate file follows
+    Returns (reference, every frame read, source metadata, warnings). Selected
+    frames (--i0-frames / --dark-frames, of the input or of a separate file) are
+    always averaged to one frame; a separate file without a frame range follows
     average_stack (averaged unless it has 1 or n frames).
     """
     path, key, same = _reference_file(a, kind)
     text = getattr(a, f"{kind}_frames")
     fr = frame_range(text, f"--{kind}-frames")
-    stack, total = load_frames(path, key, "--input" if same else f"--{kind}", fr)
-    if same:
+    stack, total = load_frames(path, key, "--input" if same else f"--{kind}", fr, f"--{kind}-frames")
+    if same or fr is not None:  # selected frames are always averaged to one frame
         ref = stack.mean(axis=0, dtype=np.float64).astype(np.float32) if stack.ndim == 3 else stack
         m = stack.shape[0] if stack.ndim == 3 else 1
     else:
@@ -166,6 +169,10 @@ def _load_reference(a: RunParams, kind: str, n: int, input_range: range | None):
     source = {"file": str(path), "key": key, "same_as_input": same, "frames": text,
               "frames_read": stack.shape[0] if stack.ndim == 3 else 1, "frames_averaged": m,
               "file_frame_count": total}
+    if _is_cine(path):
+        from .io.cine import VALUES_NOTE
+
+        source["values"] = VALUES_NOTE
     warnings = []
     if same and input_range is not None:
         used = fr.indices(total) if fr is not None else range(total)
@@ -232,10 +239,14 @@ def _validate(p: RunParams) -> float | None:
     return q
 
 
+def _is_cine(path) -> bool:
+    return path is not None and Path(path).suffix.lower() == ".cine" and not Path(path).is_dir()
+
+
 def _cine_record(a: RunParams, fr: FrameRange | None) -> tuple[dict | None, np.ndarray | None]:
     """metadata block and frame times (ms from the trigger) for a .cine input, else (None, None)."""
     path = Path(a.input)
-    if path.suffix.lower() != ".cine" or path.is_dir():
+    if not _is_cine(path):
         return None, None
     from .io.cine import cine_info, image_numbers
 
@@ -279,7 +290,7 @@ def compute(
 
     q = q_user if q_user is not None else float(mie_q_ext(a.diameter, a.wavelength, a.n_particle))
     fr = frame_range(a.frames, "--frames")
-    data, total = load_frames(a.input, a.key, "--input", fr)
+    data, total = load_frames(a.input, a.key, "--input", fr, "--frames")
     input_range = (fr.indices(total) if fr is not None else range(total)) if data.ndim == 3 else None
     if roi is not None:
         h, w = data.shape[-2:]
@@ -303,10 +314,18 @@ def compute(
             if sources["dark_source"]["frames_averaged"] is not None:
                 averaged["dark_frames_averaged"] = sources["dark_source"]["frames_averaged"]
         tau_meas, _ = od_from_raw(data, i0, dark, roi)
-        if a.saturation is not None:
+        level, sat_source = a.saturation, "--saturation"
+        i0_path, _, _ = _reference_file(a, "i0")
+        if level is None and _is_cine(i0_path):
+            from .io.cine import saturation_level
+
+            level, sat_source = saturation_level(i0_path), "cine header: WhiteLevel - BlackLevel"
+        if level is not None:
             # an averaged I0 hides one saturated frame, so test every I0 frame
             sat_i0 = i0_in.max(axis=0) if i0_in.ndim == 3 and i0.ndim == 2 else i0
-            sat = saturation_mask(sat_i0, a.saturation, tau_meas.shape, roi)
+            sat = saturation_mask(sat_i0, level, tau_meas.shape, roi)
+            sources["saturation"] = {"level": level, "source": sat_source,
+                                     "units": "same as the I0 values (cine: counts above BlackLevel)"}
     elif a.input_type == "odmap":
         tau_meas = load_odmap(data, a.od_base)
     else:

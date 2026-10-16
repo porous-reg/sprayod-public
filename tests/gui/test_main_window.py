@@ -364,3 +364,14 @@ def test_raw_run_with_i0_frames_from_input(qtbot, win, tmp_path):
     out = win.last_output
     assert out is not None, win.status_label.text()
     assert out.tau_meas.shape == (4, 6, 6) and out.metadata["i0_source"]["frames_averaged"] == 3
+
+
+def test_corrupt_cine_shows_error(qtbot, win, tmp_path, boxes):
+    (tmp_path / "bad.cine").write_bytes(bytes(200))
+    win.set_field("input_type", "raw")
+    for k, v in {"input": str(tmp_path / "bad.cine"), "frames": "1:2", "i0_frames": "0:1", "half_angle": "10",
+                 "diameter": "7", "focal": "85", "fnumber": "2.8", "distance": "500"}.items():
+        win.set_field(k, v)
+    run_and_wait(qtbot, win)
+    assert win.last_output is None
+    assert "not a readable Phantom cine file" in win.status_label.text()

@@ -160,12 +160,14 @@ def _select(a: np.ndarray, frames: FrameRange | None, path: Path) -> tuple[np.nd
     return np.asarray(a[idx.start:idx.stop:idx.step], dtype=np.float32), n
 
 
-def load_stack(path: Path, key: str | None = None, frames: FrameRange | None = None) -> tuple[np.ndarray, int]:
+def load_stack(path: Path, key: str | None = None, frames: FrameRange | None = None,
+               flag: str = "--frames") -> tuple[np.ndarray, int]:
     """(float32 array of the selected frames, number of frames in the file).
 
     See load_array. A .cine file and an image folder read only the selected
     frames; other files are loaded, then sliced. A 2-D image counts as 1 frame
-    (``frames`` then is an error).
+    (``frames`` then is an error). ``flag`` names the frame option in the
+    .cine memory-guard message when ``frames`` is None.
     """
     path = Path(path)
     if path.is_dir():
@@ -174,7 +176,7 @@ def load_stack(path: Path, key: str | None = None, frames: FrameRange | None = N
     if ext == ".cine":
         from .cine import load_cine
 
-        return load_cine(path, frames)
+        return load_cine(path, frames, flag)
     if ext == ".npy":
         a = np.load(path, allow_pickle=False)
     elif ext == ".npz":
@@ -195,8 +197,8 @@ def load_array(path: Path, key: str | None = None, frames: FrameRange | None = N
     """Load an array as float32.
 
     Supported: .npy; .npz (key); .tif/.tiff stacks; .mat v5 (scipy) and v7.3
-    (h5py; axes reversed to MATLAB order); Phantom .cine (uncompressed,
-    monochrome); a folder of grayscale .png, .tif/.tiff, .bmp or .jpg/.jpeg
+    (h5py; axes reversed to MATLAB order); Phantom .cine (16-bit
+    uncompressed monochrome; values = raw counts - BlackLevel, not clipped); a folder of grayscale .png, .tif/.tiff, .bmp or .jpg/.jpeg
     (one type per folder, one frame per file, natural name order: f_2 before
     f_10) -> (n, H, W); palette and colour images are refused. If ``key`` is
     missing for npz/mat, a ValueError lists the available keys (a
