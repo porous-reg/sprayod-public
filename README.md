@@ -47,6 +47,8 @@ The screenshot shows a run on the built-in self-test PLVF stack (SYNTHETIC - not
 
 See [docs/usage.md](docs/usage.md) for the full GUI and exe instructions.
 
+User guides for exe users (PDF, also in the exe folder): [English](docs/user_guide/sprayod_User_Guide.pdf), [Korean](docs/user_guide/sprayod_사용자_설명서.pdf).
+
 ## Validity domain
 
 | Parameter | Range |
