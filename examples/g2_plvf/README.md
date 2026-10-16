@@ -40,7 +40,7 @@ sprayod correct --input-type plvf --input examples/g2_plvf/iso_octane_G2_PLVF_4f
 | Field | Value |
 |---|---|
 | Frame PNGs / GIF animation | on / on |
-| Times | `--times-key time_from_first_cell_ms` (CLI only). The times are from the first of the 400 cells, not from SOI (SOI is not known). In the GUI, use Frame rate `67200` instead: the labels then show the time from the first of the 4 frames. |
+| Times | `--times-key time_from_first_cell_ms` (CLI only). The times are from the first of the 400 cells, not from SOI (SOI is not known). In the GUI, leave Frame rate empty: the labels then show `Frame k/4`. Do not type 67200 for this set: the 4 frames are cells 36, 53, 86 and 120, not consecutive frames, so a frame rate gives wrong times. |
 
 ```
 sprayod correct --input-type plvf --input examples/g2_plvf/iso_octane_G2_PLVF_4frames.npz --key plvf --plvf-unit mm --q-ext auto --half-angle 10 --diameter 7 --focal 135 --fnumber 2.8 --distance 1230 --out g2_out --images png,gif --times-key time_from_first_cell_ms
@@ -67,4 +67,4 @@ The exact values and the SHA-256 of `tau_true` are in `expected_summary.json`.
 - PLVF is processed data. The tool converts PLVF back to τ with the same 7 µm / Mie assumption that made it.
 - The half-angle (10°) and the camera (135 mm, f/2.8, 1230 mm) are working assumptions.
 - Frames 36 and 53 have 11–19 % of spray pixels with measured τ above the supported range (flag bit 1). Do not use those pixels for quantitative work.
-- Data from the KAIST FTPL lab. Ask the lab before you share it outside the lab.
+- Data from the KAIST CNP^2 lab. Ask the lab before you share it outside the lab.
