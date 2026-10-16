@@ -131,3 +131,58 @@ def test_options_validation():
     for bad in (dict(gif_fps=0), dict(gif_step=0), dict(gif_step=1.5), dict(scale="log")):
         with pytest.raises(ValueError):
             ImageOptions(**bad)
+
+
+def test_gif_fps_limit():
+    ImageOptions(gif_fps=50)
+    with pytest.raises(ValueError, match="50"):
+        ImageOptions(gif_fps=51)
+
+
+def test_offset_with_times_array_rejected():
+    with pytest.raises(ValueError, match="offset"):
+        ImageOptions(times_ms=np.array([0.1, 0.2]), time_offset_ms=1.0)
+
+
+def test_failed_render_keeps_earlier_set(tmp_path, monkeypatch):
+    from sprayod import images
+
+    meas, true = _stack(3)
+    render_images(meas, true, tmp_path, ImageOptions())
+    before = sorted(p.name for p in (tmp_path / "images").iterdir())
+    calls = []
+
+    def boom(self, *a):
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError("render failed")
+        return orig(self, *a)
+
+    orig = images._Renderer.frame
+    monkeypatch.setattr(images._Renderer, "frame", boom)
+    with pytest.raises(RuntimeError):
+        render_images(meas[:2], true[:2], tmp_path, ImageOptions())
+    assert sorted(p.name for p in (tmp_path / "images").iterdir()) == before
+
+
+def test_remove_images(tmp_path):
+    from sprayod.images import remove_images
+
+    meas, true = _stack(2)
+    assert remove_images(tmp_path) == []  # no folder: nothing to do
+    render_images(meas, true, tmp_path, ImageOptions())
+    (tmp_path / "images" / "notes.txt").write_text("user")
+    assert remove_images(tmp_path) == []
+    assert [p.name for p in (tmp_path / "images").iterdir()] == ["notes.txt"]
+    (tmp_path / "images" / "notes.txt").unlink()
+    render_images(meas, true, tmp_path, ImageOptions())
+    remove_images(tmp_path)
+    assert not (tmp_path / "images").exists()  # empty folder removed
+
+
+def test_given_limits_are_used(tmp_path, monkeypatch):
+    from sprayod import images
+
+    monkeypatch.setattr(images, "color_limits", lambda *a: pytest.fail("limits computed again"))
+    meas, true = _stack(2)
+    render_images(meas, true, tmp_path, ImageOptions(scale="auto"), limits=(0.0, 3.0))

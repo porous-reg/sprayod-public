@@ -333,3 +333,25 @@ def test_cli_times_key_on_shipped_example(tmp_path):
     assert len(list((tmp_path / "o" / "images").glob("frame_*.png"))) == 4
     im = json.loads((tmp_path / "o" / "metadata.json").read_text())["images"]
     assert im["time_source"] == "times_key" and im["times_key"] == "time_from_first_cell_ms"
+
+
+def test_cli_offset_with_times_key_exit_2(tmp_path, capsys):
+    args = _plvf_args(tmp_path)
+    np.savez(tmp_path / "p.npz", plvf=np.full((2, 8, 8), 0.002, np.float32), t=np.array([0.1, 0.2]))
+    assert main(args + ["--images", "png", "--times-key", "t", "--time-offset-ms", "1"]) == 2
+    assert "--time-offset-ms" in capsys.readouterr().err
+    assert not (tmp_path / "o").exists()
+
+
+def test_cli_gif_fps_above_50_exit_2(tmp_path, capsys):
+    assert main(_plvf_args(tmp_path) + ["--images", "gif", "--gif-fps", "60"]) == 2
+    assert "50" in capsys.readouterr().err
+
+
+def test_cli_render_failure_exit_2(tmp_path, monkeypatch, capsys):
+    def boom(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr("sprayod.pipeline.render_images", boom)
+    assert main(_plvf_args(tmp_path) + ["--images", "png"]) == 2
+    assert "disk full" in capsys.readouterr().err

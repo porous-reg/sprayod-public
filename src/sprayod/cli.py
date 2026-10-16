@@ -6,7 +6,7 @@ import math
 import sys
 from pathlib import Path
 
-from .images import ImageOptions
+from .images import GIF_FPS_MAX, ImageOptions
 from .io import load_array
 from .pipeline import InputError, RunParams, compute, export
 
@@ -60,14 +60,18 @@ def _image_options(a: argparse.Namespace) -> ImageOptions | None:
         raise InputError(f"--images takes a comma list of png,gif, got {a.images!r}")
     if a.frame_rate is not None and a.times_key is not None:
         raise InputError("give only one of --frame-rate or --times-key")
-    if not (math.isfinite(a.gif_fps) and a.gif_fps > 0):
-        raise InputError(f"--gif-fps must be a finite number > 0, got {a.gif_fps}")
+    if not (math.isfinite(a.gif_fps) and 0 < a.gif_fps <= GIF_FPS_MAX):
+        raise InputError(f"--gif-fps must be > 0 and at most {GIF_FPS_MAX:g} (GIF viewers play faster "
+                         f"rates slower), got {a.gif_fps}")
     if a.gif_step < 1:
         raise InputError(f"--gif-step must be a whole number >= 1, got {a.gif_step}")
     if a.frame_rate is not None and not (math.isfinite(a.frame_rate) and a.frame_rate > 0):
         raise InputError(f"--frame-rate must be a finite number > 0 (Hz), got {a.frame_rate}")
     if not math.isfinite(a.time_offset_ms):
         raise InputError(f"--time-offset-ms must be a finite number, got {a.time_offset_ms}")
+    if a.times_key is not None and a.time_offset_ms != 0:
+        raise InputError("--time-offset-ms cannot be used with --times-key (the array gives the times); "
+                         "use it with --frame-rate")
     if not kinds:
         return None
     times = None

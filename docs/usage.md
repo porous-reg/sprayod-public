@@ -202,9 +202,9 @@ Use `--images` to write viewable images to the folder `images` in `--out`. The i
 | `--images png,gif` | none | `png`: one PNG per frame (`frame_0001.png`, …). `gif`: one animation (`animation.gif`). Give one or both. |
 | `--image-scale {fixed,auto}` | `fixed` | `fixed`: colour scale τ 0 to 8 for all frames. `auto`: 0 to the 99th percentile of the corrected τ of all frames (minimum 0.1). The scale is the same for all frames. |
 | `--frame-rate HZ` | none | Camera frame rate. The frame labels show the time in ms (for example `t = 1.786 ms`). |
-| `--time-offset-ms MS` | 0 | Time of the first frame in ms. Use it with `--frame-rate`. |
+| `--time-offset-ms MS` | 0 | Time of the first frame in ms. Use it with `--frame-rate` only. With `--times-key`, the tool stops with an error. |
 | `--times-key KEY` | none | Name of a 1-D array of frame times in ms in the input npz/mat file. Do not use it with `--frame-rate`. |
-| `--gif-fps FPS` | 10 | GIF playback speed. |
+| `--gif-fps FPS` | 10 | GIF playback speed (more than 0, at most 50). Most GIF viewers play faster rates slower. |
 | `--gif-step N` | 1 | The GIF uses every Nth frame (frames 1, 1+N, 1+2N, …). |
 
 Each image has two panels: measured τ and corrected τ. The two panels use the same colour scale. Pixels without a value (NaN) are magenta.
@@ -222,7 +222,7 @@ GIF size: the GIF frames are 1000 × 480 pixels. For 400 frames, use `--gif-step
 
 ROI mode (`--roi`) gives one value per frame. It has no images: the tool writes the other outputs and gives a warning.
 
-A new export with images deletes the earlier `frame_*.png` and `animation.gif` in `images` that it does not write. It does not touch other files. An export without `--images` does not change the folder `images`.
+A new export with images first writes the new images. Then it deletes the earlier `frame_*.png` and `animation.gif` in `images` that it did not write. If the image export fails, the earlier images stay. An export without `--images` deletes the earlier `frame_*.png` and `animation.gif`. It removes the folder `images` only when the folder is then empty. The tool does not touch other files.
 
 ## Engine
 

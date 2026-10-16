@@ -168,3 +168,9 @@ def test_image_labels():
     assert LABELS["image_scale"] == "Colour scale" and LABELS["frame_rate"] == "Frame rate (Hz)"
     assert LABELS["time_offset_ms"] == "Time of first frame (ms)"
     assert LABELS["gif_fps"] == "GIF fps" and LABELS["gif_step"] == "GIF: every Nth frame"
+
+
+def test_image_options_gif_fps_above_50():
+    with pytest.raises(InputError) as e:
+        FormState(images_gif=True, gif_fps="60").to_image_options()
+    assert LABELS["gif_fps"] in str(e.value) and "50" in str(e.value)

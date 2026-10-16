@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sprayod.camera import equivalent_fstop
-from sprayod.images import ImageOptions
+from sprayod.images import GIF_FPS_MAX, ImageOptions
 from sprayod.pipeline import InputError, RunParams
 
 LABELS: dict[str, str] = {
@@ -55,7 +55,7 @@ TOOLTIPS: dict[str, str] = {
     "image_scale": "fixed: τ 0 to 8 for all frames. auto: 0 to the 99th percentile of corrected τ.",
     "frame_rate": "Camera frame rate, e.g. 67200. Frame labels then show the time in ms. Empty: frame number.",
     "time_offset_ms": "Time of the first frame in ms. 0: time from the first frame (SOI is not known).",
-    "gif_fps": "GIF playback speed in frames per second.",
+    "gif_fps": "GIF playback speed in frames per second (at most 50).",
     "gif_step": "The GIF uses every Nth frame. Use 4 or more for 400 frames to keep the GIF small.",
 }
 
@@ -223,6 +223,8 @@ class FormState:
         fps = _num(LABELS["gif_fps"], "" if _blank(self.gif_fps) else self.gif_fps, problems)
         if fps is not None and fps <= 0:
             problems.append(f"{LABELS['gif_fps']}: must be positive")
+        elif fps is not None and fps > GIF_FPS_MAX:
+            problems.append(f"{LABELS['gif_fps']}: must be at most {GIF_FPS_MAX:g} (GIF viewers play faster rates slower)")
         step = _num(LABELS["gif_step"], "" if _blank(self.gif_step) else self.gif_step, problems)
         if step is not None and (step < 1 or step != int(step)):
             problems.append(f"{LABELS['gif_step']}: must be a whole number of 1 or more")

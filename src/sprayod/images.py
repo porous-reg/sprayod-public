@@ -15,6 +15,7 @@ import numpy as np
 FIXED_LIMITS = (0.0, 8.0)  # the table range of true tau
 _AUTO_SAMPLE_MAX = 2_000_000
 _VMAX_MIN = 0.1
+GIF_FPS_MAX = 50.0  # GIF delays are in 10 ms units; most viewers play delays < 20 ms at 100 ms
 IMAGE_DIR = "images"
 GIF_NAME = "animation.gif"
 _FRAME_RE = re.compile(r"frame_\d+\.png")
@@ -37,8 +38,8 @@ class ImageOptions:
     def __post_init__(self) -> None:
         if self.scale not in ("fixed", "auto"):
             raise ValueError(f"image scale must be 'fixed' or 'auto', got {self.scale!r}")
-        if not (_finite(self.gif_fps) and self.gif_fps > 0):
-            raise ValueError(f"GIF fps must be a finite number > 0, got {self.gif_fps}")
+        if not (_finite(self.gif_fps) and 0 < self.gif_fps <= GIF_FPS_MAX):
+            raise ValueError(f"GIF fps must be > 0 and at most {GIF_FPS_MAX:g}, got {self.gif_fps}")
         step = self.gif_step
         if isinstance(step, bool) or not isinstance(step, (int, np.integer)) or step < 1:
             raise ValueError(f"GIF step must be a whole number >= 1, got {step!r}")
@@ -51,6 +52,8 @@ class ImageOptions:
             if t.ndim != 1 or not np.isfinite(t).all():
                 raise ValueError("the times array must be 1-D and finite (ms)")
             self.times_ms = t
+            if self.time_offset_ms != 0:
+                raise ValueError("a time offset cannot be used with a times array (the array gives the times)")
 
 
 def _finite(v) -> bool:
@@ -97,11 +100,11 @@ def color_limits(tau_true: np.ndarray, scale: str) -> tuple[float, float]:
     return 0.0, max(hi, _VMAX_MIN)
 
 
-def images_metadata(opts: ImageOptions, tau_true: np.ndarray) -> dict:
+def images_metadata(opts: ImageOptions, tau_true: np.ndarray, limits: tuple[float, float] | None = None) -> dict:
     """The images block of metadata.json (also checks the options against the data)."""
     n = np.asarray(tau_true).shape[0]
     t = frame_times_ms(n, opts)
-    vmin, vmax = color_limits(tau_true, opts.scale)
+    vmin, vmax = limits if limits is not None else color_limits(tau_true, opts.scale)
     return {
         "folder": IMAGE_DIR, "png": opts.png, "gif": opts.gif, "scale": opts.scale,
         "vmin": vmin, "vmax": vmax, "cmap": opts.cmap, "gif_fps": opts.gif_fps, "gif_step": opts.gif_step,
@@ -155,10 +158,34 @@ class _Renderer:
         return np.asarray(self.canvas.buffer_rgba())[..., :3].copy()
 
 
-def _remove_stale(img_dir: Path, keep: set[str]) -> None:
-    for p in img_dir.iterdir():
+def _remove_stale(img_dir: Path, keep: set[str]) -> list[str]:
+    """Delete our image names (frame_N.png, animation.gif) not in ``keep``; return the ones that failed."""
+    failed: list[str] = []
+    for p in sorted(img_dir.iterdir()):
         if (_FRAME_RE.fullmatch(p.name) or p.name == GIF_NAME) and p.name not in keep:
-            p.unlink(missing_ok=True)
+            try:
+                p.unlink(missing_ok=True)
+            except OSError:
+                failed.append(f"{IMAGE_DIR}/{p.name}")
+    return failed
+
+
+def remove_images(out_dir: Path) -> list[str]:
+    """Delete earlier images of ours in out_dir/images (an export without images).
+
+    Other files are kept; the folder is removed only when it is then empty.
+    Returns the names that could not be deleted.
+    """
+    img_dir = Path(out_dir) / IMAGE_DIR
+    if not img_dir.is_dir():
+        return []
+    failed = _remove_stale(img_dir, set())
+    try:
+        if not any(img_dir.iterdir()):
+            img_dir.rmdir()
+    except OSError:
+        pass
+    return failed
 
 
 def render_images(
@@ -167,12 +194,16 @@ def render_images(
     out_dir: Path,
     opts: ImageOptions,
     progress: Callable[[float], None] | None = None,
+    limits: tuple[float, float] | None = None,
+    not_deleted: list[str] | None = None,
 ) -> list[Path]:
     """Write out_dir/images/frame_NNNN.png (opts.png) and animation.gif (opts.gif).
 
-    Files are written to temp names and moved into place at the end. Earlier
-    frame_*.png / animation.gif that this run does not write are deleted
-    first; other files are not touched.
+    Files are written to temp names and moved into place at the end. After
+    that, earlier frame_*.png / animation.gif that this run does not write are
+    deleted (a failed render keeps the earlier set); names that could not be
+    deleted are appended to ``not_deleted``. Other files are not touched.
+    ``limits`` are the colour limits when the caller computed them already.
     """
     from PIL import Image
 
@@ -185,14 +216,13 @@ def render_images(
         raise ValueError(f"images need (frames, H, W) stacks of the same shape, got {tau_meas.shape}, {tau_true.shape}")
     n = tau_true.shape[0]
     labels = _labels(n, opts)
-    vmin, vmax = color_limits(tau_true, opts.scale)
+    vmin, vmax = limits if limits is not None else color_limits(tau_true, opts.scale)
     gif_idx = set(range(0, n, opts.gif_step)) if opts.gif else set()
     todo = list(range(n)) if opts.png else sorted(gif_idx)
 
     img_dir = Path(out_dir) / IMAGE_DIR
     img_dir.mkdir(parents=True, exist_ok=True)
     names = {i: frame_name(i, n) for i in range(n)} if opts.png else {}
-    _remove_stale(img_dir, set(names.values()) | ({GIF_NAME} if opts.gif else set()))
 
     tag = uuid.uuid4().hex[:8]
     staged: list[tuple[Path, Path]] = []
@@ -221,6 +251,9 @@ def render_images(
         for tmp, _ in staged:
             tmp.unlink(missing_ok=True)
         raise
+    failed = _remove_stale(img_dir, {final.name for _, final in staged})
+    if not_deleted is not None:
+        not_deleted.extend(failed)
     if progress is not None:
         progress(1.0)
     return [final for _, final in staged]

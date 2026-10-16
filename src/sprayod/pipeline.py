@@ -15,7 +15,7 @@ from .camera import CameraResult, equivalent_fstop
 from .domain import FLAG_SATURATED, Condition, DomainError
 from .engine import CorrectionResult, Corrector
 from .export import save_result
-from .images import ROI_MESSAGE, ImageOptions, images_metadata, render_images
+from .images import ROI_MESSAGE, ImageOptions, color_limits, images_metadata, remove_images, render_images
 from .io import load_array, load_odmap, od_from_raw, plvf_from_tau, tau_from_plvf
 from .io.formats import file_list_summary, png_folder_files
 from .mie import q_ext as mie_q_ext
@@ -259,12 +259,17 @@ def export(
     if images is not None and tau_true.ndim != 3:
         warnings.append(f"no images written: {ROI_MESSAGE}")
         images = None
+    limits = None
     if images is not None:
-        meta["images"] = images_metadata(images, tau_true)
+        limits = color_limits(tau_true, images.scale)
+        meta["images"] = images_metadata(images, tau_true, limits)
     files, not_deleted = save_result(
         Path(out_dir), output.result, meta, fmt, output.plvf_true, tau_meas=output.tau_meas
     )
-    written = []
+    written: list[Path] = []
     if images is not None:
-        written = render_images(output.tau_meas, tau_true, Path(out_dir), images, progress)
+        written = render_images(output.tau_meas, tau_true, Path(out_dir), images, progress,
+                                limits=limits, not_deleted=not_deleted)
+    else:  # no images this time: earlier ones would mix runs in the folder
+        not_deleted += remove_images(Path(out_dir))
     return ExportReport(files, not_deleted, written, warnings)
