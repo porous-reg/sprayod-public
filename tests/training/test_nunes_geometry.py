@@ -91,3 +91,53 @@ def test_omega_c_from_fstop():
 def test_ratio():
     assert ratio(0.5, 0.25) == pytest.approx(0.5)
     assert ratio(0.5, 0.25, omega_sca=0.5) == pytest.approx(0.75)
+
+
+def test_pyramid_tan_limits(paper_pdf):
+    from training.nunes.geometry import g_pyramid_tan, h_pyramid_tan
+    gamma, pdf = paper_pdf
+    wc, wd = np.radians(1.0), np.radians(5.0)
+    approx = np.pi * np.tan(wc) ** 2 / (4 * np.tan(wd) ** 2)
+    assert g_pyramid_tan(wc, wd) == pytest.approx(approx, rel=1e-12)
+    assert g_pyramid_tan(np.radians(10.0), np.radians(3.0)) == 1.0
+    # partial overlap: exact area vs a fine grid count
+    wc2, wd2 = np.radians(6.0), np.radians(5.0)
+    u = np.linspace(0, np.tan(wd2), 4001)
+    uu, vv = np.meshgrid(u, u)
+    assert g_pyramid_tan(wc2, wd2) == pytest.approx(np.mean(uu**2 + vv**2 <= np.tan(wc2) ** 2), abs=2e-3)
+    h0 = h_cone(gamma, pdf, WC_PAPER, 0.0)
+    assert h_pyramid_tan(gamma, pdf, WC_PAPER, 0.0) == pytest.approx(h0)
+    assert abs(h_pyramid_tan(gamma, pdf, WC_PAPER, 1e-4) / h0 - 1.0) < 0.005
+
+
+def test_shared_table_matches_own_table(big_drop_pdf):
+    from training.nunes.geometry import f_table, g_h, pyramid_theta_max
+    gamma, pdf = big_drop_pdf
+    wc = omega_c_from_fstop(2.0)
+    table = f_table(gamma, pdf, wc, pyramid_theta_max(np.radians(30.0)))
+    for ill in ("pyramid", "pyramid_tan"):
+        for wd_deg in (5.0, 30.0):
+            _, h_own = g_h(ill, gamma, pdf, wc, np.radians(wd_deg))
+            _, h_shared = g_h(ill, gamma, pdf, wc, np.radians(wd_deg), table=table)
+            assert h_shared == pytest.approx(h_own, rel=1e-3)
+    with pytest.raises(ValueError):
+        g_h("disc", gamma, pdf, wc, 0.1)
+
+
+def test_kernel_equals_direct_2d_integration(paper_pdf):
+    """F(theta') from the arc-fraction form == direct int_C pdf(gamma(n, n')) dOmega."""
+    from training.nunes.geometry import collected_from_direction
+    gamma, pdf = paper_pdf
+    wc = WC_PAPER
+    xs, ws = np.polynomial.legendre.leggauss(200)
+    phi = np.linspace(0.0, 2 * np.pi, 4001)[:-1]
+    for tp_deg in (0.0, 2.0, 4.15, 8.0):
+        tp = np.radians(tp_deg)
+        edges = sorted({0.0, min(tp, wc), wc})
+        total = 0.0
+        for a, b in zip(edges[:-1], edges[1:]):
+            th = (b - a) / 2 * xs + (a + b) / 2
+            cg = np.cos(th)[:, None] * np.cos(tp) + np.sin(th)[:, None] * np.sin(tp) * np.cos(phi)[None, :]
+            f = np.interp(np.arccos(np.clip(cg, -1, 1)), gamma, pdf)
+            total += np.sum((b - a) / 2 * ws * np.sin(th) * f.mean(axis=1)) * 2 * np.pi
+        assert collected_from_direction(gamma, pdf, wc, tp)[0] == pytest.approx(total, rel=1e-4)

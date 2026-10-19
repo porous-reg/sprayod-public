@@ -3,16 +3,19 @@
 Conventions (paper p. 4): x = 2*pi*m2*a/lambda with a = particle RADIUS and
 m2 = medium index; relative index m = m1/m2.
 
-Version note: written against miepython 3.0.2. It uses
-``miepython.S1_S2(m, x, mu, norm="wiscombe")`` (raw Bohren & Huffman amplitudes,
-so 4/x^2 Re S(0) = Q_ext) and ``miepython.efficiencies_mx(m, x)``. The
-signatures of the high-level helpers changed in miepython 3.3; re-check the
-``norm`` keyword and the return order if miepython is upgraded.
+Version note: pyproject pins miepython>=3,<4 (tested 3.0.2-3.3.0); this
+module was run on 3.0.2. It uses ``miepython.S1_S2(m, x, mu, norm="wiscombe")``
+(expected: raw Bohren & Huffman amplitudes) and ``miepython.efficiencies_mx``.
+The norm semantics are not assumed: ``scattering_pdf`` checks at run time the
+optical theorem 4/x^2 Re S1(mu=1) = Q_ext (rel. 1e-6) and the grid
+normalisation 2*pi*int pdf sin dgamma = 1 (abs. 1e-3), and raises
+RuntimeError naming the miepython version if either fails.
 """
 from __future__ import annotations
 
 import miepython
 import numpy as np
+from scipy.integrate import trapezoid
 
 # breakpoints of the piecewise-uniform gamma grid (deg) and point share per piece
 _EDGES_DEG = (0.0, 10.0, 45.0, 180.0)
@@ -48,6 +51,19 @@ def scattering_pdf(m: complex, x: float, n_gamma: int = 20001,
     gamma = _gamma_grid(n_gamma, gamma_max_deg)
     s1, s2 = miepython.S1_S2(m, x, np.cos(gamma), norm="wiscombe")
     phi = np.abs(s1) ** 2 + np.abs(s2) ** 2                      # Eq. 4
-    qsca, _ = q_sca_ext(m, x)
+    qsca, qext = q_sca_ext(m, x)
+    s1_fwd = s1[0] if gamma[0] == 0.0 else miepython.S1_S2(m, x, np.array([1.0]), norm="wiscombe")[0][0]
+    q_theorem = 4.0 / x**2 * float(np.real(s1_fwd))              # Eq. 6
+    if not abs(q_theorem - qext) < 1e-6 * qext:
+        raise RuntimeError(
+            f"miepython {miepython.__version__}: S1_S2(norm='wiscombe') is not the raw "
+            f"Bohren-Huffman amplitude (4/x^2 Re S1(0) = {q_theorem:.8g}, Q_ext = {qext:.8g}); "
+            "update training/nunes/mie_phase.py for this miepython version")
     pdf = phi / (2.0 * np.pi * x**2 * qsca)                       # Eq. 14 with Eq. 5
+    if gamma_max_deg >= 180.0:
+        total = 2.0 * np.pi * trapezoid(pdf * np.sin(gamma), gamma)
+        if not abs(total - 1.0) < 1e-3:
+            raise RuntimeError(
+                f"miepython {miepython.__version__}: scattering pdf integrates to {total:.6f} "
+                f"(m={m}, x={x}, n_gamma={n_gamma}); grid too coarse or norm semantics changed")
     return gamma, pdf

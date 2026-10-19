@@ -28,6 +28,11 @@ angles themselves (no solid-angle Jacobian), so
     h = mean over the tilt square of F(theta'(ax, ay)).
 This is our reading of one sentence; the paper's explicit pyramidal formula is
 in its Supplement 1, which we do not have.
+
+Pyramid_tan (alternative reading): the slopes u = tan ax, v = tan ay are uniform
+on [-tan wd, tan wd]^2 (direction ~ (u, v, 1)); g and h are the same area
+fraction / mean of F, taken over the (u, v) square. The two readings give
+clearly different ratios at wide wd, so both are reported.
 """
 from __future__ import annotations
 
@@ -106,9 +111,45 @@ def h_cone(gamma: np.ndarray, pdf: np.ndarray, omega_c: float, omega_d: float,
     return float(np.sum(w * np.sin(t) * f) / (1.0 - np.cos(omega_d)))
 
 
-# ---------------------------------------------------------------- pyramid
+# ---------------------------------------------------------------- pyramids
+ILLUMINATIONS = ("cone", "pyramid", "pyramid_tan")
+DEFAULT_N_TABLE = 1500
+
+
 def _theta_of_tilt(ax, ay):
     return np.arctan(np.hypot(np.tan(ax), np.tan(ay)))
+
+
+def _theta_of_slope(u, v):
+    return np.arctan(np.hypot(u, v))
+
+
+def pyramid_theta_max(omega_d: float) -> float:
+    """Largest incident polar angle of either pyramid (the square's corner)."""
+    return float(np.arctan(np.sqrt(2.0) * np.tan(omega_d)))
+
+
+def f_table(gamma: np.ndarray, pdf: np.ndarray, omega_c: float, theta_max: float,
+            n_table: int = DEFAULT_N_TABLE) -> tuple[np.ndarray, np.ndarray]:
+    """F(theta') tabulated on [0, theta_max]: uniform grid plus a dense block on [0, 4 wc].
+
+    F depends on (pdf, wc) only, so one table serves every diffuser angle
+    with pyramid_theta_max(wd) <= theta_max (cache it per diameter and F-stop).
+    """
+    t = np.unique(np.concatenate([np.linspace(0.0, theta_max, n_table),
+                                  np.linspace(0.0, min(4 * omega_c, theta_max), n_table // 5)]))
+    return t, collected_from_direction(gamma, pdf, omega_c, t)
+
+
+def _quadrant_area(r: float, half: float) -> float:
+    """Area of {0<=u,v<=half, u^2+v^2<=r^2} (exact)."""
+    if r <= half:
+        return np.pi * r**2 / 4.0
+    if r >= np.sqrt(2.0) * half:
+        return half**2
+    u0 = np.sqrt(r**2 - half**2)
+    prim = lambda u: 0.5 * (u * np.sqrt(max(r**2 - u**2, 0.0)) + r**2 * np.arcsin(min(u / r, 1.0)))
+    return half * u0 + prim(half) - prim(u0)
 
 
 def g_pyramid(omega_c: float, omega_d: float) -> float:
@@ -128,20 +169,60 @@ def g_pyramid(omega_c: float, omega_d: float) -> float:
     return float(min(val / omega_d**2, 1.0))
 
 
-def h_pyramid(gamma: np.ndarray, pdf: np.ndarray, omega_c: float, omega_d: float,
-              n: int = DEFAULT_N, n_table: int = 1500) -> float:
-    """h for the pyramidal (uniform tilt-angle) source.
+def g_pyramid_tan(omega_c: float, omega_d: float) -> float:
+    """Fraction of the slope square [-tan wd, tan wd]^2 inside C (exact area)."""
+    if omega_d <= 0.0:
+        return 1.0
+    half = np.tan(omega_d)
+    return float(min(_quadrant_area(np.tan(omega_c), half) / half**2, 1.0))
 
-    Tensor Gauss-Legendre on one quadrant of the tilt square, split at
-    wc*2^k in each axis; F(theta') is tabulated on a theta' grid (uniform plus
-    a dense block on [0, 4 wc]) and linearly interpolated.
+
+def _h_square(gamma, pdf, omega_c, half, breaks, to_theta, n, n_table, table):
+    a, w = _gauss_legendre(breaks, n)
+    th = to_theta(a[:, None], a[None, :])
+    if table is None:
+        table = f_table(gamma, pdf, omega_c, float(th.max()) + 1e-12, n_table)
+    t, f_t = table
+    if th.max() > t[-1] + 1e-9:
+        raise ValueError("F table does not cover the illumination square")
+    f = np.interp(th, t, f_t)
+    return float(np.sum(w[:, None] * w[None, :] * f) / half**2)
+
+
+def h_pyramid(gamma: np.ndarray, pdf: np.ndarray, omega_c: float, omega_d: float,
+              n: int = DEFAULT_N, n_table: int = DEFAULT_N_TABLE,
+              table: tuple[np.ndarray, np.ndarray] | None = None) -> float:
+    """h for the pyramidal source, tilt angles uniform on [-wd, wd]^2.
+
+    Tensor Gauss-Legendre on one quadrant, split at wc*2^k in each axis;
+    F(theta') from ``f_table`` (pass a cached one via ``table``), linear interpolation.
     """
     if omega_d <= 0.0:
         return float(collected_from_direction(gamma, pdf, omega_c, 0.0)[0])
-    a, w = _gauss_legendre(_breakpoints(omega_c, omega_d), n)
-    th = _theta_of_tilt(a[:, None], a[None, :])
-    t_max = float(_theta_of_tilt(omega_d, omega_d))
-    table = np.unique(np.concatenate([np.linspace(0.0, t_max, n_table),
-                                      np.linspace(0.0, min(4 * omega_c, t_max), n_table // 5)]))
-    f = np.interp(th, table, collected_from_direction(gamma, pdf, omega_c, table))
-    return float(np.sum(w[:, None] * w[None, :] * f) / omega_d**2)
+    return _h_square(gamma, pdf, omega_c, omega_d, _breakpoints(omega_c, omega_d),
+                     _theta_of_tilt, n, n_table, table)
+
+
+def h_pyramid_tan(gamma: np.ndarray, pdf: np.ndarray, omega_c: float, omega_d: float,
+                  n: int = DEFAULT_N, n_table: int = DEFAULT_N_TABLE,
+                  table: tuple[np.ndarray, np.ndarray] | None = None) -> float:
+    """h for the pyramidal source, slopes tan(ax), tan(ay) uniform on [-tan wd, tan wd]^2."""
+    if omega_d <= 0.0:
+        return float(collected_from_direction(gamma, pdf, omega_c, 0.0)[0])
+    half = float(np.tan(omega_d))
+    return _h_square(gamma, pdf, omega_c, half, _breakpoints(np.tan(omega_c), half),
+                     _theta_of_slope, n, n_table, table)
+
+
+def g_h(illumination: str, gamma: np.ndarray, pdf: np.ndarray, omega_c: float,
+        omega_d: float, table: tuple[np.ndarray, np.ndarray] | None = None,
+        n: int = DEFAULT_N) -> tuple[float, float]:
+    """(g, h) for one of ILLUMINATIONS."""
+    if illumination == "cone":
+        return g_cone(omega_c, omega_d), h_cone(gamma, pdf, omega_c, omega_d, n=n)
+    if illumination == "pyramid":
+        return g_pyramid(omega_c, omega_d), h_pyramid(gamma, pdf, omega_c, omega_d, n=n, table=table)
+    if illumination == "pyramid_tan":
+        return (g_pyramid_tan(omega_c, omega_d),
+                h_pyramid_tan(gamma, pdf, omega_c, omega_d, n=n, table=table))
+    raise ValueError(f"illumination must be one of {ILLUMINATIONS}, got {illumination!r}")

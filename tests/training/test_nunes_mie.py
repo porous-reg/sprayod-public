@@ -45,3 +45,24 @@ def test_forward_peak_width():
     half = pdf[0] / 2
     hwhm = np.degrees(gamma[np.argmax(pdf < half)])
     assert 0.3 < hwhm < 1.5
+
+
+def test_guard_rejects_wrong_amplitude_normalisation(monkeypatch):
+    import miepython
+    import pytest
+
+    real = miepython.S1_S2
+
+    def scaled(m, x, mu, norm="albedo", n_pole=0):  # e.g. a changed 'wiscombe' meaning
+        s1, s2 = real(m, x, mu, norm=norm, n_pole=n_pole)
+        return 2.0 * s1, 2.0 * s2
+
+    monkeypatch.setattr(miepython, "S1_S2", scaled)
+    with pytest.raises(RuntimeError, match=miepython.__version__):
+        scattering_pdf(M_OURS, 50.0)
+
+
+def test_guard_rejects_unresolved_grid():
+    import pytest
+    with pytest.raises(RuntimeError, match="integrates to"):
+        scattering_pdf(M_OURS, 129.0, n_gamma=201)
