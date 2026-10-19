@@ -45,3 +45,15 @@ def test_evaluate_dry_run():
         assert ho["nunes"][ill]["overall"]["rows"] == n_rows   # identical rows
         assert set(ho["nunes"][ill]["by_true_od"]) <= {"0_1", "1_2", "2_4", "4_8"}
         assert "median_abs_diff" in r["low_od_consistency"][ill]["overall"]
+
+
+def test_drop_conditions_and_excl_blocks():
+    from training.nunes.compare import ANOMALOUS_CONDITIONS, drop_conditions
+    df = load_dataset()
+    out = drop_conditions(df)
+    assert len(df) - len(out) == 17 and len(ANOMALOUS_CONDITIONS) == 1
+    assert len(drop_conditions(df, ())) == len(df)
+    r = evaluate(dry_run=True, max_conditions=4)
+    assert {"all_conditions_excl", "low_od_consistency_excl", "excluded_conditions"} <= set(r)
+    assert r["excluded_in_holdout"] == 0
+    assert "gt0_1" in r["holdout"]["sprayod_lut"]["by_true_od_extra"]

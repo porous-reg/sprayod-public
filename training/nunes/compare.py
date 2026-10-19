@@ -41,7 +41,12 @@ N_MEDIUM = 1.000298
 HA, FS, DIA = FEATURES[:3]
 MEAS = FEATURES[3]
 TAU_BINS = {"0_1": (-np.inf, 1.0), "1_2": (1.0, 2.0), "2_4": (2.0, 4.0), "4_8": (4.0, np.inf)}
+# extra bins for the report: (0, 1] without the trivial tau_true = 0 rows, and the headline tau <= 2
+EXTRA_BINS = {"gt0_1": (0.0, 1.0), "0_2": (-np.inf, 2.0)}
 LOW_OD = (0.5, 1.0)
+# Multi-Scattering ID 470: measured OD ~ half of the neighbouring F-stops for tau_true 0.5-4
+# (source workbook HA0_f5.0_D15.81um_Range1.xlsx). In V1 train, not in the holdout.
+ANOMALOUS_CONDITIONS: tuple[tuple[float, float, float], ...] = ((0.0, 5.0, 15.81),)
 
 _PDF: dict[float, tuple[np.ndarray, np.ndarray]] = {}
 _TABLE: dict[tuple[float, float, float], tuple[np.ndarray, np.ndarray]] = {}
@@ -98,11 +103,15 @@ def _block(y: np.ndarray, p: np.ndarray) -> dict:
 
 def _breakdown(frame: pd.DataFrame, pred: np.ndarray) -> dict:
     y = frame[TARGET].to_numpy(float)
-    res = {"overall": _block(y, pred), "by_true_od": {}, "by_half_angle": {}}
-    for name, (lo, hi) in TAU_BINS.items():
-        m = (y > lo) & (y <= hi)
-        if m.any():
-            res["by_true_od"][name] = _block(y[m], pred[m])
+    res = {"overall": _block(y, pred), "by_true_od": {}, "by_true_od_extra": {},
+           "by_half_angle": {}}
+    for key, bins in (("by_true_od", TAU_BINS), ("by_true_od_extra", EXTRA_BINS)):
+        for name, (lo, hi) in bins.items():
+            m = (y > lo) & (y <= hi)
+            if m.any():
+                res[key][name] = _block(y[m], pred[m])
+    # row composition of each regime by tau_true level
+    res["true_od_levels"] = {f"{t:g}": int(n) for t, n in zip(*np.unique(y, return_counts=True))}
     ha = frame[HA].to_numpy(float)
     for a in sorted(np.unique(ha)):
         m = ha == a
@@ -156,8 +165,22 @@ def _sprayod_lut(frame: pd.DataFrame) -> np.ndarray:
 
 
 # ---------------------------------------------------------------- main evaluation
-def evaluate(dry_run: bool = False, max_conditions: int | None = None) -> dict:
-    """Nunes (3 illumination variants) on the V1 holdout and all 840 conditions; sprayod on the holdout."""
+def drop_conditions(frame: pd.DataFrame, conditions=ANOMALOUS_CONDITIONS) -> pd.DataFrame:
+    """Rows whose (half-angle, F-stop, diameter) is not in ``conditions``."""
+    key = frame[[HA, FS, DIA]].to_numpy(float)
+    bad = np.zeros(len(frame), bool)
+    for c in conditions:
+        bad |= np.all(np.isclose(key, np.asarray(c, float)), axis=1)
+    return frame[~bad].reset_index(drop=True)
+
+
+def evaluate(dry_run: bool = False, max_conditions: int | None = None,
+             exclude: tuple[tuple[float, float, float], ...] = ANOMALOUS_CONDITIONS) -> dict:
+    """Nunes (3 illumination variants) on the V1 holdout and all 840 conditions; sprayod on the holdout.
+
+    ``exclude``: conditions additionally left out in the ``*_excl`` blocks of the
+    all-condition and low-OD statistics (holdout blocks are never filtered).
+    """
     t0 = time.perf_counter()
     df = load_dataset()
     _train, test = split_conditions(df)
@@ -200,7 +223,15 @@ def evaluate(dry_run: bool = False, max_conditions: int | None = None) -> dict:
                "excluded_invalid_rows": int((~ok).sum()),
                "nunes": {ill: _breakdown(used, tau / used[ill].to_numpy()) for ill in ILLUMINATIONS}}
         if with_sprayod:
-            out["sprayod_lut"] = _breakdown(used, _sprayod_lut(used))
+            p_s = _sprayod_lut(used)
+            out["sprayod_lut"] = _breakdown(used, p_s)
+            y = used[TARGET].to_numpy(float)
+            rm = lambda p: float(np.sqrt(np.mean((p - y) ** 2)))
+            out["clipping"] = {
+                "sprayod_min_max": [float(p_s.min()), float(p_s.max())],
+                **{f"nunes_{ill}_rmse_change_if_clipped_0_8":
+                   rm(np.clip(tau / used[ill].to_numpy(), 0, 8)) - rm(tau / used[ill].to_numpy())
+                   for ill in ILLUMINATIONS}}
         return out
 
     df_r = df
@@ -210,7 +241,12 @@ def evaluate(dry_run: bool = False, max_conditions: int | None = None) -> dict:
     result = {
         "holdout": score(test, with_sprayod=True),
         "all_conditions": score(df, with_sprayod=False),
+        "all_conditions_excl": score(drop_conditions(df, exclude), with_sprayod=False),
         "low_od_consistency": {ill: _low_od(df_r, ill) for ill in ILLUMINATIONS},
+        "low_od_consistency_excl": {ill: _low_od(drop_conditions(df_r, exclude), ill)
+                                    for ill in ILLUMINATIONS},
+        "excluded_conditions": [list(c) for c in exclude],
+        "excluded_in_holdout": int(len(test) - len(drop_conditions(test, exclude))),
         "invalid_ratio_count": invalid,
         "sprayod_lut_check": check,
         "ratio_summary": {ill: {"min": float(r["ratio"].min()), "max": float(r["ratio"].max()),
@@ -249,6 +285,10 @@ def _report(r: dict) -> str:
     for ill, c in r["low_od_consistency"].items():
         per_ha = " ".join(f"{a}:{v['median_abs_diff']:.3f}" for a, v in c["by_half_angle"].items())
         lines.append(f"  {ill:<12} all {c['overall']['median_abs_diff']:.3f} | {per_ha}")
+    lines.append("low-OD consistency excluding " + str(r["excluded_conditions"]) + ":")
+    for ill, c in r["low_od_consistency_excl"].items():
+        lines.append(f"  {ill:<12} all {c['overall']['median_abs_diff']:.3f}")
+    lines.append(f"clipping: {r['holdout']['clipping']}")
     lines.append(f"invalid_ratio_count: {r['invalid_ratio_count']}")
     lines.append(f"sprayod LUT check: {r['sprayod_lut_check']}")
     lines.append(f"runtime: {json.dumps({k: round(v, 2) for k, v in r['runtime_s'].items()})}")
