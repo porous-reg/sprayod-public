@@ -6,6 +6,7 @@ Writes PNG (600 dpi) and PDF to training/results/v4/ and PNG copies to docs/img/
 """
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
 
@@ -35,8 +36,9 @@ MARKERS = {"sprayod": "o", "cone": "s", "pyramid": "^", "pyramid_tan": "D"}
 def _frames() -> tuple[pd.DataFrame, pd.DataFrame]:
     ratios = pd.read_csv(OUT_DIR / "nunes_ratios.csv")
     cols = [HA, FS, DIA] + [f"ratio_{i}" for i in ILLUMINATIONS]
-    df = load_dataset().merge(ratios[cols], on=[HA, FS, DIA], how="left", validate="many_to_one")
-    _, test = split_conditions(load_dataset())
+    data = load_dataset()
+    df = data.merge(ratios[cols], on=[HA, FS, DIA], how="left", validate="many_to_one")
+    _, test = split_conditions(data)
     test = test.merge(ratios[cols], on=[HA, FS, DIA], how="left", validate="many_to_one")
     test["pred_sprayod"] = _sprayod_lut(test)
     for ill in ILLUMINATIONS:
@@ -66,7 +68,7 @@ def fig_low_od(df: pd.DataFrame) -> list[Path]:
     sub = df[np.isin(df[TARGET].round(6), LOW_OD)].copy()
     sub["sim"] = sub[MEAS] / sub[TARGET]
     bad = _is_anomalous(sub)
-    fig, axes = journal_figure(plt, SINGLE_COL_CM, 20.5, nrows=3, ncols=1, sharex=True)
+    fig, axes = journal_figure(plt, SINGLE_COL_CM, 17.5, nrows=3, ncols=1, sharex=True)
     cmap = plt.get_cmap("viridis")
     for k, (ax, ill) in enumerate(zip(axes, ILLUMINATIONS)):
         ok = sub[~bad]
@@ -78,14 +80,13 @@ def fig_low_od(df: pd.DataFrame) -> list[Path]:
         med = np.median(np.abs(ok[f"ratio_{ill}"] - ok["sim"]))
         ax.set_xlim(0.1, 1.03)
         ax.set_ylim(0.1, 1.03)
-        ax.set_aspect("equal")
         inline_label(ax, 0.14, 0.97, f"({'abc'[k]}) {NAMES[ill]}", va="top")
-        inline_label(ax, 1.0, 0.16, "median |diff|\n" + f"{med:.3f}", ha="right", va="bottom")
-        style_axis_journal(ax, ylabel="Nunes ratio")
+        inline_label(ax, 1.0, 0.14, "median |diff|\n" + f"{med:.3f}", ha="right", va="bottom")
+        style_axis_journal(ax, ylabel=r"Nunes $1-h/g$")
         if bad.any():
             ax.text(0.53, 0.87, "ID 470", color=RED, fontsize=FONT_SIZE_ANNOT, va="center")
     style_axis_journal(axes[-1], xlabel=r"simulated $\tau_\mathrm{meas}/\tau_\mathrm{true}$",
-                       ylabel="Nunes ratio")
+                       ylabel=r"Nunes $1-h/g$")
     cb = fig.colorbar(sc, ax=axes, orientation="horizontal", location="bottom",
                       fraction=0.035, pad=0.02, aspect=30)
     cb.set_label("diffuser half-angle (deg)")
@@ -123,36 +124,40 @@ def fig_error_vs_tau(test: pd.DataFrame) -> list[Path]:
     return _save(fig, "v4_fig_b_error_vs_tau")
 
 
-def fig_rmse_by_angle(test: pd.DataFrame) -> list[Path]:
-    """(c) RMSE by diffuser half-angle on the V1 holdout: tau_true <= 2 and all."""
-    angles = np.sort(test[HA].unique())
+def fig_rmse_by_angle() -> list[Path]:
+    """(c) RMSE by diffuser half-angle on the V1 holdout (read from v4_results.json)."""
+    ho = json.loads((OUT_DIR / "v4_results.json").read_text(encoding="utf-8"))["holdout"]
+    blocks = {"sprayod": ho["sprayod_lut"], **ho["nunes"]}
     names = ["sprayod", "cone", "pyramid", "pyramid_tan"]
-    fig, axes = journal_figure(plt, SINGLE_COL_CM, 13.0, nrows=2, ncols=1, sharex=True)
-    w = 0.2
-    for k, (ax, lim, title) in enumerate(zip(axes, (2.0, 8.0),
-                                             (r"$\tau_\mathrm{true}\leq 2$", "all $\\tau_\\mathrm{true}$"))):
-        part = test[test[TARGET] <= lim + 1e-9]
+    angles = list(blocks["sprayod"]["by_half_angle"])
+    fig, axes = journal_figure(plt, SINGLE_COL_CM, 15.0, nrows=2, ncols=1, sharex=True)
+    panels = (("by_half_angle_true_od_le2", r"$\tau_\mathrm{true}\leq 2$"),
+              ("by_half_angle", r"all $\tau_\mathrm{true}$"))
+    for k, (ax, (key, title)) in enumerate(zip(axes, panels)):
         for j, name in enumerate(names):
-            r = [np.sqrt(np.mean((part[part[HA] == a][f"pred_{name}"] - part[part[HA] == a][TARGET]) ** 2))
-                 for a in angles]
-            ax.bar(np.arange(len(angles)) + (j - 1.5) * w, r, w, color=COLORS[name],
-                   edgecolor=BLACK, linewidth=0.4, label=NAMES[name])
-        ax.set_yscale("log")
-        ax.set_ylim(0.01, 3.0)
-        style_axis_journal(ax, ylabel="RMSE")
-        inline_label(ax, -0.4, 1.9, title, va="center")
-        ax.text(0.97, 0.96, f"({'ab'[k]})", transform=ax.transAxes, ha="right", va="top")
-    axes[0].legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, handlelength=1.2,
+            r = [blocks[name][key][a]["rmse"] for a in angles]
+            y = np.arange(len(angles)) + (j - 1.5) * 0.17
+            ax.plot(r, y, MARKERS[name], color=COLORS[name], ms=MARKER_SIZE + 0.5,
+                    mfc=COLORS[name] if name == "sprayod" else "white", mew=MARKER_EDGE_LW,
+                    ls="none", label=NAMES[name])
+        ax.set_xscale("log")
+        ax.set_xlim(0.005, 3.0)
+        ax.set_yticks(np.arange(len(angles)), [f"{float(a):g}" for a in angles])
+        ax.set_ylim(len(angles) - 0.5, -0.5)
+        for yy in np.arange(len(angles) - 1) + 0.5:
+            ax.axhline(yy, color="#E5E5E5", lw=0.4, zorder=0)
+        style_axis_journal(ax, ylabel="diffuser half-angle (deg)")
+        ax.text(0.97, 0.97, f"({'ab'[k]}) " + title, transform=ax.transAxes, ha="right", va="top")
+    axes[0].legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, handlelength=1.0,
                    labelspacing=0.15, columnspacing=0.8)
-    axes[-1].set_xticks(np.arange(len(angles)), [f"{a:g}" for a in angles])
-    style_axis_journal(axes[-1], xlabel="diffuser half-angle (deg)", ylabel="RMSE")
+    style_axis_journal(axes[-1], xlabel="RMSE", ylabel="diffuser half-angle (deg)")
     return _save(fig, "v4_fig_c_rmse_by_angle")
 
 
 def main() -> None:
     journal_rcparams(plt)
     df, test = _frames()
-    for p in fig_low_od(df) + fig_error_vs_tau(test) + fig_rmse_by_angle(test):
+    for p in fig_low_od(df) + fig_error_vs_tau(test) + fig_rmse_by_angle():
         print(p)
 
 

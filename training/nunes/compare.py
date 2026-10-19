@@ -113,9 +113,13 @@ def _breakdown(frame: pd.DataFrame, pred: np.ndarray) -> dict:
     # row composition of each regime by tau_true level
     res["true_od_levels"] = {f"{t:g}": int(n) for t, n in zip(*np.unique(y, return_counts=True))}
     ha = frame[HA].to_numpy(float)
+    res["by_half_angle_true_od_le2"] = {}
     for a in sorted(np.unique(ha)):
         m = ha == a
         res["by_half_angle"][f"{a:g}"] = _block(y[m], pred[m])
+        m2 = m & (y <= 2.0)
+        if m2.any():
+            res["by_half_angle_true_od_le2"][f"{a:g}"] = _block(y[m2], pred[m2])
     return res
 
 

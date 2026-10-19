@@ -45,6 +45,7 @@ def test_evaluate_dry_run():
         assert ho["nunes"][ill]["overall"]["rows"] == n_rows   # identical rows
         assert set(ho["nunes"][ill]["by_true_od"]) <= {"0_1", "1_2", "2_4", "4_8"}
         assert "median_abs_diff" in r["low_od_consistency"][ill]["overall"]
+        assert set(ho["nunes"][ill]["by_half_angle_true_od_le2"]) <= set(ho["nunes"][ill]["by_half_angle"])
 
 
 def test_drop_conditions_and_excl_blocks():
