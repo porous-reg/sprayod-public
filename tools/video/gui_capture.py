@@ -236,13 +236,13 @@ def main(out: Path) -> int:
     r.type_into("diameter", "7", cps=7)
     r.until("diam")
 
-    # camera
+    # collection angle (lens input)
     r.start("camera")
-    r.cam_to(r.rect(groups["Camera"], 14), smax=1.25)
+    r.cam_to(r.rect(groups["Collection angle"], 14), smax=1.25)
     for name, val in (("focal", "135"), ("fnumber", "2.8"), ("distance", "1230")):
         r.type_into(name, val, cps=8)
         r.wait(0.25)
-    neq_text = win.camera_label.text()
+    camera_text = win.camera_label.text()
     r.until("camera")
 
     # output
@@ -333,10 +333,10 @@ def main(out: Path) -> int:
     export_status = win.status_label.text()
     r.until("export")
 
-    r.save({"camera_label": neq_text, "run_status": run_status, "export_status": export_status,
+    r.save({"camera_label": camera_text, "run_status": run_status, "export_status": export_status,
             "run_seconds": run_seconds, "frames_seen": frames_seen,
             "flag_fraction": win.last_output.result.flag_fraction,
-            "n_eq": win.last_output.camera.n_eq})
+            "collection_half_angle_deg": win.last_output.camera.theta_c_deg})
     print("run status:", run_status)
     print("export status:", export_status)
     win.close()

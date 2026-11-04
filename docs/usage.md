@@ -36,7 +36,7 @@ Fill in the four groups on the left from top to bottom. Then push **Run**.
    - `raw`: give the I0 image, or "I0 frames" (then I0 is the mean of these frames; with the I0 file empty, they come from the input file). The dark image, "Dark frames", ROI and saturation level are optional.
 2. **Spray.** Give the diffuser half-angle and the droplet diameter. Keep the wavelength (525 nm) and the refractive index (1.395) unless you know that they are different.
    - Warning: the half-angle is HALF of the full diffuser angle. A diffuser with a 20 deg full angle needs 10.
-3. **Camera.** Give the focal length, the F-number and the working distance (or the magnification). The GUI shows the equivalent F-stop N_eq below the fields. Check it before you push Run.
+3. **Collection angle.** Give the collection half-angle θc directly (tick "Enter the collection angle directly"), or give the focal length, the F-number and the working distance (or the magnification). The GUI shows θc below the fields. Check it before you push Run.
 4. **Output.** Select the output folder and the format (`npz`, `tif` or `mat`). You can also select the folder when you push Export.
 
 The calculation runs in the background. The progress bar shows the stage. If a field is not correct, the status line under the buttons tells you which field to change. If the condition is outside the validity domain, the GUI shows an error and does not run.
@@ -81,7 +81,7 @@ The exe has no console, so the result goes to `selftest.json` in the folder you 
 - `tau_true_sha256`: the SHA-256 hash of the corrected OD, and `reference_tau_sha256`: the hash that this version of sprayod must give.
 - `reference_values`: some corrected OD values with their reference values and the difference (`drift`). `max_abs_drift` is the largest difference. The tolerance is 1e-6.
 - `ok`: true if the hash is equal to the reference and all values are in the tolerance.
-- N_eq (2.8) and the list of written files.
+- `collection_half_angle_deg` (1.122814) and the list of written files.
 
 | Exit code | Meaning |
 |---|---|
@@ -100,25 +100,36 @@ License note: the GUI uses Qt through PySide6. Qt and PySide6 are licensed under
 
 To build the exe yourself, run `powershell -File packaging\build_exe.ps1`. The script makes a clean virtual environment in `build\venv` (or brings an existing one to the pinned versions), installs `sprayod[gui,build]` with the versions in `packaging\constraints.txt`, builds the exe, writes `BUILD_VERSIONS.txt` (git commit, clean or dirty work tree, package versions) and runs the self-test. The build fails if the self-test hash is different from the reference. The result is `dist\sprayod-gui\sprayod-gui.exe`. Do not build from a large Python installation with `-NoVenv`: the bundle can then get other packages (for example CUDA or OpenCV) and become very large.
 
-## Camera and diffuser inputs
+## Collection angle and diffuser inputs
 
 | Option | Meaning |
 |---|---|
 | `--half-angle` | Diffuser HALF angle in deg (0 to 30). |
 | `--diameter` | Droplet diameter in um (2.5 to 21.5). |
+| `--collection-angle` | Collection half-angle θc in deg (0.394–3.141°). Use it instead of the lens options. |
 | `--focal`, `--fnumber` | Lens focal length (mm) and F-number. |
 | `--distance` or `--magnification` | Working distance (mm) or magnification. Give one. |
 
+Give the camera in one of two ways: `--collection-angle`, or `--focal`, `--fnumber` and `--distance` (or `--magnification`). Both together, or neither, is an error.
+
 Warning: the half angle is not the full angle. A diffuser with a 20 deg full angle needs `--half-angle 10`. Check the definition in your diffuser data sheet. The G2 example below uses 10 deg as a working assumption. We did not verify this definition.
 
-The tool computes the equivalent F-stop N_eq from focal length, F-number and distance. The values `--focal 135 --fnumber 2.8 --distance 1230` reproduce the simulation camera (N_eq = 2.8). For a real experiment, use the real focal length and the real working distance. The published paper gives only f/2.8 and 0.191 mm/px. The focal length and working distance of the real experiment are unknown to us.
+### Collection angle θc
+
+The collection angle θc is the half-angle of the cone of light that the lens collects:
+
+θc = atan(D / (2z)),  with D = f / N for a lens: tan θc = f / (2 N z).
+
+D is the entrance-pupil diameter, f the focal length, N the F-number and z the distance from the spray plane to the lens (mm). With `--magnification m`, z = f (1 + m) / m. This is an on-axis approximation: it ignores the change of the collection cone for off-axis points.
+
+The simulations used F 1–8 of a 135 mm lens at 1230 mm, that is θc 0.394–3.141°. The values `--focal 135 --fnumber 2.8 --distance 1230` reproduce the simulation camera (θc = 1.122814°, the same as `--collection-angle 1.122814`). Internally the tool converts θc back to the F-number of that 135 mm lens (`internal_ref_fstop` in `metadata.json`), because the table is indexed by it. For a real experiment, use the real focal length and the real working distance. The published paper gives only f/2.8 and 0.191 mm/px. The focal length and working distance of the real experiment are unknown to us.
 
 ## Validity domain and flags
 
 | Parameter | Range |
 |---|---|
 | Diffuser half-angle | 0 to 30 deg |
-| N_eq | 1 to 8 |
+| Collection angle θc | 0.394–3.141° |
 | Droplet diameter | 2.5 to 21.5 um |
 
 A condition outside the domain gives an error. A wavelength other than 525 nm, or a refractive index other than 1.395, gives a warning in `metadata.json`.

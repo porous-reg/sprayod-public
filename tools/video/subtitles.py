@@ -64,7 +64,7 @@ CUES: list[Cue] = [
     _demo("key", ("Type the dataset key. Then select the PLVF unit.",)),
     _demo("half", ("Type the diffuser half-angle.", "It is half of the full diffuser angle.")),
     _demo("diam", ("Type the droplet diameter in µm.",)),
-    _demo("camera", ("Type the lens data.", "The N_eq line updates while you type.")),
+    _demo("camera", ("Type the lens data.", "The collection angle θc updates while you type.")),
     _demo("output", ("Type the output folder.", "Tick Frame PNGs and GIF animation for images.")),
     _demo("run", ("Click Run. The status line shows the result.",)),
     _demo("slider", ("Move the slider to see each frame.",)),

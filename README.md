@@ -1,6 +1,6 @@
 # sprayod
 
-sprayod corrects the multiple-scattering bias in spray optical depth (OD). It maps the measured OD, the diffuser half-angle, the equivalent F-stop and the droplet diameter to the true OD.
+sprayod corrects the multiple-scattering bias in spray optical depth (OD). It maps the measured OD, the diffuser half-angle, the collection angle θc of the camera and the droplet diameter to the true OD.
 
 ## Important limits
 
@@ -24,6 +24,8 @@ sprayod correct --input-type raw --input frames.npz --key frames --i0 i0.npz --i
     --half-angle 10 --diameter 7 --focal 135 --fnumber 2.8 --distance 1230 --out result
 ```
 
+The camera is the collection half-angle θc = atan(D / (2z)) (D: entrance-pupil diameter, z: distance from the spray to the lens). Give it with `--collection-angle DEG`, or with `--focal`, `--fnumber` and `--distance` (or `--magnification`) as above; not both.
+
 Input types: `raw` (I and I0 images), `odmap` (OD maps, you give the log base), `plvf` (projected liquid volume fraction). See [docs/usage.md](docs/usage.md) for all options, outputs and flag bits.
 
 A real spray test set is in `examples/g2_plvf` (iso-octane ECN Spray G2 PLVF, 4 frames). Its `README.md` gives the settings and the expected result. The exe folder contains the same set.
@@ -38,7 +40,7 @@ The screenshot shows a run on the built-in self-test PLVF stack (SYNTHETIC - not
 
 - GUI with Python: `pip install -e .[gui]`, then `sprayod-gui`.
 - Without Python: unzip `sprayod-gui-<version>-win64.zip` and run `sprayod-gui.exe`. No installation is necessary. The lab gives out the zip file (there is no public release yet). You can also build the exe folder yourself with `packaging\build_exe.ps1` (see docs/usage.md).
-- Fill in four groups (Input, Spray, Camera, Output), push Run, look at the results, then push Export.
+- Fill in four groups (Input, Spray, Collection angle, Output), push Run, look at the results, then push Export.
 - The diffuser half-angle is HALF of the full diffuser angle. You must select the OD base (odmap) or the PLVF unit (plvf). The GUI has no default for them.
 - The gray shaded parts of the correction curve are outside the supported range. There, the corrected value is the table limit and is not physical (flag bit 1).
 - Self-test (no window): `sprayod-gui.exe --self-test DIR` writes `DIR\selftest.json`. Exit code 0 means that the result is equal to the reference.
@@ -54,7 +56,7 @@ User guides for exe users (PDF, also in the exe folder): [English](docs/user_gui
 | Parameter | Range |
 |---|---|
 | Diffuser half-angle | 0 to 30 deg |
-| Equivalent F-stop (N_eq) | 1 to 8 |
+| Collection angle θc | 0.394–3.141° |
 | Droplet diameter | 2.5 to 21.5 um |
 | Wavelength / refractive index | 525 nm / 1.395 (warning if different) |
 

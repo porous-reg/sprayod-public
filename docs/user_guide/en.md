@@ -23,7 +23,7 @@ Droplets scatter light. Some scattered light still reaches the camera. The camer
 sprayod removes this bias. For each pixel, it maps the measured OD to the true OD. The map depends on three conditions of your experiment:
 
 - the diffuser half-angle (how wide the light source spreads its light),
-- the equivalent F-stop N_eq (how much light the camera lens collects),
+- the collection angle θc (how much light the camera lens collects),
 - the droplet diameter d.
 
 The map comes from Monte Carlo simulations of light transport in uniform droplet media (Section 7).
@@ -55,26 +55,25 @@ The map comes from Monte Carlo simulations of light transport in uniform droplet
 - Check the definition in the data sheet of your diffuser. A full angle entered as a half-angle gives a large error.
 - Validated range: **0–30°**.
 
-### 2.4 Collection angle and equivalent F-stop N_eq
+### 2.4 Collection angle θc
 
-The lens collects light inside a cone. The half-angle of this cone is the collection angle θc. sprayod computes it from the lens data:
+The lens collects light inside a cone. The half-angle of this cone is the collection angle θc. It is the camera input of sprayod:
 
-<div class="formula">D = f / N    θc = atan(D / (2z))</div>
+<div class="formula">θc = atan(D / (2z))</div>
 
-- f = focal length (mm), N = F-number, D = aperture diameter (mm), z = working distance from the lens to the spray plane (mm).
-- If you give the magnification m instead of z, sprayod uses the thin-lens relation z = f (1 + m) / m.
+- D = entrance-pupil diameter (mm), z = working distance from the spray plane to the lens (mm).
+- **Direct input:** give θc in degrees. GUI: tick "Enter the collection angle directly". CLI: `--collection-angle`.
+- **Lens input:** give the focal length f (mm), the F-number N and z. Then D = f / N, and sprayod computes tan θc = f / (2 N z). If you give the magnification m instead of z, sprayod uses the thin-lens relation z = f (1 + m) / m.
+- The formula is an on-axis approximation. It ignores the change of the collection cone for points off the optical axis.
 
-The simulations used one reference camera: f = 135 mm at z = 1230 mm. sprayod converts your θc to the F-number of this reference camera that has the same collection angle:
+| Example | f | N | z | θc |
+|---|---|---|---|---|
+| Your camera | 85 mm | 2.8 | 500 mm | **1.739°** |
+| Simulation camera | 135 mm | 2.8 | 1230 mm | **1.123°** |
 
-<div class="formula">N_eq = 135 / (2 · 1230 · tan θc)</div>
-
-| Example | f | N | z | θc | N_eq |
-|---|---|---|---|---|---|
-| Your camera | 85 mm | 2.8 | 500 mm | 1.739° | **1.81** |
-| Simulation camera | 135 mm | 2.8 | 1230 mm | 1.123° | **2.80** |
-
-- A small N_eq means a large collection angle and a larger bias.
-- Validated range: **N_eq 1–8**. The GUI shows N_eq live and turns the line red outside this range.
+- A large θc means that the lens accepts more scattered light, so the bias is larger.
+- Validated range: **θc 0.394–3.141°**. The simulations used F 1–8 of a 135 mm lens at 1230 mm. The GUI shows θc live and turns the line red outside this range.
+- The table is indexed by the F-number of that 135 mm lens. sprayod converts θc to it internally (`internal_ref_fstop` in `metadata.json`). It is not an input.
 
 ### 2.5 Droplet diameter and Q_ext
 
@@ -97,7 +96,7 @@ PLVF is the liquid volume per projected area along the line of sight (mm³/mm² 
 | Quantity | Range | Outside the range |
 |---|---|---|
 | Diffuser half-angle | 0–30° | error, no run |
-| Equivalent F-stop N_eq | 1–8 | error, no run |
+| Collection angle θc | 0.394–3.141° | error, no run |
 | Droplet diameter d | 2.5–21.5 µm | error, no run |
 | True OD (table range) | 0–8 | pixel gets flag bit 1, value at the table limit |
 | Wavelength / refractive index | 525 nm / 1.395 | warning (more than 5 nm or 0.02 different) |
@@ -132,7 +131,7 @@ The result goes to `selftest.json` in the folder that you give. `"ok": true` mea
 
 ![Empty window](img/01_empty_window.png){: .fig-res}
 
-<p class="caption">Figure 2. Window after start. Left: the form with four groups (Input, Spray, Camera, Output), the Run and Export buttons, the progress bar and the status line. Right: the results area (empty before a run).</p>
+<p class="caption">Figure 2. Window after start. Left: the form with four groups (Input, Spray, Collection angle, Output), the Run and Export buttons, the progress bar and the status line. Right: the results area (empty before a run).</p>
 
 Fill in the four groups from top to bottom. Then click **Run**. Hold the mouse on a field label to see a tooltip. On Korean Windows, the backslash (`\`) in paths shows as ₩ (as in the screenshots).
 
@@ -176,17 +175,18 @@ Select the **Input type**. The form shows only the fields for this type.
 - **Droplet diameter (µm)**: representative diameter (Sauter mean).
 - **Wavelength (nm)** and **Particle refractive index**: keep 525 and 1.395. The simulations used these values. Other values give a warning.
 
-### 4.3 Camera
+### 4.3 Collection angle
 
-![Camera group](img/04_camera.png){: .fig-sm}
+![Collection angle group](img/04_camera.png){: .fig-sm}
 
-- Give **Focal length (mm)**, **F-number** and **Working distance (mm)**. Or tick "Use magnification instead of working distance" and give the **Magnification**.
-- The line below the fields shows θc and N_eq at once. Check it before you click Run.
-- When N_eq is outside 1–8, the line is red and shows "(outside 1–8)". A run then stops with a domain error.
+- Direct input: tick "Enter the collection angle directly" and give **Collection angle θc (°)**. The lens fields are then hidden and not used.
+- Lens input (default): give **Focal length (mm)**, **F-number** and **Working distance (mm)**. Or tick "Use magnification instead of working distance" and give the **Magnification**.
+- The line below the fields shows θc, for example "θc = 1.739°". Check it before you click Run.
+- When θc is outside 0.394–3.141°, the line is red and shows "(outside 0.394–3.141°)". A run then stops with a domain error.
 
-![Camera outside range](img/04b_camera_outside.png){: .fig-sm}
+![Collection angle outside range](img/04b_camera_outside.png){: .fig-sm}
 
-<p class="caption">Figure 3. F-number 16 at 1230 mm gives N_eq = 16.00: outside 1–8 (red line).</p>
+<p class="caption">Figure 3. F-number 16 at 1230 mm (f = 135 mm) gives θc = 0.197°: outside 0.394–3.141° (red line).</p>
 
 ### 4.4 Output
 
@@ -231,8 +231,8 @@ Click **Run**. The calculation runs in the background. The progress bar and the 
 
 - If a field is missing or wrong, a message "Fix these fields: …" names the fields. Nothing runs.
 - If the condition is outside the validated domain, a "Run failed" message gives the ranges.
-- At the end, the status line shows for example "Done: 4 frames, N_eq = 2.80, flagged pixels 0.9%. Press Export to save."
-- If you change an input, spray or camera field after the run, the result is removed and Export is disabled. Click Run again.
+- At the end, the status line shows for example "Done: 4 frames, θc = 1.123°, flagged pixels 0.9%. Press Export to save."
+- If you change an input, spray or collection-angle field after the run, the result is removed and Export is disabled. Click Run again.
 
 ### 4.7 Results panel
 
@@ -292,7 +292,7 @@ Each pixel in `flags` has a value. The bits add up (for example 3 = 1 + 2).
 `metadata.json` records:
 
 - all arguments (input file, key, type, unit or base, half-angle, diameter, camera, Q_ext, output format),
-- the camera result (θc, N_eq, working distance) and the Q_ext value used,
+- the camera result (`collection_half_angle_deg`, `camera_input`: `angle` or `lens`, `internal_ref_fstop`, `working_distance_mm`) and the Q_ext value used,
 - warnings and `flag_fraction`,
 - the sprayod version and the SHA-256 hashes of the table (`model_sha256`) and of the model card (`card_sha256`),
 - the frames used (`input_frames`), the I0 and dark source (`i0_source`, `dark_source`: file, frames, number averaged), the cine header (`input_cine`) and the image file order (folder input),
@@ -318,7 +318,8 @@ The exe folder contains a real spray test set: `examples\g2_plvf\iso_octane_G2_P
 | 2 Spray | Diffuser half-angle (°) | `10` (20° diffuser; working assumption) |
 | | Droplet diameter (µm) | `7` |
 | | Wavelength / refractive index | `525` / `1.395` (defaults) |
-| 3 Camera | Focal length / F-number / Working distance | `135` / `2.8` / `1230` → N_eq = 2.80 |
+| 3 Collection angle | Focal length / F-number / Working distance | `135` / `2.8` / `1230` → θc = 1.123° |
+| | or Collection angle θc (°), direct | `1.122814` |
 | 4 Output | Output folder, format | any folder, `npz` |
 | | Frame rate (Hz) | empty (the 4 frames are not consecutive) |
 
@@ -347,7 +348,7 @@ Expected result (spray region = measured τ > 0.05):
 - **One wavelength and one liquid.** 525 nm and n = 1.395. Other values give a warning, and the correction can be biased.
 - **Monodisperse spheres.** One diameter per run. A real spray has a size distribution.
 - **PLVF is not validation.** PLVF is processed data. sprayod converts it back to τ with the same Mie and fixed-diameter assumption that made it. Treat the result as a relative demonstration.
-- **Record your camera geometry.** Write down the focal length, F-number and working distance (or magnification) for each experiment. N_eq depends on all three.
+- **Record your camera geometry.** Write down the focal length, F-number and working distance (or magnification) for each experiment. θc depends on all three.
 - **Check the warnings** in the status line, in the results panel and in `metadata.json`.
 - **Check the flags** before you report numbers.
 
@@ -356,7 +357,7 @@ Expected result (spray region = measured τ > 0.05):
 | Message or problem | Cause and action |
 |---|---|
 | "Fix these fields: …" | A required field is empty, or a number is wrong (for example a comma instead of a decimal point). Correct the named fields. |
-| "Run failed": "… outside validated range …" | The half-angle, N_eq or diameter is outside the domain (Section 2.7). Check the half-angle (half, not full angle) and the camera values. |
+| "Run failed": "… outside validated range …" | The half-angle, the collection angle θc or the diameter is outside the domain (Section 2.7). Check the half-angle (half, not full angle) and the camera values. |
 | "… key 'x' not found; available keys: […]" | The Dataset key is not in the file. Use one of the listed names, for example `PLVF` for a MAT file (the names are case-sensitive). |
 | "… key is required; available keys: […]" | The file has more than one variable. Enter the Dataset key. |
 | "--roi … exceeds the image size …" | The ROI is outside the image. Use y0:y1,x0:x1 inside height × width. |

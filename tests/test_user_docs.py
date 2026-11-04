@@ -12,14 +12,44 @@ def _norm(text: str) -> str:
     return " ".join(text.replace("−", "-").split())
 
 
+GUIDES_MD = [ROOT / "docs" / "user_guide" / n for n in ("en.md", "ko.md")]
+CLI_DOCS = [ROOT / "docs" / "usage.md", ROOT / "README.md", *GUIDES_MD]
+
+
+def _n_eq_only_internal(text: str) -> None:
+    """N_eq may appear only in a sentence that says it is internal (the table axis)."""
+    for line in text.splitlines():
+        if "N_eq" in line or "equivalent F-stop" in line:
+            assert "internal" in line or "내부" in line, line
+
+
 @pytest.mark.parametrize("path", README, ids=lambda p: p.name)
 def test_readme(path):
     raw = path.read_bytes()
     assert raw.startswith(b"\xef\xbb\xbf"), "UTF-8 with BOM, so that Notepad shows Korean"
     text = raw.decode("utf-8-sig")
-    for key in ("examples", "self-test", "CNP^2", "67200", "N_eq"):
+    for key in ("examples", "self-test", "CNP^2", "67200", "collection angle", "θc = atan(D / (2z))",
+                "0.394–3.141°"):
         assert key in text, key
     assert "FTPL" not in text
+    _n_eq_only_internal(text)
+
+
+@pytest.mark.parametrize("path", CLI_DOCS, ids=lambda p: p.name)
+def test_docs_collection_angle(path):
+    text = path.read_text(encoding="utf-8")
+    for key in ("θc = atan(D / (2z))", "0.394–3.141°", "--collection-angle"):
+        assert key in text, key
+    assert "collection angle" in text.lower()
+    assert "FTPL" not in text
+    _n_eq_only_internal(text)
+
+
+@pytest.mark.parametrize("path", GUIDES_MD, ids=lambda p: p.name)
+def test_guide_keeps_on_axis_caution(path):
+    text = path.read_text(encoding="utf-8")
+    assert "on-axis" in text or "축 위" in text
+    assert "135 mm" in text and "1230 mm" in text
 
 
 @pytest.mark.parametrize("path", PDFS, ids=lambda p: p.name)
@@ -28,9 +58,9 @@ def test_pdf_guide(path):
     reader = pypdf.PdfReader(str(path))
     assert 8 <= len(reader.pages) <= 14
     text = _norm(" ".join(page.extract_text() or "" for page in reader.pages))
-    assert "N_eq" in text
+    assert "θc" in text
     assert "τ = -ln" in text or "-ln(I/I0)" in text
-    for key in ("67200", "table limit", "CNP²", "1.81", "1.985"):
+    for key in ("67200", "table limit", "CNP²", "1.739", "1.985"):
         assert key in text, key
     assert "FTPL" not in text
 

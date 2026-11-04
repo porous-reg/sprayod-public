@@ -19,7 +19,7 @@ from subtitles import DEMO_STEPS
 DURATION = 40.0
 OUT_CX, OUT_CY = W / 2, 470  # where the camera centre lands on screen
 CHIPS = {"open": "sprayod GUI", "type": "1  Input", "file": "1  Input", "key": "1  Input", "half": "2  Spray",
-         "diam": "2  Spray", "camera": "3  Camera", "output": "4  Output", "run": "5  Run",
+         "diam": "2  Spray", "camera": "3  Collection angle", "output": "4  Output", "run": "5  Run",
          "slider": "6  Results", "export": "7  Export"}
 
 

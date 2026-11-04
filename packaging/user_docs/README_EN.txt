@@ -5,7 +5,7 @@ WHAT IT DOES
 In a spray extinction measurement, scattered light that still reaches the
 camera makes the measured optical depth (OD, tau = -ln(I/I0)) too low.
 sprayod maps the measured OD to the true OD, pixel by pixel. The map depends
-on the diffuser half-angle, the equivalent F-stop N_eq of the camera and the
+on the diffuser half-angle, the collection angle θc of the camera and the
 droplet diameter. It comes from Monte Carlo simulations (Multi-Scattering,
 Jonsson & Berrocal, Opt. Express 28, 37612 (2020)).
 
@@ -23,15 +23,18 @@ FOUR STEPS (left side of the window, top to bottom), then Run and Export
            plvf:  select the PLVF unit (mm or um; wrong unit = 1000x error).
 2. Spray:  diffuser HALF-angle (20 deg diffuser -> 10), droplet diameter (um).
            Keep wavelength 525 nm and refractive index 1.395.
-3. Camera: focal length, F-number, working distance (or magnification).
-           Check the N_eq line. It is red outside 1-8.
+3. Collection angle: the collection half-angle θc of the camera.
+           Tick "Enter the collection angle directly" and type θc in degrees,
+           or give focal length f, F-number N, working distance z (or magnification).
+           θc = atan(D / (2z)), D = f / N (on-axis approximation).
+           Check the θc line. It is red outside 0.394–3.141°.
 4. Output: folder, format (npz / tif / mat), optional frame PNGs and GIF.
 Click Run, look at the results, then click Export.
 
 CHECK THE INSTALLATION WITH examples\g2_plvf
 Settings: input type plvf, file examples\g2_plvf\iso_octane_G2_PLVF_4frames.npz,
 key plvf, PLVF unit mm, Q_ext auto, half-angle 10, diameter 7,
-focal length 135, F-number 2.8, working distance 1230 (N_eq = 2.80).
+focal length 135, F-number 2.8, working distance 1230 (θc = 1.123°).
 Expected mean tau in the spray (measured tau > 0.05), measured -> corrected:
   frame 1 (cell 36):  1.710 -> 3.883   (18.8 % of spray pixels flagged)
   frame 2 (cell 53):  1.316 -> 3.034   (10.7 % flagged)
@@ -52,7 +55,8 @@ For 400 frames, set "GIF: every Nth frame" to 4 or more.
 MOST IMPORTANT LIMITS
 - Simulation-based. No claim of absolute accuracy against experiments.
 - Trained on uniform slabs; the pixel-by-pixel use is an approximation.
-- Validated: half-angle 0-30 deg, N_eq 1-8, diameter 2.5-21.5 um,
+- Validated: half-angle 0-30 deg, collection angle θc 0.394–3.141°
+  (the simulations used F 1-8 of a 135 mm lens at 1230 mm), diameter 2.5-21.5 um,
   525 nm, n = 1.395, monodisperse spheres, true OD 0-8.
 - Flag bit 1 = outside the supported range: the value is the table limit
   (up to 8), not physical. Do not use flagged pixels for quantitative work.

@@ -37,7 +37,7 @@ def compute_frame() -> dict:
         "mean_meas": float(meas[spray].mean()),
         "mean_corr": float(np.nanmean(corr[spray])),
         "flag_spray": float(flags[spray].mean()),
-        "n_eq": float(out.camera.n_eq),
+        "theta_c": float(out.camera.theta_c_deg),
     }
     exp = json.loads((EX / "expected_summary.json").read_text(encoding="utf-8"))["frames"][FRAME]
     assert exp["source_cell"] == 53
@@ -110,7 +110,7 @@ class Scene:
         img.paste(panel, (px, py), panel)
         paste_text(img, "Real frame: ECN Spray G2, iso-octane", (px + 34, py + 30), 28, "semibold", TEXT, up)
         paste_text(img, "examples\\g2_plvf, cell 53 (frame 2 of 4)", (px + 34, py + 70), 24, "regular", MUTED, up)
-        paste_text(img, f"half-angle 10°, droplet 7 µm, N_eq {self.stats['n_eq']:.2f}", (px + 34, py + 104), 24,
+        paste_text(img, f"half-angle 10°, droplet 7 µm, θc {self.stats['theta_c']:.3f}°", (px + 34, py + 104), 24,
                    "regular", MUTED, up)
         paste_text(img, "Mean τ in the spray (measured τ > 0.05)", (px + 34, py + 175), 26, "regular", TEXT, up)
         s = self.stats

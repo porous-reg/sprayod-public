@@ -69,7 +69,7 @@ def main(argv=None) -> int:
     # 2 Spray
     win.set_field("half_angle", "10")
     win.set_field("diameter", "7")
-    # 3 Camera
+    # 3 Collection angle (lens input)
     win.set_field("focal", "135")
     win.set_field("fnumber", "2.8")
     win.set_field("distance", "1230")
@@ -82,13 +82,13 @@ def main(argv=None) -> int:
     # (cells 36, 53, 86, 120), so a frame rate would give wrong time labels
     _wait(app, lambda: True)
     for title, name in (("Input", "02_input.png"), ("Spray", "03_spray.png"),
-                        ("Camera", "04_camera.png"), ("Output", "05_output.png")):
+                        ("Collection angle", "04_camera.png"), ("Output", "05_output.png")):
         _save(groups[title], a.out / name)
 
-    # camera outside the domain: the N_eq line turns red
+    # collection angle outside the domain: the θc line turns red
     win.set_field("fnumber", "16")
     _wait(app, lambda: True)
-    _save(groups["Camera"], a.out / "04b_camera_outside.png")
+    _save(groups["Collection angle"], a.out / "04b_camera_outside.png")
     win.set_field("fnumber", "2.8")
 
     # Run

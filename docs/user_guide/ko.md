@@ -23,7 +23,7 @@ sprayod 0.1.0 · Windows 프로그램 `sprayod-gui.exe` · KAIST CNP² 연구실
 sprayod는 이 편향을 제거한다. 화소마다 측정 OD를 참 OD로 변환한다. 변환은 실험 조건 세 가지에 따라 달라진다.
 
 - 디퓨저 반각 (광원이 빛을 얼마나 넓게 퍼뜨리는지)
-- 등가 F수 N_eq (카메라 렌즈가 빛을 얼마나 많이 모으는지)
+- 수집각 θc (카메라 렌즈가 빛을 얼마나 많이 모으는지)
 - 액적 직경 d
 
 변환 관계는 균일한 액적 매질에서의 빛 전달 몬테카를로 시뮬레이션으로 만들었다 (7장).
@@ -55,26 +55,25 @@ sprayod는 이 편향을 제거한다. 화소마다 측정 OD를 참 OD로 변�
 - 디퓨저 데이터시트의 각도 정의를 확인해야 한다. 전체 각을 반각 자리에 넣으면 오차가 크다.
 - 검증 범위: **0–30°**.
 
-### 2.4 수집각과 등가 F수 N_eq
+### 2.4 수집각(collection angle) θc
 
-렌즈는 원뿔 안의 빛을 모은다. 이 원뿔의 반각이 수집각 θc이다. sprayod는 렌즈 값으로 θc를 계산한다.
+렌즈는 원뿔 안의 빛을 모은다. 이 원뿔의 반각이 수집각 θc이다. sprayod의 카메라 입력은 이 θc이다.
 
-<div class="formula">D = f / N    θc = atan(D / (2z))</div>
+<div class="formula">θc = atan(D / (2z))</div>
 
-- f = 초점거리(mm), N = F수, D = 조리개 지름(mm), z = 렌즈에서 분무 면까지의 작동 거리(mm).
-- z 대신 배율 m을 주면 얇은 렌즈 식 z = f (1 + m) / m을 쓴다.
+- D = 입사동 지름(mm), z = 분무 면에서 렌즈까지의 작동 거리(mm).
+- **직접 입력:** θc를 도(°)로 넣는다. GUI: "Enter the collection angle directly"를 체크. CLI: `--collection-angle`.
+- **렌즈 입력:** 초점거리 f(mm), F수 N, z를 넣는다. D = f / N이므로 tan θc = f / (2 N z)로 계산한다. z 대신 배율 m을 주면 얇은 렌즈 식 z = f (1 + m) / m을 쓴다.
+- 이 식은 축 위(on-axis) 근사이다. 광축 밖 점에서 수집 원뿔이 달라지는 효과는 무시한다.
 
-시뮬레이션은 기준 카메라 하나(f = 135 mm, z = 1230 mm)를 썼다. sprayod는 사용자의 θc를, 같은 수집각을 갖는 기준 카메라의 F수로 바꾼다.
+| 예 | f | N | z | θc |
+|---|---|---|---|---|
+| 사용자 카메라 | 85 mm | 2.8 | 500 mm | **1.739°** |
+| 시뮬레이션 카메라 | 135 mm | 2.8 | 1230 mm | **1.123°** |
 
-<div class="formula">N_eq = 135 / (2 · 1230 · tan θc)</div>
-
-| 예 | f | N | z | θc | N_eq |
-|---|---|---|---|---|---|
-| 사용자 카메라 | 85 mm | 2.8 | 500 mm | 1.739° | **1.81** |
-| 시뮬레이션 카메라 | 135 mm | 2.8 | 1230 mm | 1.123° | **2.80** |
-
-- N_eq가 작을수록 수집각이 크고 편향도 크다.
-- 검증 범위: **N_eq 1–8**. GUI는 N_eq를 바로 보여 주고, 범위 밖이면 그 줄을 빨간색으로 표시한다.
+- θc가 클수록 렌즈가 산란광을 더 많이 받아 편향이 크다.
+- 검증 범위: **θc 0.394–3.141°**. 시뮬레이션은 135 mm 렌즈, 1230 mm 거리에서 F 1–8을 썼다. GUI는 θc를 바로 보여 주고, 범위 밖이면 그 줄을 빨간색으로 표시한다.
+- 표(LUT)는 그 135 mm 렌즈의 F수로 색인되어 있다. sprayod는 θc를 내부에서 그 F수로 바꾼다(`metadata.json`의 `internal_ref_fstop`). 입력값이 아니다.
 
 ### 2.5 액적 직경과 Q_ext
 
@@ -97,7 +96,7 @@ PLVF는 시선 방향으로 투영한 면적당 액체 체적이다 (mm³/mm² =
 | 물리량 | 범위 | 범위 밖일 때 |
 |---|---|---|
 | 디퓨저 반각 | 0–30° | 오류, 실행 안 함 |
-| 등가 F수 N_eq | 1–8 | 오류, 실행 안 함 |
+| 수집각 θc | 0.394–3.141° | 오류, 실행 안 함 |
 | 액적 직경 d | 2.5–21.5 µm | 오류, 실행 안 함 |
 | 참 OD (표 범위) | 0–8 | 해당 화소에 플래그 비트 1, 값은 표 한계값 |
 | 파장 / 굴절률 | 525 nm / 1.395 | 경고 (5 nm 또는 0.02보다 많이 다를 때) |
@@ -132,7 +131,7 @@ sprayod-gui.exe --self-test C:\temp\sprayod-selftest
 
 ![빈 창](img/01_empty_window.png){: .fig-res}
 
-<p class="caption">그림 2. 시작 직후의 창. 왼쪽: 네 그룹(Input, Spray, Camera, Output)으로 된 입력란, Run·Export 버튼, 진행 막대, 상태 줄. 오른쪽: 결과 영역(실행 전에는 비어 있음).</p>
+<p class="caption">그림 2. 시작 직후의 창. 왼쪽: 네 그룹(Input, Spray, Collection angle, Output)으로 된 입력란, Run·Export 버튼, 진행 막대, 상태 줄. 오른쪽: 결과 영역(실행 전에는 비어 있음).</p>
 
 네 그룹을 위에서 아래로 채운 뒤 **Run**을 누른다. 항목 이름 위에 마우스를 올리면 도움말(tooltip)이 보인다. 화면 문구는 영어이다. Windows 한국어 글꼴에서는 경로의 역슬래시(`\`)가 ₩로 보인다.
 
@@ -176,17 +175,18 @@ sprayod-gui.exe --self-test C:\temp\sprayod-selftest
 - **Droplet diameter (µm)**: 대표 직경 (Sauter 평균).
 - **Wavelength (nm)**, **Particle refractive index**: 525와 1.395를 그대로 둔다. 시뮬레이션이 이 값을 썼다. 다른 값은 경고를 낸다.
 
-### 4.3 Camera (카메라)
+### 4.3 Collection angle (수집각)
 
-![Camera 그룹](img/04_camera.png){: .fig-sm}
+![Collection angle 그룹](img/04_camera.png){: .fig-sm}
 
-- **Focal length (mm)**, **F-number**, **Working distance (mm)**를 넣는다. 또는 "Use magnification instead of working distance"를 체크하고 **Magnification**을 넣는다.
-- 입력란 아래 줄에 θc와 N_eq가 바로 표시된다. Run을 누르기 전에 확인한다.
-- N_eq가 1–8 밖이면 줄이 빨간색이 되고 "(outside 1–8)"이 붙는다. 이 상태로 실행하면 범위 오류로 멈춘다.
+- 직접 입력: "Enter the collection angle directly"를 체크하고 **Collection angle θc (°)**를 넣는다. 렌즈 입력란은 숨겨지고 쓰이지 않는다.
+- 렌즈 입력(기본): **Focal length (mm)**, **F-number**, **Working distance (mm)**를 넣는다. 또는 "Use magnification instead of working distance"를 체크하고 **Magnification**을 넣는다.
+- 입력란 아래 줄에 θc가 바로 표시된다(예: "θc = 1.739°"). Run을 누르기 전에 확인한다.
+- θc가 0.394–3.141° 밖이면 줄이 빨간색이 되고 "(outside 0.394–3.141°)"이 붙는다. 이 상태로 실행하면 범위 오류로 멈춘다.
 
-![Camera 범위 밖](img/04b_camera_outside.png){: .fig-sm}
+![Collection angle 범위 밖](img/04b_camera_outside.png){: .fig-sm}
 
-<p class="caption">그림 3. 1230 mm에서 F수 16 → N_eq = 16.00: 1–8 범위 밖 (빨간 줄).</p>
+<p class="caption">그림 3. f = 135 mm, 1230 mm에서 F수 16 → θc = 0.197°: 0.394–3.141° 범위 밖 (빨간 줄).</p>
 
 ### 4.4 Output (출력)
 
@@ -231,8 +231,8 @@ sprayod-gui.exe --self-test C:\temp\sprayod-selftest
 
 - 항목이 비었거나 틀리면 "Fix these fields: …" 메시지가 고칠 항목을 알려 준다. 실행하지 않는다.
 - 조건이 검증 범위 밖이면 "Run failed" 메시지가 범위를 알려 준다.
-- 끝나면 상태 줄에 예를 들어 "Done: 4 frames, N_eq = 2.80, flagged pixels 0.9%. Press Export to save."가 나온다.
-- 실행 후 Input, Spray, Camera 항목을 바꾸면 결과가 지워지고 Export가 비활성화된다. Run을 다시 누른다.
+- 끝나면 상태 줄에 예를 들어 "Done: 4 frames, θc = 1.123°, flagged pixels 0.9%. Press Export to save."가 나온다.
+- 실행 후 Input, Spray, Collection angle 항목을 바꾸면 결과가 지워지고 Export가 비활성화된다. Run을 다시 누른다.
 
 ### 4.7 결과 영역
 
@@ -292,7 +292,7 @@ sprayod-gui.exe --self-test C:\temp\sprayod-selftest
 `metadata.json`에는 다음이 기록된다.
 
 - 모든 인자 (입력 파일, key, 유형, 단위 또는 밑, 반각, 직경, 카메라, Q_ext, 출력 형식)
-- 카메라 계산 결과 (θc, N_eq, 작동 거리)와 실제 사용한 Q_ext 값
+- 카메라 결과 (`collection_half_angle_deg`, 입력 방식 `camera_input`: `angle` 또는 `lens`, `internal_ref_fstop`, `working_distance_mm`)와 실제 사용한 Q_ext 값
 - 경고와 `flag_fraction`
 - sprayod 버전, 표의 SHA-256 해시(`model_sha256`)와 모델 카드의 해시(`card_sha256`)
 - 사용한 프레임(`input_frames`), I0와 dark의 출처(`i0_source`, `dark_source`: 파일, 프레임, 평균한 개수), cine 헤더(`input_cine`), 폴더 입력일 때 파일 순서
@@ -318,7 +318,8 @@ exe 폴더에는 실제 분무 시험 세트 `examples\g2_plvf\iso_octane_G2_PLV
 | 2 Spray | Diffuser half-angle (°) | `10` (20° 디퓨저, 작업 가정) |
 | | Droplet diameter (µm) | `7` |
 | | Wavelength / refractive index | `525` / `1.395` (기본값) |
-| 3 Camera | Focal length / F-number / Working distance | `135` / `2.8` / `1230` → N_eq = 2.80 |
+| 3 Collection angle | Focal length / F-number / Working distance | `135` / `2.8` / `1230` → θc = 1.123° |
+| | 또는 Collection angle θc (°) 직접 입력 | `1.122814` |
 | 4 Output | Output folder, format | 아무 폴더, `npz` |
 | | Frame rate (Hz) | 비워 둠 (4 프레임이 연속이 아님) |
 
@@ -347,7 +348,7 @@ exe 폴더에는 실제 분무 시험 세트 `examples\g2_plvf\iso_octane_G2_PLV
 - **파장 하나, 액체 하나.** 525 nm, n = 1.395. 다른 값은 경고를 내며 보정이 편향될 수 있다.
 - **단분산 구.** 실행마다 직경 하나. 실제 분무는 크기 분포를 가진다.
 - **PLVF는 검증이 아니다.** PLVF는 가공 데이터이다. sprayod는 PLVF를 만들 때와 같은 Mie·고정 직경 가정으로 τ를 되돌린다. 결과는 상대적인 시연으로 본다.
-- **카메라 배치를 기록한다.** 실험마다 초점거리, F수, 작동 거리(또는 배율)를 적어 둔다. N_eq는 이 셋 모두에 따라 달라진다.
+- **카메라 배치를 기록한다.** 실험마다 초점거리, F수, 작동 거리(또는 배율)를 적어 둔다. θc는 이 셋 모두에 따라 달라진다.
 - **경고를 확인한다.** 상태 줄, 결과 영역, `metadata.json`에 나온다.
 - **수치를 보고하기 전에 플래그를 확인한다.**
 
@@ -356,7 +357,7 @@ exe 폴더에는 실제 분무 시험 세트 `examples\g2_plvf\iso_octane_G2_PLV
 | 메시지 또는 문제 | 원인과 조치 |
 |---|---|
 | "Fix these fields: …" | 필수 항목이 비었거나 숫자가 잘못되었다 (예: 소수점 대신 쉼표). 표시된 항목을 고친다. |
-| "Run failed": "… outside validated range …" | 반각, N_eq, 직경이 검증 범위(2.7절) 밖이다. 반각(전체 각이 아님)과 카메라 값을 확인한다. |
+| "Run failed": "… outside validated range …" | 반각, 수집각 θc, 직경이 검증 범위(2.7절) 밖이다. 반각(전체 각이 아님)과 카메라 값을 확인한다. |
 | "… key 'x' not found; available keys: […]" | Dataset key가 파일에 없다. 목록의 이름 중 하나를 쓴다 (예: MAT 파일의 `PLVF`, 대소문자 구분). |
 | "… key is required; available keys: […]" | 파일에 변수가 둘 이상이다. Dataset key를 넣는다. |
 | "--roi … exceeds the image size …" | ROI가 영상 밖이다. 높이 × 너비 안의 y0:y1,x0:x1을 쓴다. |

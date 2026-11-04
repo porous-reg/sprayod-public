@@ -27,7 +27,8 @@ This folder holds one real spray data set. Use it to test the GUI, the CLI, or t
 | | Q_ext | `auto` (Mie, 525 nm, n = 1.395 → 1.985) |
 | 2 Spray | Diffuser half-angle | `10` (the paper gives a 20° diffuser; 10 is half of it — not verified) |
 | | Droplet diameter | `7` µm |
-| 3 Camera | Focal length / F-number / Working distance | `135` mm / `2.8` / `1230` mm (this reproduces the simulation camera, N_eq = 2.8; the real lens and distance are not known) |
+| 3 Collection angle | Focal length / F-number / Working distance | `135` mm / `2.8` / `1230` mm (this reproduces the simulation camera, θc = 1.123°; the real lens and distance are not known) |
+| | or Collection angle θc (°) | `1.122814` (tick "Enter the collection angle directly"; CLI `--collection-angle 1.122814`) |
 
 CLI:
 

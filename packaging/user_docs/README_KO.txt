@@ -4,7 +4,7 @@
 하는 일
 분무 소광 측정에서 산란된 빛의 일부가 카메라에 들어오면 측정 광학 깊이
 (OD, tau = -ln(I/I0), 자연로그)가 실제보다 낮아진다. sprayod는 화소마다
-측정 OD를 참 OD로 변환한다. 변환은 디퓨저 반각, 카메라의 등가 F수 N_eq,
+측정 OD를 참 OD로 변환한다. 변환은 디퓨저 반각, 카메라의 수집 반각(collection angle) θc,
 액적 직경에 따라 달라진다. 변환 관계는 몬테카를로 시뮬레이션(Multi-Scattering,
 Jonsson & Berrocal, Opt. Express 28, 37612 (2020))으로 만들었다.
 
@@ -21,15 +21,18 @@ Jonsson & Berrocal, Opt. Express 28, 37612 (2020))으로 만들었다.
            plvf:  PLVF 단위(mm 또는 um)를 꼭 선택 (잘못 고르면 1000배 오차).
 2. Spray:  디퓨저 "반각" (20도 디퓨저 -> 10), 액적 직경(um).
            파장 525 nm, 굴절률 1.395는 그대로 둔다.
-3. Camera: 초점거리, F수, 작동 거리(또는 배율).
-           N_eq 줄을 확인한다. 1-8 밖이면 빨간색이다.
+3. Collection angle: 카메라의 수집 반각 θc.
+           "Enter the collection angle directly"를 체크하고 θc(도)를 직접 넣거나,
+           초점거리 f, F수 N, 작동 거리 z(또는 배율)를 넣는다.
+           θc = atan(D / (2z)), D = f / N (축 위 근사).
+           θc 줄을 확인한다. 0.394–3.141° 밖이면 빨간색이다.
 4. Output: 폴더, 형식(npz / tif / mat), 필요하면 프레임 PNG와 GIF.
 Run을 누르고 결과를 확인한 뒤 Export를 누른다.
 
 설치 확인: examples\g2_plvf
 설정: input type plvf, 파일 examples\g2_plvf\iso_octane_G2_PLVF_4frames.npz,
 key plvf, PLVF unit mm, Q_ext auto, half-angle 10, diameter 7,
-focal length 135, F-number 2.8, working distance 1230 (N_eq = 2.80).
+focal length 135, F-number 2.8, working distance 1230 (θc = 1.123°).
 분무 영역(측정 tau > 0.05)의 예상 평균 tau, 측정 -> 보정:
   프레임 1 (셀 36):  1.710 -> 3.883   (분무 화소 18.8 % 플래그)
   프레임 2 (셀 53):  1.316 -> 3.034   (10.7 % 플래그)
@@ -50,7 +53,8 @@ examples\g2_plvf는 4 프레임이 연속이 아니므로 비워 둔다.
 가장 중요한 한계
 - 시뮬레이션 기반이다. 실험 대비 절대 정확도를 주장하지 않는다.
 - 균일 슬래브로 학습했다. 화소별 적용은 근사이다.
-- 검증 범위: 반각 0-30도, N_eq 1-8, 직경 2.5-21.5 um,
+- 검증 범위: 반각 0-30도, collection angle θc 0.394–3.141°
+  (시뮬레이션은 135 mm 렌즈, 1230 mm 거리에서 F 1-8을 썼다), 직경 2.5-21.5 um,
   525 nm, n = 1.395, 단분산 구, 참 OD 0-8.
 - 플래그 비트 1 = 지원 범위 밖: 값은 표 한계값(최대 8)이며 물리값이 아니다.
   플래그가 붙은 화소는 정량 분석에 쓰지 않는다.
