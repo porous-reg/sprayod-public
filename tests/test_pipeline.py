@@ -133,13 +133,20 @@ def test_collection_angle_invalid_is_clear_error(tmp_path, bad):
         compute(_angle_params(tmp_path, bad))
 
 
+BOTH = "collection angle or the lens .*not both"
+NONE = r"give the collection angle, or the lens focal length and F-number \(with distance or magnification\)"
+
+
 def test_camera_inputs_exclusive(tmp_path):
-    with pytest.raises(InputError, match="collection angle or the lens"):
+    with pytest.raises(InputError, match=BOTH):
         compute(_params(_plvf(tmp_path), collection_angle=1.0))  # lens fields still set
-    with pytest.raises(InputError, match="collection angle or the lens"):
-        compute(_params(_plvf(tmp_path), focal=None, fnumber=None, distance=None))
-    with pytest.raises(InputError, match="collection angle or the lens"):
+    with pytest.raises(InputError, match=BOTH):
         compute(_angle_params(tmp_path, 1.0, magnification=0.1))
+    with pytest.raises(InputError, match=NONE) as e:
+        compute(_params(_plvf(tmp_path), focal=None, fnumber=None, distance=None))
+    assert "not both" not in str(e.value)
+    with pytest.raises(InputError, match=NONE):  # incomplete lens group
+        compute(_params(_plvf(tmp_path), fnumber=None))
     with pytest.raises(InputError, match="--distance or --magnification"):
         compute(_params(_plvf(tmp_path), distance=None))
 

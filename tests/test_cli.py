@@ -59,7 +59,7 @@ def test_cli_collection_angle(tmp_path):
 def test_cli_collection_angle_with_lens_fails(tmp_path, capsys, extra):
     rc = main(_angle_args(tmp_path, "1.5", *extra))
     err = capsys.readouterr().err
-    assert rc != 0 and "collection angle or the lens" in err and "Traceback" not in err
+    assert rc != 0 and "collection angle or the lens" in err and "not both" in err and "Traceback" not in err
     assert not (tmp_path / "o").exists()
 
 
@@ -67,7 +67,8 @@ def test_cli_no_camera_fails(tmp_path, capsys):
     args = _plvf_args(tmp_path)
     i = args.index("--focal")
     assert main(args[:i] + args[i + 6:]) == 2
-    assert "collection angle or the lens" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "give the collection angle, or the lens focal length and F-number" in err and "not both" not in err
 
 
 @pytest.mark.parametrize("value", ["0", "-1", "90", "nan"])

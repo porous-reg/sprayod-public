@@ -208,11 +208,12 @@ def _folder_records(a: RunParams) -> tuple[dict, list[str]]:
 def _validate(p: RunParams) -> float | None:
     """Check input-type-specific options; return a numeric q_ext or None for 'auto'."""
     lens = (p.focal, p.fnumber, p.distance, p.magnification)
-    if (p.collection_angle is not None and any(v is not None for v in lens)) or (
-        p.collection_angle is None and (p.focal is None or p.fnumber is None)
-    ):
+    if p.collection_angle is not None and any(v is not None for v in lens):
         raise InputError("give either the collection angle or the lens "
                          "(focal, F-number and distance or magnification), not both")
+    if p.collection_angle is None and (p.focal is None or p.fnumber is None):
+        raise InputError("give the collection angle, or the lens focal length and F-number "
+                         "(with distance or magnification)")
     if p.collection_angle is None and p.distance is None and p.magnification is None:
         raise InputError("give one of --distance or --magnification")
     t = p.input_type
