@@ -7,6 +7,8 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
 
+from .camera import angle_from_ref_fstop
+
 FLAG_OUT_OF_SUPPORT = 1
 FLAG_NAN = 2
 FLAG_SATURATED = 4
@@ -26,6 +28,12 @@ _N_PARTICLE_TOL = 0.02
 
 class DomainError(ValueError):
     pass
+
+
+def display_range(lo: float, hi: float, digits: int = 3) -> tuple[float, float]:
+    """(lo, hi) rounded inward to ``digits`` decimals: every displayed value passes the exact check."""
+    s = 10 ** digits
+    return math.ceil(lo * s) / s, math.floor(hi * s) / s
 
 
 @dataclass(frozen=True)
@@ -57,8 +65,13 @@ class Domain:
         return cls(ranges, card["support"], card.get("simulation"))
 
     def limits(self) -> dict[str, tuple[float, float]]:
-        """Validated (min, max) per condition field, keyed like Condition."""
-        return {"half_angle_deg": self._ha, "n_eq": self._n, "diameter_um": self._d}
+        """Validated (min, max) per condition field, keyed like Condition.
+
+        "collection_angle_deg" is the exact theta_c range of the n_eq range
+        (a high F-stop is a small angle). Display it with display_range().
+        """
+        return {"half_angle_deg": self._ha, "n_eq": self._n, "diameter_um": self._d,
+                "collection_angle_deg": (angle_from_ref_fstop(self._n[1]), angle_from_ref_fstop(self._n[0]))}
 
     def _normalize(self, ha, n, d):
         ha, n, d = np.asarray(ha, float), np.asarray(n, float), np.asarray(d, float)
@@ -73,7 +86,7 @@ class Domain:
     def check(self, cond: Condition) -> None:
         for label, v, (lo, hi) in (
             ("half_angle_deg", cond.half_angle_deg, self._ha),
-            ("n_eq (equivalent F-stop)", cond.n_eq, self._n),
+            ("n_eq (internal reference F-stop)", cond.n_eq, self._n),
             ("diameter_um", cond.diameter_um, self._d),
         ):
             if not (lo <= v <= hi):  # also rejects NaN

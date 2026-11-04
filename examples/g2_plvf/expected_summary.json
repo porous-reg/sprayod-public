@@ -10,7 +10,7 @@
     "f_number": 2.8,
     "working_distance_mm": 1230
   },
-  "n_eq": 2.8,
+  "collection_half_angle_deg": 1.122814,
   "q_ext": 1.984915,
   "flag_fraction_all_pixels": 0.008688,
   "tau_true_sha256": "f26a6e77ac13848923d87fccf3c58246d6324bc7674440706eccb59630834aed",

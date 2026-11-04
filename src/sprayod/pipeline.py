@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import dataclass, field, fields
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
@@ -11,8 +11,8 @@ from typing import Literal
 import numpy as np
 
 import sprayod
-from .camera import CameraResult, equivalent_fstop
-from .domain import FLAG_SATURATED, Condition, DomainError
+from .camera import CameraResult, collection_angle, from_collection_angle
+from .domain import FLAG_SATURATED, Condition, DomainError, display_range
 from .engine import CorrectionResult, Corrector
 from .export import save_result
 from .images import (
@@ -33,8 +33,8 @@ class RunParams:
     input: Path
     half_angle: float
     diameter: float
-    focal: float
-    fnumber: float
+    focal: float | None = None  # lens input: focal, fnumber and distance or magnification
+    fnumber: float | None = None
     key: str | None = None
     i0: Path | None = None
     i0_key: str | None = None
@@ -52,6 +52,7 @@ class RunParams:
     frames: str | None = None  # input frames "start:stop[:step]", 0-based, stop exclusive
     i0_frames: str | None = None  # I0 from these frames of --i0, or of the input when --i0 is not given
     dark_frames: str | None = None  # dark from these frames of --dark, or of the input when --dark is not given
+    collection_angle: float | None = None  # collection half-angle theta_c in deg, instead of the lens input
 
 
 @dataclass
@@ -206,7 +207,13 @@ def _folder_records(a: RunParams) -> tuple[dict, list[str]]:
 
 def _validate(p: RunParams) -> float | None:
     """Check input-type-specific options; return a numeric q_ext or None for 'auto'."""
-    if p.distance is None and p.magnification is None:
+    lens = (p.focal, p.fnumber, p.distance, p.magnification)
+    if (p.collection_angle is not None and any(v is not None for v in lens)) or (
+        p.collection_angle is None and (p.focal is None or p.fnumber is None)
+    ):
+        raise InputError("give either the collection angle or the lens "
+                         "(focal, F-number and distance or magnification), not both")
+    if p.collection_angle is None and p.distance is None and p.magnification is None:
         raise InputError("give one of --distance or --magnification")
     t = p.input_type
     if t not in ("raw", "odmap", "plvf"):
@@ -237,6 +244,13 @@ def _validate(p: RunParams) -> float | None:
     if not (math.isfinite(q) and q > 0):
         raise InputError(f"--q-ext must be a finite number > 0, got {p.q_ext!r}")
     return q
+
+
+def camera_of(p: RunParams) -> CameraResult:
+    """Camera of the run: the collection angle given directly, else from the lens."""
+    if p.collection_angle is not None:
+        return from_collection_angle(p.collection_angle)
+    return collection_angle(p.focal, p.fnumber, p.distance, p.magnification)
 
 
 def _is_cine(path) -> bool:
@@ -273,18 +287,22 @@ def compute(
     report(0.0, "load")
     q_user = _validate(a)
     roi = parse_roi(a.roi) if a.roi else None
-    cam = equivalent_fstop(a.focal, a.fnumber, a.distance, a.magnification)
-    cond = Condition(a.half_angle, cam.n_eq, a.diameter)
+    cam = camera_of(a)
+    cond = Condition(a.half_angle, cam.n_eq, a.diameter)  # the LUT axis stays the reference F-stop
     corrector = corrector or Corrector()
     d = corrector.domain
     try:
-        d.check(cond)
+        d.check(cond)  # exact check on the internal F; messages use theta_c
     except DomainError as e:
         lim = d.limits()
         ha, n, dm = lim["half_angle_deg"], lim["n_eq"], lim["diameter_um"]
+        th = display_range(*lim["collection_angle_deg"])
+        what = str(e)
+        if ha[0] <= cond.half_angle_deg <= ha[1] and not (n[0] <= cond.n_eq <= n[1]):
+            what = f"collection angle {cam.theta_c_deg:g} deg outside the validated range"
         raise DomainError(
-            f"{e}. Validated ranges: half-angle {ha[0]:g}–{ha[1]:g} deg, "
-            f"equivalent F-stop {n[0]:g}–{n[1]:g}, diameter {dm[0]:g}–{dm[1]:g} um"
+            f"{what}. Validated ranges: half-angle {ha[0]:g}–{ha[1]:g} deg, "
+            f"collection angle {th[0]:.3f}–{th[1]:.3f} deg, diameter {dm[0]:g}–{dm[1]:g} um"
         ) from None
     warnings = d.warnings(a.wavelength, a.n_particle)
 
@@ -349,7 +367,7 @@ def compute(
     arguments = {k: (str(v) if isinstance(v, Path) else v) for k, v in arguments.items()}
     meta = {
         "arguments": arguments,
-        "camera": asdict(cam),
+        "camera": cam.metadata(),
         "half_angle_deg": a.half_angle,
         "diameter_um": a.diameter,
         "q_ext": q,

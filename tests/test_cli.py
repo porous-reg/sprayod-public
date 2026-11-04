@@ -25,7 +25,7 @@ def test_cli_plvf_end_to_end(tmp_path):
                "--focal", "135", "--fnumber", "2.8", "--distance", "1230", "--out", str(tmp_path / "o")])
     assert rc == 0
     meta = json.loads((tmp_path / "o" / "metadata.json").read_text())
-    assert meta["camera"]["n_eq"] == pytest.approx(2.8) and meta["half_angle_deg"] == 10
+    assert meta["camera"]["internal_ref_fstop"] == pytest.approx(2.8) and meta["half_angle_deg"] == 10
     with np.load(tmp_path / "o" / "tau_true.npz") as z:
         assert z["tau_true"].shape == (2, 8, 8)
     assert (tmp_path / "o" / "plvf_true.npz").exists()

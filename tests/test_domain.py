@@ -44,5 +44,10 @@ def test_warnings(domain):
     assert domain.warnings(None, None) == []
 
 
+def test_display_range_rounds_inward(domain):
+    assert dom.display_range(*domain.limits()["collection_angle_deg"]) == (0.394, 3.141)
+    assert dom.display_range(0.1234, 0.5678, digits=2) == (0.13, 0.56)
+
+
 def test_flag_constants():
     assert (dom.FLAG_OUT_OF_SUPPORT, dom.FLAG_NAN, dom.FLAG_SATURATED) == (1, 2, 4)

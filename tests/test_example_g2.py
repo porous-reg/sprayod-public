@@ -33,7 +33,7 @@ def test_example_files_present():
 def test_example_frame_means(run):
     expected, out = run
     tm, tt, fl = out.tau_meas, out.result.tau_true, out.result.flags
-    assert out.camera.n_eq == pytest.approx(expected["n_eq"])
+    assert out.camera.theta_c_deg == pytest.approx(expected["collection_half_angle_deg"], abs=1e-6)
     for i, f in enumerate(expected["frames"]):
         m = tm[i] > 0.05
         assert int(m.sum()) == f["spray_pixels"]

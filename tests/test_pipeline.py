@@ -6,7 +6,7 @@ import pytest
 
 from sprayod.cli import main
 from sprayod.domain import DomainError
-from sprayod.pipeline import ExportReport, RunParams, compute, export
+from sprayod.pipeline import ExportReport, InputError, RunParams, compute, export
 
 CAM = dict(half_angle=10, diameter=7, focal=135, fnumber=2.8, distance=1230)
 
@@ -99,7 +99,49 @@ def test_cli_stale_delete_failure_rc0(tmp_path, monkeypatch, capsys):
 
 
 def test_domain_limits(domain):
-    assert domain.limits() == {"half_angle_deg": (0, 30), "n_eq": (1, 8), "diameter_um": (2.5, 21.5)}
+    lim = domain.limits()
+    assert lim.pop("collection_angle_deg") == pytest.approx((0.393029, 3.141130), abs=1e-6)
+    assert lim == {"half_angle_deg": (0, 30), "n_eq": (1, 8), "diameter_um": (2.5, 21.5)}
+
+
+def _angle_params(tmp_path, theta, **kw):
+    return _params(_plvf(tmp_path), focal=None, fnumber=None, distance=None, collection_angle=theta, **kw)
+
+
+def test_collection_angle_equals_lens(tmp_path):
+    lens = compute(_params(_plvf(tmp_path)))
+    ang = compute(_angle_params(tmp_path, lens.camera.theta_c_deg))
+    assert np.array_equal(lens.result.tau_true, ang.result.tau_true, equal_nan=True)
+    assert ang.metadata["camera"]["camera_input"] == "angle" and "n_eq" not in ang.metadata["camera"]
+    assert lens.metadata["camera"]["camera_input"] == "lens" and "n_eq" not in lens.metadata["camera"]
+
+
+@pytest.mark.parametrize("theta,ok", [(0.394, True), (3.141, True), (0.39, False), (3.1412, False)])
+def test_collection_angle_bounds(tmp_path, theta, ok):
+    p = _angle_params(tmp_path, theta)
+    if ok:
+        compute(p)
+    else:
+        with pytest.raises(DomainError, match=r"collection angle 0\.394–3\.141 deg") as e:
+            compute(p)
+        assert "equivalent F-stop" not in str(e.value)
+
+
+@pytest.mark.parametrize("bad", [0.0, -1.0, 90.0, float("nan")])
+def test_collection_angle_invalid_is_clear_error(tmp_path, bad):
+    with pytest.raises(ValueError, match="collection angle"):
+        compute(_angle_params(tmp_path, bad))
+
+
+def test_camera_inputs_exclusive(tmp_path):
+    with pytest.raises(InputError, match="collection angle or the lens"):
+        compute(_params(_plvf(tmp_path), collection_angle=1.0))  # lens fields still set
+    with pytest.raises(InputError, match="collection angle or the lens"):
+        compute(_params(_plvf(tmp_path), focal=None, fnumber=None, distance=None))
+    with pytest.raises(InputError, match="collection angle or the lens"):
+        compute(_angle_params(tmp_path, 1.0, magnification=0.1))
+    with pytest.raises(InputError, match="--distance or --magnification"):
+        compute(_params(_plvf(tmp_path), distance=None))
 
 
 def test_export_records_out_and_format(tmp_path):
