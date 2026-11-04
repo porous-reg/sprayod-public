@@ -69,6 +69,16 @@ def test_plvf_cli_equals_gui(qtbot, corrector, tmp_path):
     _same_outputs(tmp_path / "gui", tmp_path / "cli", ("tau_true", "flags", "plvf_true"))
 
 
+def test_collection_angle_cli_equals_gui(qtbot, corrector, tmp_path):
+    src = tmp_path / "plvf.npz"
+    np.savez(src, plvf=np.linspace(0.0005, 0.007, 3 * 8 * 8, dtype=np.float32).reshape(3, 8, 8))
+    fields = {"input_type": "plvf", "input": str(src), "plvf_unit": "mm", "half_angle": "10", "diameter": "7",
+              "collection_angle": "1.739"}
+    _gui(qtbot, corrector, {**fields, "use_angle": True}, tmp_path / "gui")
+    _cli(fields, tmp_path / "cli")
+    _same_outputs(tmp_path / "gui", tmp_path / "cli", ("tau_true", "flags", "plvf_true"))
+
+
 def test_odmap_cli_equals_gui(qtbot, corrector, tmp_path):
     src = tmp_path / "od.npz"
     np.savez(src, od=np.linspace(0.2, 3.0, 2 * 8 * 8, dtype=np.float32).reshape(2, 8, 8))

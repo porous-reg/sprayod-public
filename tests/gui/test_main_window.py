@@ -149,7 +149,29 @@ def test_camera_label_live(win):
     win.set_field("focal", "85")
     win.set_field("fnumber", "2.8")
     win.set_field("distance", "500")
-    assert "1.81" in win.camera_label.text()
+    assert win.camera_label.text() == "θc = 1.739°"
+
+
+def test_collection_angle_mode(win):
+    assert not visible(win, "collection_angle") and visible(win, "focal")
+    win.set_field("use_angle", True)
+    win.set_field("collection_angle", "1.5")
+    assert visible(win, "collection_angle")
+    for n in ("focal", "fnumber", "use_magnification", "distance", "magnification"):
+        assert not visible(win, n), n
+    assert win.camera_label.text() == "θc = 1.500°"
+    win.set_field("use_angle", False)
+    assert visible(win, "focal") and visible(win, "distance") and not visible(win, "collection_angle")
+
+
+def test_collection_angle_run_done_text(qtbot, win, plvf_file):
+    fill_plvf(win, plvf_file)  # lens fields stay filled; angle mode ignores them
+    win.set_field("use_angle", True)
+    win.set_field("collection_angle", "1.739")
+    run_and_wait(qtbot, win)
+    assert win.last_output is not None, win.status_label.text()
+    assert win.last_output.camera.camera_input == "angle"
+    assert "θc = 1.739°" in win.status_label.text() and "N_eq" not in win.status_label.text()
 
 
 def test_close_during_run(qtbot, win, plvf_40_frames):

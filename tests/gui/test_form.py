@@ -65,12 +65,59 @@ def test_q_ext_number_and_raw_type():
 
 def test_camera_summary_example(limits):
     s, ok = camera_summary(FormState(focal="85", fnumber="2.8", distance="500"), limits)
-    assert ok and "1.81" in s and "1.739" in s
+    assert ok and s == "θc = 1.739°" and "N_eq" not in s
 
 
 def test_camera_summary_out_of_range(limits):
     s, ok = camera_summary(FormState(focal="10", fnumber="22", distance="5000"), limits)
-    assert not ok and "1–8" in s
+    assert not ok and "0.394–3.141°" in s and "N_eq" not in s
+
+
+_ANGLE = dict(input_type="plvf", input="x.npz", plvf_unit="mm", half_angle="10", diameter="7")
+
+
+def test_angle_mode_ignores_lens_fields():
+    s = FormState(**_ANGLE, use_angle=True, collection_angle="1.5", focal="", fnumber="abc")
+    p = s.to_params()
+    assert (p.collection_angle, p.focal, p.fnumber, p.distance) == (1.5, None, None, None)
+
+
+def test_lens_mode_ignores_stale_angle():
+    s = FormState(**_ANGLE, use_angle=False, collection_angle="99", focal="135", fnumber="2.8", distance="1230")
+    p = s.to_params()
+    assert p.collection_angle is None and (p.focal, p.fnumber, p.distance) == (135.0, 2.8, 1230.0)
+
+
+def test_required_fields_angle_mode():
+    r = FormState(use_angle=True).required_fields()
+    assert "collection_angle" in r and not {"focal", "fnumber", "distance", "magnification"} & set(r)
+    assert "collection_angle" not in FormState().required_fields()
+
+
+@pytest.mark.parametrize("v", ["0", "-1", "90", "1,5", "abc"])
+def test_angle_mode_bad_value_names_field(v):
+    with pytest.raises(InputError) as e:
+        FormState(**_ANGLE, use_angle=True, collection_angle=v).to_params()
+    assert LABELS["collection_angle"] in str(e.value)
+
+
+@pytest.mark.parametrize("v,ok", [("0.394", True), ("3.141", True), ("3.1412", False), ("0", False), ("1,5", False)])
+def test_camera_summary_angle(v, ok, limits):
+    text, good = camera_summary(FormState(use_angle=True, collection_angle=v), limits)
+    assert good is ok and ("0.394–3.141" in text or ok or v in ("0", "1,5"))
+    if ok:
+        assert text == f"θc = {float(v):.3f}°"
+
+
+def test_camera_summary_angle_missing(limits):
+    text, good = camera_summary(FormState(use_angle=True, focal="85", fnumber="2.8", distance="500"), limits)
+    assert not good and LABELS["collection_angle"] in text
+
+
+def test_collection_angle_labels():
+    assert LABELS["collection_angle"] == "Collection angle θc (°)"
+    assert LABELS["use_angle"] == "Enter the collection angle directly"
+    assert "0.394–3.141" in TOOLTIPS["collection_angle"]
 
 
 def test_camera_summary_incomplete(limits):

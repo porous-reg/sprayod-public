@@ -4,7 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from sprayod.camera import equivalent_fstop
+from sprayod.camera import collection_angle, from_collection_angle
+from sprayod.domain import display_range
 from sprayod.images import GIF_FPS_MAX, ImageOptions
 from sprayod.io.frames import FrameRange
 from sprayod.pipeline import InputError, RunParams
@@ -26,6 +27,8 @@ LABELS: dict[str, str] = {
     "plvf_unit": "PLVF unit",
     "half_angle": "Diffuser half-angle (°)",
     "diameter": "Droplet diameter (µm)",
+    "use_angle": "Enter the collection angle directly",
+    "collection_angle": "Collection angle θc (°)",
     "focal": "Focal length (mm)",
     "fnumber": "F-number",
     "distance": "Working distance (mm)",
@@ -56,6 +59,9 @@ TOOLTIPS: dict[str, str] = {
                    "the input file. 0-based, stop exclusive.",
     "half_angle": "Half of the full diffuser angle. A 20° diffuser → 10.",
     "diameter": "Representative droplet diameter (Sauter mean).",
+    "use_angle": "Enter θc directly instead of computing it from the lens (focal length, F-number, distance).",
+    "collection_angle": "Collection half-angle θc = atan(D / (2z)): D = entrance-pupil diameter, z = lens to "
+                        "spray distance. Validated range 0.394–3.141°.",
     "focal": "Lens focal length.",
     "fnumber": "Lens aperture F-number.",
     "distance": "Distance from the lens to the spray plane.",
@@ -71,8 +77,9 @@ TOOLTIPS: dict[str, str] = {
     "gif_step": "The GIF uses every Nth frame. Use 4 or more for 400 frames to keep the GIF small.",
 }
 
-_NUMERIC = ("half_angle", "diameter", "focal", "fnumber", "distance", "magnification",
+_NUMERIC = ("half_angle", "diameter", "collection_angle", "focal", "fnumber", "distance", "magnification",
             "saturation", "wavelength", "n_particle")
+_LENS = ("focal", "fnumber", "distance", "magnification")
 
 
 _PATHS = ("input", "i0", "dark", "out_dir")
@@ -138,6 +145,8 @@ class FormState:
     out_dir: Path | str | None = None
     fmt: str = "npz"
     use_magnification: bool = False
+    use_angle: bool = False  # True: collection_angle is the camera input; the lens fields are ignored
+    collection_angle: str | float | None = None
     images_png: bool = False
     images_gif: bool = False
     image_scale: str = "fixed 0–8"
@@ -149,8 +158,12 @@ class FormState:
     def required_fields(self) -> list[str]:
         raw = [] if not _blank(self.i0_frames) else ["i0"]  # I0 frames alone: I0 from the input file
         extra = {"raw": raw, "odmap": ["od_base"], "plvf": ["plvf_unit"]}.get(self.input_type, [])
-        cam = "magnification" if self.use_magnification else "distance"
-        return ["input", *extra, "half_angle", "diameter", "focal", "fnumber", cam]
+        return ["input", *extra, "half_angle", "diameter", *self._camera_fields()]
+
+    def _camera_fields(self) -> list[str]:
+        if self.use_angle:
+            return ["collection_angle"]
+        return ["focal", "fnumber", "magnification" if self.use_magnification else "distance"]
 
     def to_params(self) -> RunParams:
         problems: list[str] = []
@@ -179,6 +192,8 @@ class FormState:
                 continue
             if f == "magnification" and not self.use_magnification:
                 continue
+            if (f in _LENS and self.use_angle) or (f == "collection_angle" and not self.use_angle):
+                continue  # the other camera mode is hidden and not used
             x = _num(LABELS[f], v, problems)
             if x is not None and f in ("half_angle", "saturation"):
                 if x < 0:
@@ -186,6 +201,9 @@ class FormState:
                     x = None
             elif x is not None and x <= 0:
                 problems.append(f"{LABELS[f]}: must be positive")
+                x = None
+            elif x is not None and f == "collection_angle" and x >= 90:
+                problems.append(f"{LABELS[f]}: must be below 90")
                 x = None
             vals[f] = x
         q_ext: float | str = "auto"
@@ -217,8 +235,8 @@ class FormState:
             input=Path(clean_path(self.input)),
             half_angle=vals["half_angle"],
             diameter=vals["diameter"],
-            focal=vals["focal"],
-            fnumber=vals["fnumber"],
+            focal=vals.get("focal"),
+            fnumber=vals.get("fnumber"),
             key=opt(self.key),
             i0=path(self.i0),
             i0_key=opt(self.i0_key),
@@ -236,6 +254,7 @@ class FormState:
             n_particle=vals.get("n_particle", 1.395),
             distance=vals.get("distance"),
             magnification=vals.get("magnification"),
+            collection_angle=vals.get("collection_angle"),
         )
 
     def to_image_options(self) -> ImageOptions | None:
@@ -267,25 +286,31 @@ class FormState:
 
 
 def camera_summary(state: FormState, limits: dict) -> tuple[str, bool]:
-    """One-line camera summary and whether N_eq is inside the model domain."""
-    cam = "magnification" if state.use_magnification else "distance"
-    missing = [LABELS[f] for f in ("focal", "fnumber", cam) if _blank(getattr(state, f))]
+    """One-line camera summary (theta_c) and whether it is inside the model domain.
+
+    The check uses the exact limits; the message shows them rounded inward.
+    """
+    names = state._camera_fields()
+    missing = [LABELS[f] for f in names if _blank(getattr(state, f))]
     if missing:
         return "Enter " + ", ".join(missing), False
     problems: list[str] = []
-    vals = {f: _num(LABELS[f], getattr(state, f), problems) for f in ("focal", "fnumber", cam)}
+    vals = {f: _num(LABELS[f], getattr(state, f), problems) for f in names}
     if problems:
         return problems[0], False
     try:
-        r = equivalent_fstop(
-            vals["focal"], vals["fnumber"],
-            working_distance_mm=None if state.use_magnification else vals["distance"],
-            magnification=vals["magnification"] if state.use_magnification else None,
-        )
+        if state.use_angle:
+            r = from_collection_angle(vals["collection_angle"])
+        else:
+            r = collection_angle(
+                vals["focal"], vals["fnumber"],
+                working_distance_mm=None if state.use_magnification else vals["distance"],
+                magnification=vals["magnification"] if state.use_magnification else None,
+            )
     except ValueError as e:
         return str(e), False
-    s = f"θc = {r.theta_c_deg:.3f}°, N_eq = {r.n_eq:.2f}"
-    lo, hi = limits["n_eq"]
-    if not (lo <= r.n_eq <= hi):
-        return f"{s} (outside {lo:g}–{hi:g})", False
-    return s, True
+    lo, hi = limits["collection_angle_deg"]
+    if not (lo <= r.theta_c_deg <= hi):
+        dlo, dhi = display_range(lo, hi)
+        return f"θc = {r.theta_c_deg:.6g}° (outside {dlo:.3f}–{dhi:.3f}°)", False
+    return f"θc = {r.theta_c_deg:.3f}°", True

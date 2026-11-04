@@ -85,7 +85,7 @@ def run(out_dir: Path) -> dict:
     images = sorted(p.relative_to(out_dir).as_posix() for p in rep.images)
     result = {
         **check_reference(output.result.tau_true),
-        "n_eq": round(float(output.camera.n_eq), 6),
+        "collection_half_angle_deg": round(float(output.camera.theta_c_deg), 6),
         "flag_fraction": float(output.result.flag_fraction),
         "files": sorted(p.relative_to(out_dir).as_posix() for p in rep.files),
         "images": images,

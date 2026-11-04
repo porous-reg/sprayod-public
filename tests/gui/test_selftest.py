@@ -3,6 +3,7 @@ import json
 import numpy as np
 import pytest
 
+from sprayod.camera import angle_from_ref_fstop
 from sprayod.gui.selftest import (
     REFERENCE_TAU_SHA256, REFERENCE_VALUES, TOLERANCE, run, synthetic_plvf,
 )
@@ -10,7 +11,9 @@ from sprayod.gui.selftest import (
 
 def test_selftest_deterministic(tmp_path):
     a = run(tmp_path / "a"); b = run(tmp_path / "b")
-    assert a["tau_true_sha256"] == b["tau_true_sha256"] and a["n_eq"] == pytest.approx(2.8)
+    assert a["tau_true_sha256"] == b["tau_true_sha256"]
+    assert a["collection_half_angle_deg"] == pytest.approx(angle_from_ref_fstop(2.8), abs=1e-6)
+    assert "n_eq" not in a
 
 
 def test_selftest_writes_json_and_outputs(tmp_path):
@@ -50,7 +53,7 @@ def test_selftest_matches_reference(tmp_path):
     assert res["hash_ok"] is True and res["values_ok"] is True and res["ok"] is True
     assert res["max_abs_drift"] <= TOLERANCE
     assert len(res["reference_values"]) == len(REFERENCE_VALUES) >= 4
-    assert res["n_eq"] == round(res["n_eq"], 6)
+    assert res["collection_half_angle_deg"] == round(res["collection_half_angle_deg"], 6)
 
 
 def test_check_reports_drift_size():

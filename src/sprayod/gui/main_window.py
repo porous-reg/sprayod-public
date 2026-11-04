@@ -25,7 +25,8 @@ TYPE_FIELDS = {
 # changing these does not change the computed result, so they keep it valid
 IMAGE_FIELDS = ("images_png", "images_gif", "image_scale", "frame_rate", "time_offset_ms", "gif_fps", "gif_step")
 EXPORT_ONLY = ("out_dir", "fmt", *IMAGE_FIELDS)
-CAMERA = ("focal", "fnumber", "distance", "magnification", "use_magnification")
+CAMERA = ("use_angle", "collection_angle", "focal", "fnumber", "distance", "magnification", "use_magnification")
+LENS_FIELDS = ("focal", "fnumber", "use_magnification", "distance", "magnification")
 STAGES = {"load": "Loading", "convert": "Converting", "correct": "Correcting", "done": "Finishing"}
 ERROR_STYLE = "color: #c62828;"
 PROGRESS_MAX = 1000
@@ -83,7 +84,8 @@ class MainWindow(QMainWindow):
             ("half_angle", "text", None), ("diameter", "text", None),
             ("wavelength", "text", None), ("n_particle", "text", None),
         ]))
-        cam = self._group("Camera", [
+        cam = self._group("Collection angle", [
+            ("use_angle", "check", LABELS["use_angle"]), ("collection_angle", "text", "e.g. 1.5"),
             ("focal", "text", None), ("fnumber", "text", None),
             ("use_magnification", "check", "Use magnification instead of working distance"),
             ("distance", "text", None), ("magnification", "text", None),
@@ -215,7 +217,7 @@ class MainWindow(QMainWindow):
 
     def _on_changed(self, name: str, value) -> None:
         setattr(self.state, name, value)
-        if name == "input_type" or name == "use_magnification":
+        if name in ("input_type", "use_magnification", "use_angle"):
             self._update_visibility()
         if name in CAMERA:
             self._update_camera()
@@ -230,8 +232,13 @@ class MainWindow(QMainWindow):
         for t, names in TYPE_FIELDS.items():
             for n in names:
                 self._set_row_visible(n, t == self.state.input_type)
-        self._set_row_visible("distance", not self.state.use_magnification)
-        self._set_row_visible("magnification", self.state.use_magnification)
+        angle = self.state.use_angle  # angle mode: only theta_c; else the lens rows
+        self._set_row_visible("collection_angle", angle)
+        for n in LENS_FIELDS:
+            self._set_row_visible(n, not angle)
+        if not angle:
+            self._set_row_visible("distance", not self.state.use_magnification)
+            self._set_row_visible("magnification", self.state.use_magnification)
 
     def _set_row_visible(self, name: str, on: bool) -> None:
         lay, field = self._rows[name]
@@ -307,7 +314,7 @@ class MainWindow(QMainWindow):
             return
         self._set_output(out)
         n = out.tau_meas.shape[0]
-        text = (f"Done: {n} frame{'s' if n != 1 else ''}, N_eq = {out.camera.n_eq:.2f}, "
+        text = (f"Done: {n} frame{'s' if n != 1 else ''}, θc = {out.camera.theta_c_deg:.3f}°, "
                 f"flagged pixels {out.result.flag_fraction:.1%}. Press Export to save.")
         if out.warnings:
             text += "\nWarnings: " + "; ".join(out.warnings)
