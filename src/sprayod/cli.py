@@ -38,6 +38,8 @@ def _build_parser() -> argparse.ArgumentParser:
     c.add_argument("--n-particle", type=float, default=1.395)
     c.add_argument("--half-angle", type=float, help="diffuser HALF angle in degrees (0-30)")
     c.add_argument("--diameter", type=float, help="droplet diameter in um")
+    c.add_argument("--collection-angle", type=float, metavar="DEG",
+                   help="collection half-angle θc in degrees, 0.394-3.141; instead of --focal/--fnumber/--distance")
     c.add_argument("--focal", type=float, help="lens focal length in mm")
     c.add_argument("--fnumber", type=float, help="lens F-number")
     g = c.add_mutually_exclusive_group()
@@ -108,13 +110,13 @@ def _params(a: argparse.Namespace) -> RunParams:
         plvf_unit=a.plvf_unit, q_ext=q_ext, wavelength=a.wavelength, n_particle=a.n_particle,
         half_angle=a.half_angle, diameter=a.diameter, focal=a.focal, fnumber=a.fnumber,
         distance=a.distance, magnification=a.magnification,
-        frames=a.frames, i0_frames=a.i0_frames, dark_frames=a.dark_frames,
+        frames=a.frames, i0_frames=a.i0_frames, dark_frames=a.dark_frames, collection_angle=a.collection_angle,
     )
 
 
 def _run(a: argparse.Namespace) -> tuple[list[str], list[str]]:
     need = {"--input-type": a.input_type, "--input": a.input, "--half-angle": a.half_angle,
-            "--diameter": a.diameter, "--focal": a.focal, "--fnumber": a.fnumber, "--out": a.out}
+            "--diameter": a.diameter, "--out": a.out}  # camera inputs: the pipeline checks them
     missing = [k for k, v in need.items() if v is None]
     if missing:
         raise InputError("missing required option(s): " + ", ".join(missing))

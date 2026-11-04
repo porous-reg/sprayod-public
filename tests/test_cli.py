@@ -39,6 +39,44 @@ def test_cli_plvf_end_to_end(tmp_path):
     assert not [p for p in (tmp_path / "o").iterdir() if p.name.startswith(".tmp")]
 
 
+def _angle_args(tmp_path, *cam):
+    args = _plvf_args(tmp_path)
+    i = args.index("--focal")
+    return args[:i] + ["--collection-angle", *cam] + args[i + 6:]  # drop --focal/--fnumber/--distance
+
+
+def test_cli_collection_angle(tmp_path):
+    rc = main(_angle_args(tmp_path, "1.5718"))
+    meta = json.loads((tmp_path / "o" / "metadata.json").read_text())
+    assert rc == 0 and meta["camera"]["camera_input"] == "angle"
+    assert meta["camera"]["collection_half_angle_deg"] == pytest.approx(1.5718)
+    assert meta["camera"]["working_distance_mm"] is None and "n_eq" not in meta["camera"]
+
+
+@pytest.mark.parametrize("extra", [
+    ["--focal", "135", "--fnumber", "2.8", "--distance", "1230"], ["--magnification", "0.1"], ["--focal", "135"],
+])
+def test_cli_collection_angle_with_lens_fails(tmp_path, capsys, extra):
+    rc = main(_angle_args(tmp_path, "1.5", *extra))
+    err = capsys.readouterr().err
+    assert rc != 0 and "collection angle or the lens" in err and "Traceback" not in err
+    assert not (tmp_path / "o").exists()
+
+
+def test_cli_no_camera_fails(tmp_path, capsys):
+    args = _plvf_args(tmp_path)
+    i = args.index("--focal")
+    assert main(args[:i] + args[i + 6:]) == 2
+    assert "collection angle or the lens" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "90", "nan"])
+def test_cli_bad_collection_angle_exit_2(tmp_path, capsys, value):
+    assert main(_angle_args(tmp_path, value)) == 2
+    err = capsys.readouterr().err
+    assert "collection angle" in err and "Traceback" not in err
+
+
 @pytest.mark.parametrize("fmt,ext", [("tif", "tif"), ("mat", "mat")])
 def test_cli_formats(tmp_path, fmt, ext):
     rc = main(_plvf_args(tmp_path) + ["--format", fmt])
