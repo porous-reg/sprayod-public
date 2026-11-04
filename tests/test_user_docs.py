@@ -60,9 +60,11 @@ def test_pdf_guide(path):
     text = _norm(" ".join(page.extract_text() or "" for page in reader.pages))
     assert "θc" in text
     assert "τ = -ln" in text or "-ln(I/I0)" in text
-    for key in ("67200", "table limit", "CNP²", "1.739", "1.985"):
+    for key in ("67200", "table limit", "CNP²", "1.739", "1.985", "0.394–3.141°", "--collection-angle"):
         assert key in text, key
     assert "FTPL" not in text
+    for page in reader.pages:  # per page: extracted lines keep the sentence that says "internal"
+        _n_eq_only_internal(page.extract_text() or "")
 
 
 def test_build_script_copies_docs():

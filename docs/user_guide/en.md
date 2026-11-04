@@ -186,7 +186,7 @@ Select the **Input type**. The form shows only the fields for this type.
 
 ![Collection angle outside range](img/04b_camera_outside.png){: .fig-sm}
 
-<p class="caption">Figure 3. F-number 16 at 1230 mm (f = 135 mm) gives θc = 0.197°: outside 0.394–3.141° (red line).</p>
+<p class="caption">Figure 3. F-number 16 at 1230 mm (f = 135 mm) gives θc = 0.196517°: outside 0.394–3.141° (red line).</p>
 
 ### 4.4 Output
 

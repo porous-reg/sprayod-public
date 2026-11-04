@@ -186,7 +186,7 @@ sprayod-gui.exe --self-test C:\temp\sprayod-selftest
 
 ![Collection angle 범위 밖](img/04b_camera_outside.png){: .fig-sm}
 
-<p class="caption">그림 3. f = 135 mm, 1230 mm에서 F수 16 → θc = 0.197°: 0.394–3.141° 범위 밖 (빨간 줄).</p>
+<p class="caption">그림 3. f = 135 mm, 1230 mm에서 F수 16 → θc = 0.196517°: 0.394–3.141° 범위 밖 (빨간 줄).</p>
 
 ### 4.4 Output (출력)
 
