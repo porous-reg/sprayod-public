@@ -319,7 +319,7 @@ The exe folder contains a real spray test set: `examples\g2_plvf\iso_octane_G2_P
 | | Droplet diameter (µm) | `7` |
 | | Wavelength / refractive index | `525` / `1.395` (defaults) |
 | 3 Collection angle | Focal length / F-number / Working distance | `135` / `2.8` / `1230` → θc = 1.123° |
-| | or Collection angle θc (°), direct | `1.122814` |
+| | or Collection angle θc (°), direct | `1.122813596` |
 | 4 Output | Output folder, format | any folder, `npz` |
 | | Frame rate (Hz) | empty (the 4 frames are not consecutive) |
 

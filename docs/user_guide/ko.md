@@ -319,7 +319,7 @@ exe 폴더에는 실제 분무 시험 세트 `examples\g2_plvf\iso_octane_G2_PLV
 | | Droplet diameter (µm) | `7` |
 | | Wavelength / refractive index | `525` / `1.395` (기본값) |
 | 3 Collection angle | Focal length / F-number / Working distance | `135` / `2.8` / `1230` → θc = 1.123° |
-| | 또는 Collection angle θc (°) 직접 입력 | `1.122814` |
+| | 또는 Collection angle θc (°) 직접 입력 | `1.122813596` |
 | 4 Output | Output folder, format | 아무 폴더, `npz` |
 | | Frame rate (Hz) | 비워 둠 (4 프레임이 연속이 아님) |
 

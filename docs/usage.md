@@ -122,7 +122,7 @@ The collection angle θc is the half-angle of the cone of light that the lens co
 
 D is the entrance-pupil diameter, f the focal length, N the F-number and z the distance from the spray plane to the lens (mm). With `--magnification m`, z = f (1 + m) / m. This is an on-axis approximation: it ignores the change of the collection cone for off-axis points.
 
-The simulations used F 1–8 of a 135 mm lens at 1230 mm, that is θc 0.394–3.141°. The values `--focal 135 --fnumber 2.8 --distance 1230` reproduce the simulation camera (θc = 1.122814°, the same as `--collection-angle 1.122814`). Internally the tool converts θc back to the F-number of that 135 mm lens (`internal_ref_fstop` in `metadata.json`), because the table is indexed by it. For a real experiment, use the real focal length and the real working distance. The published paper gives only f/2.8 and 0.191 mm/px. The focal length and working distance of the real experiment are unknown to us.
+The simulations used F 1–8 of a 135 mm lens at 1230 mm, that is θc 0.394–3.141°. The values `--focal 135 --fnumber 2.8 --distance 1230` reproduce the simulation camera (θc = 1.122813596°, the same as `--collection-angle 1.122813596`). Internally the tool converts θc back to the F-number of that 135 mm lens (`internal_ref_fstop` in `metadata.json`), because the table is indexed by it. For a real experiment, use the real focal length and the real working distance. The published paper gives only f/2.8 and 0.191 mm/px. The focal length and working distance of the real experiment are unknown to us.
 
 ## Validity domain and flags
 
