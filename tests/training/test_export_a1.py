@@ -29,7 +29,7 @@ def test_card_engine(out_dir):
     assert card["engine"] == "a1_resid_nunes" and card["r_method"] == "nunes_pyramid_tan"
     assert card["theta_max_rad"] == THETA_MAX
     assert card["et"] == {"spec": "C_add", "n_estimators": 350, "seed": card["training"]["seed"]}
-    assert card["origin_rule"].startswith("if c(0) > 0:")
+    assert card["origin_rule"].startswith("if c(0) > 0:") and "m_c = first tau > 0" in card["origin_rule"]
     assert card["previous_model"]["engine"] == "lut" and "v1_metrics" not in card
     assert len(card["support"]) == 840
 
@@ -43,4 +43,5 @@ def test_golden_only(out_dir, tmp_path):
     main(["--golden-only", "--out-models", str(out_dir), "--out-golden", str(out)])
     g = pd.read_csv(out)
     assert list(g.columns) == FEATURES + [TARGET, "R", "pred"] and len(g) == 20
+    assert sorted(g["diffuser_half_angle_deg"].unique()) == [0, 5, 10, 15, 20, 25, 30]
     assert np.all((g["pred"] >= 0) & (g["pred"] <= 8)) and np.all((g["R"] > 0) & (g["R"] <= 1))

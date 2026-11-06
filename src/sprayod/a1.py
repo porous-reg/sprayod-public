@@ -5,7 +5,7 @@ time); resid is the ET-C residual table row (lut.npz key "resid_od").
 The card field "origin_rule" records the post-processing implemented by
 ``assemble_curve``:
 
-    if c(0) > 0: line c(m_c)*tau/m_c on [0, m_c), m_c = first tau >= 0 with c >= 0.5;
+    if c(0) > 0: line c(m_c)*tau/m_c on [0, m_c), m_c = first tau > 0 with c >= 0.5;
     c(tau<0) = 0; isotonic; clip [0, 8]
 
 Notes on edge cases:

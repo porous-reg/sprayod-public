@@ -101,6 +101,14 @@ PLVF is the liquid volume per projected area along the line of sight (mm³/mm² 
 | True OD (table range) | 0–8 | pixel gets flag bit 1, value at the table limit |
 | Wavelength / refractive index | 525 nm / 1.395 | warning (more than 5 nm or 0.02 different) |
 
+### 2.8 Model
+
+- The model is called **A1**. It has two parts: the Nunes single-scattering ratio **R** and a residual table (ExtraTrees, trained on the simulations).
+- The tool computes R one time for each condition. This takes about **3 s**. The first run after you start the program is slower for this reason.
+- The model gives a curve from measured τ to true τ. The tool applies the curve to each pixel.
+- Check against the V2 selection set: RMSE about **0.19**. The old lookup table had about **0.36**.
+- **An independent check (V2b) is not done yet.** Do not treat the accuracy as confirmed.
+
 ## 3. Install and start
 
 1. Get the zip file `sprayod-gui-<version>-win64.zip` from the lab. Unzip it to a folder. Keep all files in the folder together.
@@ -327,10 +335,10 @@ Expected result (spray region = measured τ > 0.05):
 
 | Frame (cell) | Mean measured τ | Mean corrected τ | Flagged spray pixels |
 |---|---:|---:|---:|
-| 1 (36) | 1.710 | **3.883** | 18.8 % |
-| 2 (53) | 1.316 | **3.034** | 10.7 % |
-| 3 (86) | 0.550 | **1.253** | 0 % |
-| 4 (120) | 0.238 | **0.561** | 0 % |
+| 1 (36) | 1.710 | **3.593** | 18.8 % |
+| 2 (53) | 1.316 | **2.779** | 10.7 % |
+| 3 (86) | 0.550 | **1.139** | 0 % |
+| 4 (120) | 0.238 | **0.528** | 0 % |
 
 - The GUI shows "Flagged: 0.87%". This is the fraction of ALL pixels of the 4 frames. The table above gives the fraction of the spray pixels only.
 - Frames 36 and 53 are early in the injection. The dense core near the nozzle has a measured τ above the supported range. 18.8 % and 10.7 % of the spray pixels there have flag bit 1. Their corrected value is the table limit (up to 8). Do not use these pixels for quantitative work.

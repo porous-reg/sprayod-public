@@ -1,5 +1,4 @@
 """A1 engine: tau_true = assemble(tau/R + resid) with runtime Nunes R (Task 3)."""
-import os
 from pathlib import Path
 
 import numpy as np
@@ -17,16 +16,9 @@ TAU = np.round(np.arange(-0.2, 8.0001, 0.01), 4)
 
 
 @pytest.fixture(scope="module")
-def a1_dir():
-    d = Path(os.environ.get("A1_MODEL_DIR", ROOT / "training" / "results" / "a1" / "models"))
-    if not ((d / "lut.npz").is_file() and (d / "model_card.json").is_file()):
-        pytest.skip("A1 model files not built; run python -m training.export_a1")
-    return d
-
-
-@pytest.fixture(scope="module")
-def a1_corrector(a1_dir):
-    return Corrector(model_dir=a1_dir)
+def a1_corrector():
+    """The shipped default model (src/sprayod/models) is A1."""
+    return Corrector()
 
 
 # --- pure unit tests (no model files) ---------------------------------------
@@ -75,9 +67,9 @@ def test_assemble_clip_upper():
 
 # --- model-dependent tests -----------------------------------------------------
 
-def test_engine_attr(a1_corrector, corrector):
+def test_engine_attr(a1_corrector):
     assert a1_corrector.engine == "a1_resid_nunes"
-    assert corrector.engine == "lut"
+    assert Corrector(model_dir=DATA / "v1_model").engine == "lut"
 
 
 def _check_origin(corr, n):
@@ -109,7 +101,7 @@ def test_a1_out_of_support_flag(a1_corrector):
     assert res.tau_true[0, 0, 0] <= 8
 
 
-def test_r_cached(a1_dir, monkeypatch):
+def test_r_cached(monkeypatch):
     calls = []
     real = a1.nunes_ratio
 
@@ -118,7 +110,7 @@ def test_r_cached(a1_dir, monkeypatch):
         return real(*args)
 
     monkeypatch.setattr(a1, "nunes_ratio", counting)
-    c = Corrector(model_dir=a1_dir)
+    c = Corrector()
     cond = Condition(10, 2.8, 7.0)
     c.correct(np.array([[[1.0]]]), cond)
     c.correct(np.array([[[2.0]]]), Condition(10.0 + 1e-12, 2.8, 7.0))  # same after rounding to 9 dp
@@ -127,7 +119,7 @@ def test_r_cached(a1_dir, monkeypatch):
 
 def test_golden_a1(a1_corrector):
     df = pd.read_csv(DATA / "golden_a1.csv")
-    assert len(df) == 20
+    assert len(df) == 20 and sorted(df["diffuser_half_angle_deg"].unique()) == [0, 5, 10, 15, 20, 25, 30]
     for r in df.itertuples(index=False):
         cond = Condition(r.diffuser_half_angle_deg, r.f_stop, r.droplet_diameter_um)
         res = a1_corrector.correct(np.array([[[r.measured_od]]]), cond)

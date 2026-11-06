@@ -4,6 +4,9 @@ Run from the repo root:  python -m training.export_lut
 Refits the hybrid on all rows (seed SEED), builds the table, applies the
 support_isotonic monotone step (support from all 840 conditions), and writes
 lut.npz, model_card.json and tests/data/golden_v1.csv.
+
+WARNING: since A1 (2026-11-06) src/sprayod/models ships the A1 model (python -m training.export_a1).
+This v1 exporter would overwrite it; the v1 files are kept in tests/data/v1_model.
 """
 from __future__ import annotations
 

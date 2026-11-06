@@ -9,7 +9,9 @@ from sprayod import engine
 from sprayod.domain import FLAG_NAN, FLAG_OUT_OF_SUPPORT, Condition, DomainError
 
 
-def test_golden_v1_rows(corrector):
+def test_golden_v1_rows():
+    """v1 LUT engine kept for rollback: v1 model files in tests/data/v1_model."""
+    corrector = engine.Corrector(model_dir=Path(__file__).parent / "data" / "v1_model")
     path = Path(__file__).parent / "data" / "golden_v1.csv"
     df = pd.read_csv(path)
     assert len(df) == 20

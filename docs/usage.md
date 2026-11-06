@@ -13,7 +13,7 @@ pip install -e .
 sprayod correct --help
 ```
 
-The correction engine itself (LUT interpolation) uses numpy only. The package needs scipy, miepython 3.x (3.0 or newer, older than 4; tested with 3.0.2 and 3.3.0), tifffile, h5py, matplotlib, Pillow and imageio for domain lookup, Mie, file I/O and previews. It does not need pandas, LightGBM, PyTorch or scikit-learn. These are only for training and the tests: use `pip install -e .[train,dev]` to rebuild the model or run the tests (see docs/training.md).
+The curve for each pixel uses numpy only. The single-scattering ratio R needs scipy and miepython. The package needs scipy, miepython 3.x (3.0 or newer, older than 4; tested with 3.0.2 and 3.3.0), tifffile, h5py, matplotlib, Pillow and imageio for domain lookup, Mie, file I/O and previews. It does not need pandas, LightGBM, PyTorch or scikit-learn. These are only for training and the tests: use `pip install -e .[train,dev]` to rebuild the model or run the tests (see docs/training.md).
 
 ## Graphical user interface (GUI)
 
@@ -289,13 +289,22 @@ ROI mode (`--roi`) gives one value per frame. It has no images: the tool writes 
 
 A new export with images first writes the new images. Then it deletes the earlier `frame_*.png` and `animation.gif` in `images` that it did not write. If the image export fails, the earlier images stay. An export without `--images` deletes the earlier `frame_*.png` and `animation.gif`. It removes the folder `images` only when the folder is then empty. The tool does not touch other files.
 
-## Engine
+## Model / 모델
 
-The engine is a 4-D lookup table. It is built from the hybrid machine-learning model. It is monotone in the measured OD. The interpolation uses numpy only. The measured time was 6.2 s for 1e8 pixels. This was one run on the author's desktop (16-thread CPU, Python 3.12) on 2026-10-15. Your time can differ.
+The correction model is called A1. It has two parts:
 
-The table covers true OD from 0 to 8 (the training range). A measured OD above the supported range for the condition gets flag bit 1. Its corrected value is the table edge (up to 8). This value is not physical.
+- **Single-scattering part.** The Nunes single-scattering ratio R(HA, collection angle, d) gives τ_true ≈ τ_meas / R. The tool computes R once for each condition. It takes about 3 s and the tool keeps the result for the next call in the same process.
+- **Residual part.** An ExtraTrees model, trained on the 840 simulated conditions, gives a residual table. The table adds a correction to τ_meas / R. The tool shifts the curve to zero at τ = 0 and makes it monotone.
 
-V1 holdout: hybrid model RMSE 0.0871, MAE 0.0470. LUT RMSE 0.0879, MAE 0.0480. We chose the LUT variant and its 1.025 threshold after we saw the holdout numbers. See [paper_notes.md](paper_notes.md).
+The result for one condition is a curve from measured OD to true OD. The tool applies the curve to every pixel. Pixel work uses numpy only. The first call for a new condition takes about 3 s more (cold start, measured 2.8 s for `Corrector().correct(np.zeros(1), Condition(10, 2.8, 7))` on the author's desktop, Python 3.12, 2026-11-06; your time can differ). The model file is `src/sprayod/models/lut.npz` (key `resid_od`). Its card is `model_card.json` (`"engine": "a1_resid_nunes"`).
+
+The curve covers true OD from 0 to 8 (the training range). A measured OD above the supported range for the condition gets flag bit 1. Its corrected value is the table edge (up to 8). This value is not physical.
+
+Validation status:
+
+- **V2** (384 points, the set we used to select A1): RMSE about **0.19**. The old LUT (v1) had about **0.36** on the same set. V2 is a selection set, so this is not an independent estimate.
+- **V2b** (new web simulations at conditions away from the grid and from V2): **pending**. The criteria are fixed before the runs. Treat the accuracy of A1 as unconfirmed until V2b is done.
+- The old v1 model (4-D lookup table, V1 holdout RMSE 0.0879) is kept for rollback tests in `tests/data/v1_model`. See [paper_notes.md](paper_notes.md).
 
 ## Real spray test set: iso-octane ECN Spray G2 PLVF (4 frames)
 

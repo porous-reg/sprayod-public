@@ -15,7 +15,7 @@ sprayod corrects the multiple-scattering bias in spray optical depth (OD). It ma
 pip install -e .
 ```
 
-Python 3.10 or newer is required. The correction engine itself (LUT interpolation) uses numpy only. The package needs scipy, miepython 3.x (3.0 or newer, older than 4; tested with 3.0.2 and 3.3.0), tifffile, h5py, matplotlib, Pillow and imageio for domain lookup, Mie, file I/O and previews. It does not need pandas, LightGBM, PyTorch or scikit-learn. These are only for training and the tests: use `pip install -e .[train,dev]` to rebuild the model or run the tests (see docs/training.md).
+Python 3.10 or newer is required. The curve for each pixel uses numpy only. The single-scattering ratio R needs scipy and miepython. The package needs scipy, miepython 3.x (3.0 or newer, older than 4; tested with 3.0.2 and 3.3.0), tifffile, h5py, matplotlib, Pillow and imageio for domain lookup, Mie, file I/O and previews. It does not need pandas, LightGBM, PyTorch or scikit-learn. These are only for training and the tests: use `pip install -e .[train,dev]` to rebuild the model or run the tests (see docs/training.md).
 
 ## Quick start
 
@@ -62,18 +62,9 @@ User guides for exe users (PDF, also in the exe folder): [English](docs/user_gui
 
 A condition outside this domain stops with an error. A pixel outside the supported measured-OD range gets flag bit 1.
 
-## Engine
+## Model
 
-The engine is a 4-D lookup table (LUT). It is built from the hybrid machine-learning model. It is monotone in the measured OD. The interpolation uses numpy only. The measured time was 6.2 s for 1e8 pixels. This was one run on the author's desktop (16-thread CPU, Python 3.12) on 2026-10-15. Your time can differ.
-
-V1 holdout results:
-
-| Engine | RMSE | MAE |
-|---|---|---|
-| Hybrid model | 0.0871 | 0.0470 |
-| LUT | 0.0879 | 0.0480 |
-
-We chose the LUT variant and its acceptance threshold (1.025) after we saw the V1 holdout numbers. The LUT numbers are therefore not an untouched holdout estimate. See [docs/paper_notes.md](docs/paper_notes.md).
+The correction model is A1: the Nunes single-scattering ratio R (computed once for each condition, about 3 s) plus an ExtraTrees residual table. On the V2 selection set the RMSE is about 0.19. The old lookup table (v1) had about 0.36. Independent validation (V2b) is pending. See [docs/usage.md](docs/usage.md).
 
 ## License
 

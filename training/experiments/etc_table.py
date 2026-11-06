@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RES = ROOT / "training" / "results" / "experiments"
 NODE_CSV = RES / "etc_node_ratios.csv"
 OUT = RES / "etc_table.json"
-SHIPPED = ROOT / "src" / "sprayod" / "models" / "lut.npz"
+SHIPPED = ROOT / "tests" / "data" / "v1_model" / "lut.npz"  # v1 LUT (key true_od); src now ships A1
 HA, FS, DIA, MEAS = FEATURES
 BATCH = 20
 

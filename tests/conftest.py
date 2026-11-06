@@ -1,5 +1,6 @@
 import json
 from importlib import resources
+from pathlib import Path
 
 import pytest
 
@@ -17,20 +18,22 @@ def domain(card):
     return Domain.from_card(card)
 
 
+V1_MODEL = Path(__file__).parent / "data" / "v1_model"  # v1 LUT (key true_od), kept for the Lut runtime tests
+
+
 @pytest.fixture(scope="session")
 def lut():
     from sprayod.lut import Lut
 
-    return Lut.load(resources.files("sprayod.models").joinpath("lut.npz"))
+    return Lut.load(V1_MODEL / "lut.npz")
 
 
 @pytest.fixture(scope="session")
 def raw():
     import numpy as np
 
-    with resources.as_file(resources.files("sprayod.models").joinpath("lut.npz")) as p:
-        with np.load(p) as z:
-            return {k: z[k] for k in z.files}
+    with np.load(V1_MODEL / "lut.npz") as z:
+        return {k: z[k] for k in z.files}
 
 
 @pytest.fixture(scope="session")

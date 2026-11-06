@@ -7,7 +7,7 @@ Fits ET-C (SPECS["C_add"], all 840 conditions, seed SEED), evaluates its raw tre
 lut.npz (key resid_od + the four axes) and model_card.json. Default output is the
 git-ignored training/results/a1/models/; Task 4 copies the files into src/sprayod/models.
 --golden-only fits nothing: it reads the model in --out-models with sprayod.engine.Corrector
-and writes the golden CSV (the same 20 held-out rows as export_lut) for tests/test_engine_a1.py.
+and writes the golden CSV (20 held-out rows spread over the HA levels) for tests/test_engine_a1.py.
 """
 from __future__ import annotations
 
@@ -34,8 +34,25 @@ from training.lut import TABLE_AXES, build_table, support_table
 DEFAULT_OUT = Path(__file__).resolve().parent / "results" / "a1" / "models"
 DEFAULT_GOLDEN = Path(__file__).resolve().parents[1] / "tests" / "data" / "golden_a1.csv"
 N_ESTIMATORS = 350
-ORIGIN_RULE = ("if c(0) > 0: line c(m_c)*tau/m_c on [0, m_c), m_c = first tau >= 0 with c >= 0.5; "
+ORIGIN_RULE = ("if c(0) > 0: line c(m_c)*tau/m_c on [0, m_c), m_c = first tau > 0 with c >= 0.5; "
                "c(tau<0) = 0; isotonic; clip [0, 8]")
+
+
+def pick_golden_rows(test: pd.DataFrame, n_rows: int = 20) -> pd.DataFrame:
+    """Deterministic spread over the HA levels: sort by FEATURES, take evenly spaced rows per HA level.
+
+    7 levels (0, 5, ..., 30): 3 rows each for the first 6 levels, 2 for the last (n_rows = 20).
+    """
+    test = test.sort_values(FEATURES, kind="stable")
+    levels = sorted(test["diffuser_half_angle_deg"].unique())
+    base, extra = divmod(n_rows, len(levels))
+    parts = []
+    for i, ha in enumerate(levels):
+        grp = test[test["diffuser_half_angle_deg"] == ha]
+        k = min(base + (1 if i < extra else 0), len(grp))
+        idx = np.unique(np.round(np.linspace(0, len(grp) - 1, k)).astype(int))
+        parts.append(grp.iloc[idx])
+    return pd.concat(parts)
 
 
 def write_golden(model_dir: Path, out_csv: Path) -> pd.DataFrame:
@@ -45,7 +62,7 @@ def write_golden(model_dir: Path, out_csv: Path) -> pd.DataFrame:
 
     corr = Corrector(model_dir=model_dir)
     _, test = split_conditions(load_dataset())
-    test = test.sort_values(FEATURES[:3], kind="stable").head(20)
+    test = pick_golden_rows(test)
     golden = test[FEATURES + [TARGET]].copy()
     golden["R"] = [corr._ratio(Condition(r.diffuser_half_angle_deg, r.f_stop, r.droplet_diameter_um))
                    for r in golden.itertuples(index=False)]
