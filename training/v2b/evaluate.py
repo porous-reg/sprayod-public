@@ -21,6 +21,13 @@ value is the top edge (8), which means no ceiling below 8.
 Mass closure (report only): per condition (both ranges together) sum(corrected)/sum(true) - 1,
 mean |.| and max |.| over conditions (training.a1.evaluate.mass_closure).
 
+Card handling (criteria "trusted_none_rule" / "trusted_all_pass_rule"), output field
+"card_trusted_tau_meas_max": trusted range None -> 0.0 (every tau_meas > 0 is flagged);
+all bins pass (value 8, the top edge) -> field omitted (no card key); otherwise the value.
+
+Input checks: measured OD (and true OD) must be finite; the runs must be unique
+(condition, range) pairs, and a full set must be 24 conditions x ranges 1 and 2.
+
 When every run has "measured_od_roi1mm", the same metrics are reported for that extraction
 under "roi1mm". The primary result stays the V2-method extraction.
 """
@@ -64,6 +71,29 @@ def trusted_range(bin_rmse: list, edges: list[float], rmse_max: float):
             break
         top = hi
     return top
+
+
+def card_trusted(trusted, edges: list[float]):
+    """Value for the model card key trusted_tau_meas_max, or None to omit the key."""
+    if trusted is None:
+        return 0.0
+    if trusted >= edges[-1]:
+        return None
+    return float(trusted)
+
+
+def validate_runs(runs: list[dict], keys: tuple[str, ...] = ("measured_od", "true_od", "measured_od_roi1mm")) -> None:
+    for r in runs:
+        for k in keys:
+            if k in r and not np.all(np.isfinite(np.asarray(r[k], dtype=float))):
+                raise SystemExit(f"non-finite value in {k} of run {r.get('cond')} range {r.get('range')}")
+    pairs = [(r["cond"], r["range"]) for r in runs]
+    if len(set(pairs)) != len(pairs):
+        raise SystemExit("duplicate (condition, range) runs")
+    if len(runs) == N_FULL:
+        conds = {c for c, _ in pairs}
+        if len(conds) != N_FULL // 2 or any({k for c2, k in pairs if c2 == c} != {1, 2} for c in conds):
+            raise SystemExit(f"{N_FULL} runs must be {N_FULL // 2} unique conditions x ranges 1 and 2")
 
 
 def _metrics(rows: dict, pred: np.ndarray, criteria: dict) -> dict:
@@ -122,6 +152,7 @@ def evaluate(runs_path: Path = RUNS, criteria_path: Path = CRITERIA, partial: bo
                          f"(use --partial for a labelled partial result)")
     if not runs:
         raise SystemExit("no runs recorded")
+    validate_runs(runs)
     criteria = json.loads(Path(criteria_path).read_text(encoding="utf-8"))
     a1, v1 = Corrector(), Corrector(model_dir=v1_dir)
     out = {
@@ -134,6 +165,9 @@ def evaluate(runs_path: Path = RUNS, criteria_path: Path = CRITERIA, partial: bo
     }
     out["pass"] = out["a1"]["pass"]
     out["trusted_tau_meas_max"] = out["a1"]["trusted_tau_meas_max"]
+    card_value = card_trusted(out["trusted_tau_meas_max"], criteria["tau_meas_bins"])
+    if card_value is not None:
+        out["card_trusted_tau_meas_max"] = card_value
     out["roi1mm"] = (_one_extraction(runs, "measured_od_roi1mm", a1, v1, criteria)
                      if all("measured_od_roi1mm" in r for r in runs) else None)
     return out

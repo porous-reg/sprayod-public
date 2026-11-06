@@ -34,6 +34,34 @@ def nunes_ratio(half_angle_deg: float, n_eq: float, diameter_um: float) -> float
     return _nunes_ratio(half_angle_deg, n_eq, diameter_um)
 
 
+_R_CACHE: dict[tuple[float, float, float], float] = {}  # module level: shared by all Corrector instances
+
+
+def condition_ratio(half_angle_deg: float, n_eq: float, diameter_um: float) -> float:
+    """Validated Nunes R of a condition, cached per (HA, n_eq, d) rounded to 9 decimals.
+
+    R depends only on the condition and the fixed THETA_MAX, so the cache is shared.
+    """
+    k = (round(float(half_angle_deg), 9), round(float(n_eq), 9), round(float(diameter_um), 9))
+    if k not in _R_CACHE:
+        r = float(nunes_ratio(*k))
+        if not (np.isfinite(r) and 0.0 < r <= 1.0):
+            raise RuntimeError(f"invalid Nunes ratio R={r!r} for HA={k[0]}, n_eq={k[1]}, d={k[2]} um (need 0 < R <= 1)")
+        _R_CACHE[k] = r
+    return _R_CACHE[k]
+
+
+def check_card_matches_runtime(card: dict) -> None:
+    """The card must describe the R method this runtime implements."""
+    from .nunes.ratio import THETA_MAX
+
+    if card.get("r_method") != "nunes_pyramid_tan":
+        raise RuntimeError(f"model card r_method {card.get('r_method')!r} != 'nunes_pyramid_tan'")
+    t = card.get("theta_max_rad")
+    if t is None or abs(float(t) - THETA_MAX) > 1e-12:
+        raise RuntimeError(f"model card theta_max_rad {t!r} != runtime THETA_MAX {THETA_MAX!r}")
+
+
 def isotonic_increasing(y) -> np.ndarray:
     """Least-squares non-decreasing fit (pool adjacent violators, equal weights)."""
     y = np.asarray(y, dtype=np.float64)

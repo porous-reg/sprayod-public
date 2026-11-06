@@ -101,7 +101,14 @@ def test_a1_out_of_support_flag(a1_corrector):
     assert res.tau_true[0, 0, 0] <= 8
 
 
-def test_r_cached(monkeypatch):
+@pytest.fixture
+def fresh_r_cache():
+    a1._R_CACHE.clear()
+    yield
+    a1._R_CACHE.clear()
+
+
+def test_r_cached(monkeypatch, fresh_r_cache):
     calls = []
     real = a1.nunes_ratio
 
@@ -115,6 +122,35 @@ def test_r_cached(monkeypatch):
     c.correct(np.array([[[1.0]]]), cond)
     c.correct(np.array([[[2.0]]]), Condition(10.0 + 1e-12, 2.8, 7.0))  # same after rounding to 9 dp
     assert len(calls) == 1
+    Corrector().correct(np.array([[[1.0]]]), cond)  # a new instance (web app: one per job) reuses R
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("bad", [0.0, -0.1, 1.5, float("nan"), float("inf")])
+def test_invalid_r_raises(monkeypatch, fresh_r_cache, bad):
+    monkeypatch.setattr(a1, "nunes_ratio", lambda *a: bad)
+    with pytest.raises(RuntimeError, match=r"HA=10\.0.*d=7\.0"):
+        Corrector().correct(np.array([[[1.0]]]), Condition(10, 2.8, 7.0))
+    assert not a1._R_CACHE
+
+
+def test_r_one_is_valid(monkeypatch, fresh_r_cache):
+    monkeypatch.setattr(a1, "nunes_ratio", lambda *a: 1.0)
+    assert a1.condition_ratio(0, 2.8, 7.0) == 1.0
+
+
+@pytest.mark.parametrize("extra", [{"r_method": "other"}, {"theta_max_rad": 0.70}, {"theta_max_rad": None}])
+def test_card_runtime_mismatch_raises(tmp_path, extra):
+    c = Corrector(model_dir=_model_copy(tmp_path, **extra))
+    with pytest.raises(RuntimeError, match="model card"):
+        c.correct(np.array([[[1.0]]]), Condition(10, 2.8, 7.0))
+
+
+def test_shipped_card_matches_runtime():
+    import json
+    from importlib import resources
+    card = json.loads(resources.files("sprayod.models").joinpath("model_card.json").read_text(encoding="utf-8"))
+    a1.check_card_matches_runtime(card)
 
 
 def test_golden_a1(a1_corrector):

@@ -32,6 +32,7 @@ def test_cli_plvf_end_to_end(tmp_path):
     for name in ("flags.npz", "preview.png", "preview.gif"):
         assert (tmp_path / "o" / name).exists()
     assert meta["sprayod_version"] == sprayod.__version__
+    assert meta["engine"] == "a1_resid_nunes"
     assert len(meta["model_sha256"]) == 64 and "flag_fraction" in meta and "warnings" in meta
     assert meta["timestamp_utc"].endswith("+00:00") or meta["timestamp_utc"].endswith("Z")
     assert "natural log" in meta["units"]

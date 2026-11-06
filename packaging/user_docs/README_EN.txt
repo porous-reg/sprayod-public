@@ -58,7 +58,7 @@ MOST IMPORTANT LIMITS
 - Validated: half-angle 0-30 deg, collection angle θc 0.394–3.141°
   (the simulations used F 1-8 of a 135 mm lens at 1230 mm), diameter 2.5-21.5 um,
   525 nm, n = 1.395, monodisperse spheres, true OD 0-8.
-- Flag bit 1 = outside the supported range: the value is the table limit
+- Flag bit 1 = outside the supported range: the value is the model limit
   (up to 8), not physical. Do not use flagged pixels for quantitative work.
 - PLVF input is a relative demonstration, not a validation.
 - Keep metadata.json with every result.

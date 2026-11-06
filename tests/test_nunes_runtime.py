@@ -23,6 +23,7 @@ def test_ratio_half_angle_zero():
     assert ref == pytest.approx(0.8905, abs=1e-4)
 
 
+@pytest.mark.slow
 def test_ratio_range():
     rng = np.random.default_rng(0)
     for _ in range(20):

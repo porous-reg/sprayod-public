@@ -45,3 +45,11 @@ def test_golden_only(out_dir, tmp_path):
     assert list(g.columns) == FEATURES + [TARGET, "R", "pred"] and len(g) == 20
     assert sorted(g["diffuser_half_angle_deg"].unique()) == [0, 5, 10, 15, 20, 25, 30]
     assert np.all((g["pred"] >= 0) & (g["pred"] <= 8)) and np.all((g["R"] > 0) & (g["R"] <= 1))
+
+
+def test_golden_only_requires_out_models(tmp_path, capsys):
+    with pytest.raises(SystemExit) as e:
+        main(["--golden-only", "--out-golden", str(tmp_path / "g.csv")])
+    assert e.value.code == 2
+    assert "--out-models" in capsys.readouterr().err
+    assert not (tmp_path / "g.csv").exists()

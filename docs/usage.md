@@ -290,7 +290,7 @@ ROI mode (`--roi`) gives one value per frame. It has no images: the tool writes 
 
 A new export with images first writes the new images. Then it deletes the earlier `frame_*.png` and `animation.gif` in `images` that it did not write. If the image export fails, the earlier images stay. An export without `--images` deletes the earlier `frame_*.png` and `animation.gif`. It removes the folder `images` only when the folder is then empty. The tool does not touch other files.
 
-## Model / 모델
+## Model
 
 The correction model is called A1. It has two parts:
 
@@ -299,7 +299,7 @@ The correction model is called A1. It has two parts:
 
 The result for one condition is a curve from measured OD to true OD. The tool applies the curve to every pixel. Pixel work uses numpy only. The first call for a new condition takes about 3 s more (cold start, measured 2.8 s for `Corrector().correct(np.zeros(1), Condition(10, 2.8, 7))` on the author's desktop, Python 3.12, 2026-11-06; your time can differ). The model file is `src/sprayod/models/lut.npz` (key `resid_od`). Its card is `model_card.json` (`"engine": "a1_resid_nunes"`).
 
-The curve covers true OD from 0 to 8 (the training range). A measured OD above the supported range for the condition gets flag bit 1. Its corrected value is the table edge (up to 8). This value is not physical.
+The curve covers true OD from 0 to 8 (the training range). **Limit at small τ:** below the first training point (true OD 0.5) the curve is not trained and can be flat. Example: HA 30°, F 2.8, d 7 µm, measured τ 0.03–0.10 all give 0.42. A measured OD above the supported range for the condition gets flag bit 1. Its corrected value is the table edge (up to 8). This value is not physical.
 
 Validation status:
 

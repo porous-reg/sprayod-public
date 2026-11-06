@@ -291,10 +291,11 @@ Each pixel in `flags` has a value. The bits add up (for example 3 = 1 + 2).
 - `flag_fraction` (in `metadata.json`, and "Flagged" in the GUI) is the fraction of ALL pixels with any flag. Most pixels are often background, so check the fraction inside the spray also.
 - **Do not use flagged pixels for quantitative work.**
 
-### 5.2 The plateau at 8 is a table limit
+### 5.2 Values above the supported range are a model limit
 
-- The table covers true τ from 0 to 8 (the simulation range).
-- A measured τ above the supported range gets the table edge value (up to 8). In the corrected image, these pixels look like a flat area at 8. **This value is not physical.** It only says "the true τ is high, and the model cannot tell how high".
+- The model covers true τ from 0 to 8 (the simulation range).
+- At small measured τ (below the first training point, true OD 0.5) the curve is not trained and can be flat. Example: HA 30°, F 2.8, d 7 µm, measured τ 0.03–0.10 all give 0.42.
+- A measured τ above the supported range gets the table edge value (up to 8). The curve there rises toward 8 and these pixels are flagged; they do not always look like a flat area at 8. **This value is not physical.** It only says "the true τ is high, and the model cannot tell how high".
 
 ### 5.3 metadata.json
 
@@ -351,7 +352,7 @@ Expected result (spray region = measured τ > 0.05):
 
 ## 7. Limits and good practice
 
-- **Simulation-based.** The table comes from Monte Carlo simulations with the Multi-Scattering web software (Jönsson & Berrocal, *Opt. Express* 28, 37612 (2020)), converted to a 4-D lookup table.
+- **Simulation-based.** The table comes from Monte Carlo simulations with the Multi-Scattering web software (Jönsson & Berrocal, *Opt. Express* 28, 37612 (2020)), used to train the A1 model: the Nunes single-scattering ratio R (computed once per condition) plus an ExtraTrees residual table.
 - **No experimental absolute-accuracy claim.** sprayod has not been compared with an experiment that has a known true OD.
 - **Uniform slabs, applied per pixel.** The simulations used uniform droplet layers. A real spray is not uniform. The pixel-by-pixel correction is an approximation.
 - **One wavelength and one liquid.** 525 nm and n = 1.395. Other values give a warning, and the correction can be biased.

@@ -1,12 +1,12 @@
 """Export the A1 residual table and model card (staging folder, not src).
 
 Run from the repo root:  python -m training.export_a1 [--out-models PATH]
-                         python -m training.export_a1 --golden-only [--out-models PATH] [--out-golden CSV]
+                         python -m training.export_a1 --golden-only --out-models PATH [--out-golden CSV]
 Fits ET-C (SPECS["C_add"], all 840 conditions, seed SEED), evaluates its raw tree output
 (target space, no decode, no clip, no monotone step) on every table node and writes
 lut.npz (key resid_od + the four axes) and model_card.json. Default output is the
 git-ignored training/results/a1/models/; Task 4 copies the files into src/sprayod/models.
---golden-only fits nothing: it reads the model in --out-models with sprayod.engine.Corrector
+--golden-only fits nothing and REQUIRES --out-models (no default, so it never reads staging by accident): it reads the model in --out-models with sprayod.engine.Corrector
 and writes the golden CSV (20 held-out rows spread over the HA levels) for tests/test_engine_a1.py.
 """
 from __future__ import annotations
@@ -81,13 +81,16 @@ def write_golden(model_dir: Path, out_csv: Path) -> pd.DataFrame:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out-models", type=Path, default=DEFAULT_OUT)
+    ap.add_argument("--out-models", type=Path, default=None,
+                    help=f"output folder (default {DEFAULT_OUT}); required with --golden-only")
     ap.add_argument("--workers", type=int, default=8, help="only used if node ratios are not cached")
     ap.add_argument("--golden-only", action="store_true",
                     help="only write the golden CSV from the model already in --out-models")
     ap.add_argument("--out-golden", type=Path, default=DEFAULT_GOLDEN)
     args = ap.parse_args(argv)
-    out = Path(args.out_models)
+    if args.golden_only and args.out_models is None:
+        ap.error("--golden-only requires an explicit --out-models (e.g. src/sprayod/models)")
+    out = Path(args.out_models) if args.out_models is not None else DEFAULT_OUT
     if args.golden_only:
         write_golden(out, Path(args.out_golden))
         return

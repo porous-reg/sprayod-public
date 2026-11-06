@@ -28,6 +28,16 @@ EXPORT_ONLY = ("out_dir", "fmt", *IMAGE_FIELDS)
 CAMERA = ("use_angle", "collection_angle", "focal", "fnumber", "distance", "magnification", "use_magnification")
 LENS_FIELDS = ("focal", "fnumber", "use_magnification", "distance", "magnification")
 STAGES = {"load": "Loading", "convert": "Converting", "correct": "Correcting", "done": "Finishing"}
+R_STEP_MAX = 0.401  # the pipeline reports (0.4, "correct") before corrector.correct, whose first step is Nunes R
+
+
+def progress_text(fraction: float, stage: str) -> str:
+    """Status line for a pipeline progress report; names the slow first-frame R step."""
+    if stage == "correct" and fraction < R_STEP_MAX:
+        return "Computing R (Nunes)… / R 계산 중…"
+    return f"{STAGES.get(stage, stage)}… {fraction:.0%}"
+
+
 ERROR_STYLE = "color: #c62828;"
 PROGRESS_MAX = 1000
 
@@ -304,7 +314,7 @@ class MainWindow(QMainWindow):
         if self._closing:
             return
         self.progress_bar.setValue(round(max(0.0, min(1.0, fraction)) * PROGRESS_MAX))
-        self._set_status(f"{STAGES.get(stage, stage)}… {fraction:.0%}")
+        self._set_status(progress_text(fraction, stage))
 
     def _on_finished(self, out: RunOutput) -> None:
         if self._closing:

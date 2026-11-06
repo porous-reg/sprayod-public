@@ -37,6 +37,15 @@ Run all commands from the repository root.
 - Step 3 needs `v1_benchmark.json` and `v1_lut_eval.json`. If a file is missing, step 3 stops and names the missing file and the step that makes it.
 - Step 3 refits the hybrid model on all 14,272 rows (seed 20260913). It then builds the table and applies the monotone step.
 
+### A1 rebuild (shipped model)
+
+`src/sprayod/models` ships the A1 model. To rebuild it, run in this order:
+
+1. `python -m training.export_a1` writes the residual table to the staging folder `training/results/a1/models/`.
+2. Check the staging files, then copy them: `python -m training.export_a1 --out-models src/sprayod/models`.
+3. `python -m training.export_a1 --golden-only --out-models src/sprayod/models` writes `tests/data/golden_a1.csv` from the shipped model. `--golden-only` needs `--out-models`; it has no default, so it never reads the staging folder by accident.
+4. `python -m training.a1.evaluate` checks the shipped model.
+
 ## 4. Check the result
 
 ```

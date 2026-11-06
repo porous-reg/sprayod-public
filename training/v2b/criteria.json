@@ -18,6 +18,8 @@
     8
   ],
   "trusted_range_rule": "신뢰 구간 결정: τ_meas 구간(0–1, 1–2, 2–4, 4–6, 6–8)별 RMSE ≤ 0.132인 가장 높은 구간까지를 \"신뢰 범위\"로 정하고, 그 위는 GUI·웹 앱에서 경고 플래그.",
+  "trusted_none_rule": "카드 처리: 신뢰 범위가 None(가장 낮은 구간 0–1이 실패)이면 카드 키 trusted_tau_meas_max = 0.0 (τ_meas > 0인 모든 값에 경고 플래그).",
+  "trusted_all_pass_rule": "카드 처리: 모든 구간이 통과(값 8)하면 카드에 trusted_tau_meas_max 키를 넣지 않는다(경고 없음).",
   "mass_closure": "질량 합: 조건별 |Σ 보정/Σ 참 − 1| 평균과 최대를 보고. (참고: V2 보정 없음 −60 %, v1 LUT 평균 ±5.6 %, ET-C ±1.9 %)",
   "mass_closure_is": "report_only",
   "extraction": "추출: V2와 같은 웹 재추출. CSV 추출과의 차이(Range2에서 true OD 약 0.05)는 한계로 보고.",

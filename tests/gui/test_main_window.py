@@ -397,3 +397,10 @@ def test_corrupt_cine_shows_error(qtbot, win, tmp_path, boxes):
     run_and_wait(qtbot, win)
     assert win.last_output is None
     assert "not a readable Phantom cine file" in win.status_label.text()
+
+
+def test_progress_text_names_r_step():
+    from sprayod.gui.main_window import progress_text
+    assert "Computing R" in progress_text(0.4, "correct")
+    assert progress_text(0.5, "correct") == "Correcting… 50%"
+    assert progress_text(0.2, "load") == "Loading… 20%"

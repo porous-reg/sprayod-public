@@ -375,6 +375,7 @@ def compute(
         "warnings": warnings,
         "flag_fraction": res.flag_fraction,
         "sprayod_version": sprayod.__version__,
+        "engine": corrector.engine,
         "model_sha256": corrector.model_sha256,
         "card_sha256": corrector.card_sha256,
         **averaged,

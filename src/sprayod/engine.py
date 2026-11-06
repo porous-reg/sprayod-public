@@ -46,14 +46,15 @@ class Corrector:
         self.domain = Domain.from_card(card)
         t = card.get("trusted_tau_meas_max")  # optional: V2b trusted range ceiling (measured OD)
         self.trusted_tau_meas_max: float | None = None if t is None else float(t)
-        self._r_cache: dict[tuple[float, float, float], float] = {}
+        self._card = card
+        self._card_checked = False
 
     def _ratio(self, cond: Condition) -> float:
-        """Nunes R of the condition, cached per (HA, n_eq, d) rounded to 9 decimals."""
-        k = (round(float(cond.half_angle_deg), 9), round(float(cond.n_eq), 9), round(float(cond.diameter_um), 9))
-        if k not in self._r_cache:
-            self._r_cache[k] = a1.nunes_ratio(*k)
-        return self._r_cache[k]
+        """Nunes R of the condition (validated, cached at module level in a1)."""
+        if not self._card_checked:
+            a1.check_card_matches_runtime(self._card)
+            self._card_checked = True
+        return a1.condition_ratio(cond.half_angle_deg, cond.n_eq, cond.diameter_um)
 
     def _curve(self, cond: Condition) -> tuple[np.ndarray, np.ndarray]:
         axis, values = self.lut.curve(cond)

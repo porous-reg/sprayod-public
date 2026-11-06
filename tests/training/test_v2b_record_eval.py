@@ -90,6 +90,7 @@ def test_partial_labelled_and_main_cli(tmp_path):
         ev.main(["--runs", str(p), "--out", str(dest)])
 
 
+@pytest.mark.slow
 def test_full_run_perfect_inverse_passes_and_roi(tmp_path):
     p = _fill(tmp_path)
     out = ev.evaluate(p)
@@ -99,11 +100,14 @@ def test_full_run_perfect_inverse_passes_and_roi(tmp_path):
     assert out["a1"]["mass_closure"]["max_abs"] < 0.05
     assert set(out["a1"]["by_bin"]) == {"0-1", "1-2", "2-4", "4-6", "6-8"}
     assert sum(b["n"] for b in out["a1"]["by_bin"].values()) == 384
-    assert out["v1"]["overall"]["rmse"] > out["a1"]["overall"]["rmse"] or out["v1"]["overall"]["rmse"] > 0
+    assert all(np.isfinite(out[m]["overall"]["rmse"]) for m in ("a1", "v1", "no_correction"))
+    assert out["a1"]["overall"]["n"] == out["v1"]["overall"]["n"] == 384
+    assert "card_trusted_tau_meas_max" not in out or out["card_trusted_tau_meas_max"] <= 6
     assert out["roi1mm"]["a1"]["overall"]["n"] == 384
     assert out["no_correction"]["overall"]["rmse"] > out["a1"]["overall"]["rmse"]
 
 
+@pytest.mark.slow
 def test_full_run_bad_fails(tmp_path):
     p = _fill(tmp_path, roi=False, offset=0.5)
     out = ev.evaluate(p)
@@ -124,3 +128,40 @@ def test_bin_index_edges():
     e = [0, 1, 2, 4, 6, 8]
     idx = ev.bin_index(np.array([-0.1, 0, 0.99, 1, 3.99, 4, 7.99, 8, 9]), e)
     assert idx.tolist() == [0, 0, 0, 1, 2, 3, 4, 4, 4]
+
+
+def test_card_trusted_rule():
+    e = [0, 1, 2, 4, 6, 8]
+    assert ev.card_trusted(None, e) == 0.0
+    assert ev.card_trusted(8, e) is None
+    assert ev.card_trusted(4, e) == 4.0
+
+
+def _run(cond, rng, meas=None):
+    return {"cond": cond, "range": rng, "measured_od": meas or [0.1] * 8, "true_od": [0.5] * 8}
+
+
+def test_validate_runs_nonfinite_and_duplicates():
+    with pytest.raises(SystemExit, match="non-finite"):
+        ev.validate_runs([_run("B01", 1, [0.1] * 7 + [float("nan")])])
+    with pytest.raises(SystemExit, match="non-finite"):
+        ev.validate_runs([_run("B01", 1, [0.1] * 7 + [float("inf")])])
+    with pytest.raises(SystemExit, match="duplicate"):
+        ev.validate_runs([_run("B01", 1), _run("B01", 1)])
+    ev.validate_runs([_run("B01", 1), _run("B01", 2)])  # partial: fine
+
+
+def test_validate_runs_full_structure():
+    good = [_run(f"B{i:02d}", k) for i in range(1, 25) for k in (1, 2)]
+    ev.validate_runs(good)
+    bad = [_run(f"B{i:02d}", 1) for i in range(1, 25)] + [_run(f"B{i:02d}", 2) for i in range(1, 24)] + [_run("B99", 1)]
+    assert len(bad) == 48
+    with pytest.raises(SystemExit, match="24 unique conditions"):
+        ev.validate_runs(bad)
+
+
+def test_evaluate_rejects_nonfinite(tmp_path):
+    p = tmp_path / "r.json"
+    p.write_text(json.dumps([_run("B01", 1, [0.1] * 7 + [float("nan")])]), encoding="utf-8")
+    with pytest.raises(SystemExit, match="non-finite"):
+        ev.evaluate(p, partial=True)
