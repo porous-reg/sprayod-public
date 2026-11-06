@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from . import a1
-from .domain import FLAG_NAN, FLAG_OUT_OF_SUPPORT, SUPPORT_LOWER_TOL, Condition, Domain
+from .domain import FLAG_ABOVE_TRUSTED, FLAG_NAN, FLAG_OUT_OF_SUPPORT, SUPPORT_LOWER_TOL, Condition, Domain
 from .lut import Lut
 
 
@@ -44,6 +44,8 @@ class Corrector:
         with resources.as_file(lut_path) as p:
             self.lut = Lut.load(p, key=key)
         self.domain = Domain.from_card(card)
+        t = card.get("trusted_tau_meas_max")  # optional: V2b trusted range ceiling (measured OD)
+        self.trusted_tau_meas_max: float | None = None if t is None else float(t)
         self._r_cache: dict[tuple[float, float, float], float] = {}
 
     def _ratio(self, cond: Condition) -> float:
@@ -78,6 +80,8 @@ class Corrector:
             f = flags[s : s + chunk_frames]
             f[nan] |= FLAG_NAN
             f[(x < lo - SUPPORT_LOWER_TOL) | (x > hi)] |= FLAG_OUT_OF_SUPPORT  # NaN compares False
+            if self.trusted_tau_meas_max is not None:
+                f[x > self.trusted_tau_meas_max] |= FLAG_ABOVE_TRUSTED  # NaN compares False
             out[s : s + chunk_frames] = np.interp(x, axis, curve)  # NaN in -> NaN out
             n_flagged += int(np.count_nonzero(f))
             if progress is not None:

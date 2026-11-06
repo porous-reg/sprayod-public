@@ -141,6 +141,7 @@ Each output pixel has a flag value. The bits add up.
 | 1 | Measured OD is outside the supported range for this condition: above the upper bound, or more than 0.25 below the lower bound. Small negative OD from background noise (down to -0.25 for the current table) is not flagged. Its corrected value is about 0. |
 | 2 | Measured OD is NaN (for example, I is zero or negative). |
 | 4 | I0 pixel is saturated (raw input with `--saturation`). |
+| 8 | Measured OD is above the trusted range of the model (`trusted_tau_meas_max` in the model card). Only models whose card has this key set the bit. The shipped model card does not have it yet, so bit 8 is not set. |
 
 `flag_fraction` in `metadata.json` is the fraction of pixels with any flag. Do not use flagged pixels for quantitative work.
 

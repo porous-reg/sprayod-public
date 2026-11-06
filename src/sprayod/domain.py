@@ -12,6 +12,8 @@ from .camera import angle_from_ref_fstop
 FLAG_OUT_OF_SUPPORT = 1
 FLAG_NAN = 2
 FLAG_SATURATED = 4
+# Measured OD above the model card's "trusted_tau_meas_max" (set only when the card has that key).
+FLAG_ABOVE_TRUSTED = 8
 
 # Tolerance below the lower measured-OD support bound before FLAG_OUT_OF_SUPPORT
 # is set. It equals the support widening used to build the table

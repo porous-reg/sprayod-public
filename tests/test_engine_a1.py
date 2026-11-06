@@ -135,3 +135,52 @@ def test_v1_card_still_loads():
         cond = Condition(r.diffuser_half_angle_deg, r.f_stop, r.droplet_diameter_um)
         res = c.correct(np.array([[[r.measured_od]]]), cond)
         assert res.tau_true[0, 0, 0] == pytest.approx(r.pred, abs=1e-4)
+
+
+# --- FLAG_ABOVE_TRUSTED (V2b trusted range; inactive unless the card has the key) -------------
+
+def _model_copy(tmp_path, **card_extra):
+    import json
+    import shutil
+    from importlib import resources
+    src = Path(str(resources.files("sprayod.models")))
+    dst = tmp_path / "model"
+    dst.mkdir()
+    shutil.copy(src / "lut.npz", dst / "lut.npz")
+    card = json.loads((src / "model_card.json").read_text(encoding="utf-8"))
+    card.update(card_extra)
+    (dst / "model_card.json").write_text(json.dumps(card), encoding="utf-8")
+    return dst
+
+
+def test_flag_above_trusted_bit_is_free():
+    from sprayod.domain import FLAG_ABOVE_TRUSTED, FLAG_NAN, FLAG_SATURATED
+    assert FLAG_ABOVE_TRUSTED == 8
+    assert FLAG_ABOVE_TRUSTED not in (FLAG_OUT_OF_SUPPORT, FLAG_NAN, FLAG_SATURATED)
+
+
+def test_shipped_card_has_no_trusted_key_and_flag_unused(a1_corrector):
+    from sprayod.domain import FLAG_ABOVE_TRUSTED
+    assert a1_corrector.trusted_tau_meas_max is None
+    res = a1_corrector.correct(np.array([[[0.5, 3.0, 7.0]]], np.float32), Condition(10, 2.8, 7.0))
+    assert not np.any(res.flags & FLAG_ABOVE_TRUSTED)
+
+
+def test_flag_above_trusted_set_when_key_present(tmp_path):
+    from sprayod.domain import FLAG_ABOVE_TRUSTED
+    c = Corrector(model_dir=_model_copy(tmp_path, trusted_tau_meas_max=2.0))
+    assert c.trusted_tau_meas_max == 2.0
+    x = np.array([[[0.5, 2.0, 2.01, 3.0, np.nan]]], np.float32)
+    res = c.correct(x, Condition(10, 2.8, 7.0))
+    above = (res.flags & FLAG_ABOVE_TRUSTED) != 0
+    assert above[0, 0].tolist() == [False, False, True, True, False]  # strictly greater; NaN never
+    base = Corrector().correct(x, Condition(10, 2.8, 7.0))
+    np.testing.assert_array_equal(res.tau_true, base.tau_true)  # values unchanged
+    assert res.flag_fraction > base.flag_fraction
+
+
+def test_flag_above_trusted_keeps_other_bits(tmp_path):
+    from sprayod.domain import FLAG_ABOVE_TRUSTED
+    c = Corrector(model_dir=_model_copy(tmp_path, trusted_tau_meas_max=1.0))
+    res = c.correct(np.array([[[50.0]]], np.float32), Condition(10, 2.8, 7.0))
+    assert res.flags[0, 0, 0] == FLAG_OUT_OF_SUPPORT | FLAG_ABOVE_TRUSTED
