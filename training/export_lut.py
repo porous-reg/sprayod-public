@@ -1,12 +1,14 @@
-"""Export the production LUT and model card into src/sprayod/models.
+"""Export the v1 LUT and model card (rollback / reference only).
 
-Run from the repo root:  python -m training.export_lut
+Run from the repo root:  python -m training.export_lut [--out-models DIR] [--out-golden CSV]
 Refits the hybrid on all rows (seed SEED), builds the table, applies the
 support_isotonic monotone step (support from all 840 conditions), and writes
-lut.npz, model_card.json and tests/data/golden_v1.csv.
+lut.npz, model_card.json and golden_v1.csv.
 
-WARNING: since A1 (2026-11-06) src/sprayod/models ships the A1 model (python -m training.export_a1).
-This v1 exporter would overwrite it; the v1 files are kept in tests/data/v1_model.
+Since A1 (2026-11-06) src/sprayod/models ships the A1 model (python -m training.export_a1).
+So the default output is the staging folder training/results/v1_export/ (git-ignored).
+Writing into src/sprayod/models or tests/data/golden_v1.csv needs an explicit
+--out-models / --out-golden. The v1 files are kept in tests/data/v1_model.
 """
 from __future__ import annotations
 
@@ -27,9 +29,9 @@ from training.hybrid import fit_hybrid
 from training.lut import DEFAULT_MONOTONE, TABLE_AXES, build_table, make_monotone, support_table, table_predict
 
 ROOT = Path(__file__).resolve().parents[1]
-MODELS = ROOT / "src" / "sprayod" / "models"
-GOLDEN = ROOT / "tests" / "data" / "golden_v1.csv"
 RESULTS = Path(__file__).resolve().parent / "results"
+MODELS = RESULTS / "v1_export"  # default output: staging, NOT src/sprayod/models (that ships A1)
+GOLDEN = MODELS / "golden_v1.csv"  # default: staging, NOT tests/data/golden_v1.csv
 ACCEPT_RATIO = 1.025
 BUILD_BATCH = 250_000
 PAPER_NOTE = "LUT variant and 1.025 threshold chosen after V1 holdout; see docs/paper_notes.md"
@@ -69,7 +71,15 @@ def check_inputs() -> tuple[dict, dict]:
     return ev, bench
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    import argparse
+
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--out-models", type=Path, default=None, help=f"default {MODELS}")
+    ap.add_argument("--out-golden", type=Path, default=None, help=f"default {GOLDEN}")
+    args = ap.parse_args(argv)
+    models_dir = Path(args.out_models) if args.out_models else MODELS
+    golden_path = Path(args.out_golden) if args.out_golden else GOLDEN
     t0 = time.perf_counter()
     ev, bench = check_inputs()
     df = load_dataset()
@@ -120,17 +130,17 @@ def main() -> None:
     golden["pred"] = table_predict(table, TABLE_AXES, golden[FEATURES].to_numpy(dtype=float))
 
     # Everything computed; write temp files, then replace atomically.
-    MODELS.mkdir(parents=True, exist_ok=True)
-    GOLDEN.parent.mkdir(parents=True, exist_ok=True)
-    tmp_npz, tmp_card, tmp_gold = MODELS / "lut.tmp.npz", MODELS / "model_card.tmp.json", GOLDEN.with_name("golden.tmp.csv")
+    models_dir.mkdir(parents=True, exist_ok=True)
+    golden_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_npz, tmp_card, tmp_gold = models_dir / "lut.tmp.npz", models_dir / "model_card.tmp.json", golden_path.with_name("golden.tmp.csv")
     np.savez_compressed(tmp_npz, true_od=table,
                         **{k: np.asarray(v, dtype=np.float64) for k, v in TABLE_AXES.items()})
     tmp_card.write_text(json.dumps(card, ensure_ascii=False, indent=1), encoding="utf-8")
     golden.to_csv(tmp_gold, index=False)
-    os.replace(tmp_npz, MODELS / "lut.npz")
-    os.replace(tmp_card, MODELS / "model_card.json")
-    os.replace(tmp_gold, GOLDEN)
-    size = (MODELS / "lut.npz").stat().st_size
+    os.replace(tmp_npz, models_dir / "lut.npz")
+    os.replace(tmp_card, models_dir / "model_card.json")
+    os.replace(tmp_gold, golden_path)
+    size = (models_dir / "lut.npz").stat().st_size
     log(f"lut.npz {size / 1e6:.2f} MB; card + golden written; {time.perf_counter() - t0:.0f} s")
 
 

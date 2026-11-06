@@ -59,7 +59,19 @@ def test_export_fails_early_without_inputs(tmp_path, monkeypatch):
     monkeypatch.setattr(export_lut, "MODELS", out)
     monkeypatch.setattr(export_lut, "GOLDEN", tmp_path / "data" / "golden_v1.csv")
     with pytest.raises(FileNotFoundError) as e:
-        export_lut.main()
+        export_lut.main([])
     msg = str(e.value)
     assert "training.lut_eval" in msg and "training.benchmark" in msg and "missing.csv" in msg
     assert not out.exists() and not (tmp_path / "data").exists()
+
+
+def test_export_lut_defaults_do_not_touch_shipped_files():
+    """The v1 exporter writes to staging by default, never to the shipped A1 files or golden_v1.csv."""
+    from training import export_lut
+
+    shipped, golden = MODELS.resolve(), (ROOT / "tests" / "data" / "golden_v1.csv").resolve()
+    assert export_lut.MODELS.resolve() != shipped and shipped not in export_lut.MODELS.resolve().parents
+    assert export_lut.GOLDEN.resolve() != golden
+    assert export_lut.MODELS.name == "v1_export"
+    with pytest.raises(SystemExit):  # explicit flags exist (argparse), --help exits
+        export_lut.main(["--help"])

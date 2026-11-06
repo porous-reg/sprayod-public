@@ -36,10 +36,10 @@ Settings: input type plvf, file examples\g2_plvf\iso_octane_G2_PLVF_4frames.npz,
 key plvf, PLVF unit mm, Q_ext auto, half-angle 10, diameter 7,
 focal length 135, F-number 2.8, working distance 1230 (θc = 1.123°).
 Expected mean tau in the spray (measured tau > 0.05), measured -> corrected:
-  frame 1 (cell 36):  1.710 -> 3.883   (18.8 % of spray pixels flagged)
-  frame 2 (cell 53):  1.316 -> 3.034   (10.7 % flagged)
-  frame 3 (cell 86):  0.550 -> 1.253   (0 %)
-  frame 4 (cell 120): 0.238 -> 0.561   (0 %)
+  frame 1 (cell 36):  1.710 -> 3.593   (18.8 % of spray pixels flagged)
+  frame 2 (cell 53):  1.316 -> 2.779   (10.7 % flagged)
+  frame 3 (cell 86):  0.550 -> 1.139   (0 %)
+  frame 4 (cell 120): 0.238 -> 0.528   (0 %)
 The GUI shows "Flagged: 0.87%" (fraction of ALL pixels).
 Self-test without a window (result in C:\temp\sprayod-selftest\selftest.json,
 "ok": true = equal to the reference):

@@ -30,7 +30,7 @@ Run all commands from the repository root.
 |---|---|---|---|
 | 1 | `python -m training.benchmark` | `v1_benchmark.json`, `lightgbm_v1_model.txt` | about 26 min (1579 s) |
 | 2 | `python -m training.lut_eval` | `v1_lut_eval.json`, `lut_v1_eval_table.npz` | about 2 min (109 s) |
-| 3 | `python -m training.export_lut` | `src/sprayod/models/lut.npz`, `src/sprayod/models/model_card.json`, `tests/data/golden_v1.csv` | not recorded (it prints its time at the end) |
+| 3 | `python -m training.export_lut` | v1 only (reference): `training/results/v1_export/` (`lut.npz`, `model_card.json`, `golden_v1.csv`). `src/sprayod/models` ships A1 (`python -m training.export_a1`); the v1 exporter writes there only with `--out-models` | not recorded (it prints its time at the end) |
 
 - The times are from one run on the author's desktop (16-thread CPU, NVIDIA GeForce RTX 5070, CUDA) in October 2026. Your times can differ. On a CPU only, steps 1 and 3 take much longer.
 - Step 2 needs `lightgbm_v1_model.txt` from step 1.
