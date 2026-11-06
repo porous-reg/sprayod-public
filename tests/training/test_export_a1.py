@@ -32,3 +32,15 @@ def test_card_engine(out_dir):
     assert card["origin_rule"].startswith("if c(0) > 0:")
     assert card["previous_model"]["engine"] == "lut" and "v1_metrics" not in card
     assert len(card["support"]) == 840
+
+
+def test_golden_only(out_dir, tmp_path):
+    import pandas as pd
+
+    from training.data import FEATURES, TARGET
+
+    out = tmp_path / "golden_a1.csv"
+    main(["--golden-only", "--out-models", str(out_dir), "--out-golden", str(out)])
+    g = pd.read_csv(out)
+    assert list(g.columns) == FEATURES + [TARGET, "R", "pred"] and len(g) == 20
+    assert np.all((g["pred"] >= 0) & (g["pred"] <= 8)) and np.all((g["R"] > 0) & (g["R"] <= 1))

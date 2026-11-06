@@ -1,10 +1,13 @@
 """Export the A1 residual table and model card (staging folder, not src).
 
 Run from the repo root:  python -m training.export_a1 [--out-models PATH]
+                         python -m training.export_a1 --golden-only [--out-models PATH] [--out-golden CSV]
 Fits ET-C (SPECS["C_add"], all 840 conditions, seed SEED), evaluates its raw tree output
 (target space, no decode, no clip, no monotone step) on every table node and writes
 lut.npz (key resid_od + the four axes) and model_card.json. Default output is the
 git-ignored training/results/a1/models/; Task 4 copies the files into src/sprayod/models.
+--golden-only fits nothing: it reads the model in --out-models with sprayod.engine.Corrector
+and writes the golden CSV (the same 20 held-out rows as export_lut) for tests/test_engine_a1.py.
 """
 from __future__ import annotations
 
@@ -22,24 +25,55 @@ import pandas as pd
 import sklearn
 
 from sprayod.nunes.ratio import THETA_MAX
-from training.data import DATA_CSV, FEATURES, SEED, load_dataset
+from training.data import DATA_CSV, FEATURES, SEED, TARGET, load_dataset, split_conditions
 from training.experiments.etc_table import node_ratios
 from training.experiments.physics_residual import SPECS, design, fit_et_candidate, load_ratios, lookup_ratio
 from training.export_lut import BUILD_BATCH, SIMULATION, _num, _sha256, check_inputs, log
 from training.lut import TABLE_AXES, build_table, support_table
 
 DEFAULT_OUT = Path(__file__).resolve().parent / "results" / "a1" / "models"
+DEFAULT_GOLDEN = Path(__file__).resolve().parents[1] / "tests" / "data" / "golden_a1.csv"
 N_ESTIMATORS = 350
 ORIGIN_RULE = ("if c(0) > 0: line c(m_c)*tau/m_c on [0, m_c), m_c = first tau >= 0 with c >= 0.5; "
                "c(tau<0) = 0; isotonic; clip [0, 8]")
+
+
+def write_golden(model_dir: Path, out_csv: Path) -> pd.DataFrame:
+    """Corrector(model_dir) predictions on the 20 golden rows (same rows as export_lut)."""
+    from sprayod.domain import Condition
+    from sprayod.engine import Corrector
+
+    corr = Corrector(model_dir=model_dir)
+    _, test = split_conditions(load_dataset())
+    test = test.sort_values(FEATURES[:3], kind="stable").head(20)
+    golden = test[FEATURES + [TARGET]].copy()
+    golden["R"] = [corr._ratio(Condition(r.diffuser_half_angle_deg, r.f_stop, r.droplet_diameter_um))
+                   for r in golden.itertuples(index=False)]
+    golden["pred"] = [
+        float(corr.correct(np.array([[[r.measured_od]]]),
+                           Condition(r.diffuser_half_angle_deg, r.f_stop, r.droplet_diameter_um)).tau_true[0, 0, 0])
+        for r in golden.itertuples(index=False)
+    ]
+    out_csv.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out_csv.with_name(out_csv.stem + ".tmp.csv")
+    golden.to_csv(tmp, index=False)
+    os.replace(tmp, out_csv)
+    log(f"golden ({corr.engine}, {len(golden)} rows) written to {out_csv}")
+    return golden
 
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out-models", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--workers", type=int, default=8, help="only used if node ratios are not cached")
+    ap.add_argument("--golden-only", action="store_true",
+                    help="only write the golden CSV from the model already in --out-models")
+    ap.add_argument("--out-golden", type=Path, default=DEFAULT_GOLDEN)
     args = ap.parse_args(argv)
     out = Path(args.out_models)
+    if args.golden_only:
+        write_golden(out, Path(args.out_golden))
+        return
 
     t0 = time.perf_counter()
     ev, bench = check_inputs()

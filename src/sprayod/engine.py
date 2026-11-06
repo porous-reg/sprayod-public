@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import a1
 from .domain import FLAG_NAN, FLAG_OUT_OF_SUPPORT, SUPPORT_LOWER_TOL, Condition, Domain
 from .lut import Lut
 
@@ -23,6 +24,11 @@ class CorrectionResult:
     flag_fraction: float
 
 
+ENGINE_LUT = "lut"
+ENGINE_A1 = "a1_resid_nunes"
+_ENGINES = (ENGINE_LUT, ENGINE_A1)
+
+
 class Corrector:
     def __init__(self, model_dir: Path | None = None):
         root = resources.files("sprayod.models") if model_dir is None else Path(model_dir)
@@ -31,9 +37,27 @@ class Corrector:
         card = json.loads(card_bytes.decode("utf-8"))
         self.model_sha256 = hashlib.sha256(lut_path.read_bytes()).hexdigest()
         self.card_sha256 = hashlib.sha256(card_bytes).hexdigest()  # the card holds the support used for flags
+        self.engine: str = card.get("engine", ENGINE_LUT)
+        if self.engine not in _ENGINES:
+            raise ValueError(f"unknown model engine {self.engine!r}")
+        key = "resid_od" if self.engine == ENGINE_A1 else "true_od"
         with resources.as_file(lut_path) as p:
-            self.lut = Lut.load(p)
+            self.lut = Lut.load(p, key=key)
         self.domain = Domain.from_card(card)
+        self._r_cache: dict[tuple[float, float, float], float] = {}
+
+    def _ratio(self, cond: Condition) -> float:
+        """Nunes R of the condition, cached per (HA, n_eq, d) rounded to 9 decimals."""
+        k = (round(float(cond.half_angle_deg), 9), round(float(cond.n_eq), 9), round(float(cond.diameter_um), 9))
+        if k not in self._r_cache:
+            self._r_cache[k] = a1.nunes_ratio(*k)
+        return self._r_cache[k]
+
+    def _curve(self, cond: Condition) -> tuple[np.ndarray, np.ndarray]:
+        axis, values = self.lut.curve(cond)
+        if self.engine == ENGINE_A1:
+            values = a1.assemble_curve(axis, values, self._ratio(cond))
+        return axis, values
 
     def correct(self, tau_meas, cond: Condition, chunk_frames: int = 16,
                 progress: Callable[[float], None] | None = None) -> CorrectionResult:
@@ -44,7 +68,7 @@ class Corrector:
         if tau.ndim == 0:
             tau = tau.reshape(1)
         lo, hi = self.domain.support(cond)
-        axis, curve = self.lut.curve(cond)
+        axis, curve = self._curve(cond)
         out = np.empty(tau.shape, dtype=np.float32)
         flags = np.zeros(tau.shape, dtype=np.uint8)
         n_flagged = 0

@@ -30,9 +30,10 @@ class Lut:
             raise ValueError(f"true_od shape {self.true_od.shape} does not match axes {expected}")
 
     @classmethod
-    def load(cls, path) -> "Lut":
+    def load(cls, path, key: str = "true_od") -> "Lut":
+        """Load a table; key "resid_od" (A1 card) fills the same ``true_od`` slot."""
         with np.load(path) as z:
-            return cls(z["half_angle_deg"], z["n_eq"], z["diameter_um"], z["tau_meas"], z["true_od"])
+            return cls(z["half_angle_deg"], z["n_eq"], z["diameter_um"], z["tau_meas"], z[key])
 
     def curve(self, cond: Condition) -> tuple[np.ndarray, np.ndarray]:
         i, wa = _bracket(self.half_angle_deg, cond.half_angle_deg)
