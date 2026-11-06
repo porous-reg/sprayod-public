@@ -39,7 +39,7 @@ def isotonic_increasing(y) -> np.ndarray:
     y = np.asarray(y, dtype=np.float64)
     n = y.size
     means = np.empty(n)
-    counts = np.empty(n, dtype=np.int64)
+    counts = np.empty(n, dtype=np.intp)  # intp: wasm32 (Pyodide) np.repeat rejects int64
     top = -1
     for v in y:
         top += 1
