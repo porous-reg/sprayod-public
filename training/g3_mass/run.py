@@ -42,19 +42,19 @@ T_LATE_MS = 0.3  # peak ratio also over t >= 0.3 ms, where the injection-rate sh
 THETA_A = half_angle_deg_from_full_mrad(69.3)  # 1.985 deg (69.3 mrad as full angle)
 THETA_B = np.degrees(69.3e-3)  # 3.97 deg (69.3 mrad as half angle): out of domain
 THETA_EDGE = angle_from_ref_fstop(1.0)  # 3.141 deg, domain edge
-CONDS_FULL = {"a": (10.0, THETA_A), "b_edge": (10.0, THETA_EDGE), "c": (20.0, THETA_A), "c_edge": (20.0, THETA_EDGE),
-              "ha0": (0.0, THETA_A), "ha5": (5.0, THETA_A)}  # ha0/ha5: extra diffuser sensitivity
+# User decision 2026-11-12: the "20 deg" diffuser is the FULL angle -> HA 10 deg is the setup.
+# ha0 / ha5 / c (HA 20) are kept only for a short sensitivity note ("not the setup").
+CONDS_VIEW = {"a": (10.0, THETA_A), "b_edge": (10.0, THETA_EDGE)}
+CONDS_FULL = {**CONDS_VIEW, "c": (20.0, THETA_A), "ha0": (0.0, THETA_A), "ha5": (5.0, THETA_A)}
 CONDS_A = {"a": (10.0, THETA_A)}
-CONDS_AC = {"a": (10.0, THETA_A), "c": (20.0, THETA_A)}
+VIEWS = ("p2020_primary", "p2020_ternary")  # 0 and 22.5 deg; 11.25 deg excluded (user decision 2026-11-12)
 
 # (file key) -> (path, family, view, d_um, conditions)
 FILES = {
     "p2020_primary": (DATA / "primary" / "PLVF.mat", "2020", "primary", 7.0, CONDS_FULL),
-    "p2020_secondary": (DATA / "secondary" / "PLVF.mat", "2020", "secondary", 7.0, CONDS_A),
-    "p2020_ternary": (DATA / "ternary" / "PLVF.mat", "2020", "ternary", 7.0, CONDS_A),
-    "a20_primary": (DATA / "7um_angle20" / "primary" / "PLVF.mat", "angle20", "primary", 7.0, CONDS_AC),
-    "a20_secondary": (DATA / "7um_angle20" / "secondary" / "PLVF.mat", "angle20", "secondary", 7.0, CONDS_A),
-    "a20_ternary": (DATA / "7um_angle20" / "ternary" / "PLVF.mat", "angle20", "ternary", 7.0, CONDS_A),
+    "p2020_ternary": (DATA / "ternary" / "PLVF.mat", "2020", "ternary", 7.0, CONDS_VIEW),
+    # limitation record only: PLV scale factor of the 7um_angle20 file vs the 2020 file (no correction run)
+    "a20_primary": (DATA / "7um_angle20" / "primary" / "PLVF.mat", "angle20", "primary", 7.0, {}),
     **{f"p2020_primary_{d}um": (DATA / "primary" / f"{d}um_PLVF.mat", "2020", "primary", float(d), CONDS_A)
        for d in (6, 8, 10, 12)},
 }
@@ -213,9 +213,14 @@ def _sub_base(x) -> np.ndarray:
     return x - x[BASE].mean()
 
 
-def case_series(raw: dict, file_key: str, variant: str, cond: str | None, kind: str = "a1",
+def case_series(raw: dict, file_key, variant: str, cond: str | None, kind: str = "a1",
                 rho: float = RHO_PRIMARY, base: bool = True) -> np.ndarray:
-    """Liquid mass [mg] per cell. kind: 'uncorr', 'a1', 'a1_supp' (flagged pixels uncorrected), 'a1_fullq'."""
+    """Liquid mass [mg] per cell. kind: 'uncorr', 'a1', 'a1_supp' (flagged pixels uncorrected), 'a1_fullq'.
+
+    file_key may be a tuple of files (views): the result is their mean.
+    """
+    if isinstance(file_key, (tuple, list)):
+        return np.mean([case_series(raw, k, variant, cond, kind, rho, base) for k in file_key], axis=0)
     v = raw["files"][file_key]["variants"][variant]
     d, c = v["d_um"], v["c_ext_mm2"]
     vol = droplet_volume_mm3(d)
@@ -241,7 +246,8 @@ def _at(t, x, t_q):
 
 
 def case_summary(raw: dict, file_key: str, variant: str, cond: str | None, kind: str) -> dict:
-    n = raw["files"][file_key]["shape"][0]
+    keys = list(file_key) if isinstance(file_key, (tuple, list)) else [file_key]
+    n = raw["files"][keys[0]]["shape"][0]
     t = cell_times_ms(n)
     m = case_series(raw, file_key, variant, cond, kind)
     minj = injected_mass_mg(t)
@@ -257,7 +263,7 @@ def case_summary(raw: dict, file_key: str, variant: str, cond: str | None, kind:
                        T_LATE_MS)[0] for rho in (RHO_HOT, RHO_PRIMARY, RHO_PAPER_15C)
             for shape in ("linear", "trapezoid") for shift in (-1, 0, 1)]
     pr3, tp3 = peak_ratio(t, m, minj, T_LATE_MS)
-    out = {"file": file_key, "variant": variant, "cond": cond, "kind": kind,
+    out = {"file": "+".join(keys), "variant": variant, "cond": cond, "kind": kind,
            "peak_ratio_late": pr3, "t_peak_ratio_late_ms": tp3, "peak_ratio_late_range": [min(unc3), max(unc3)],
            "peak_ratio": pr, "t_peak_ratio_ms": tp, "peak_ratio_range": [min(unc), max(unc)],
            "m_eoi_mg": _at(t, m, EOI_MS), "ratio_eoi": _at(t, m, EOI_MS) / M_INJ_EOI,
@@ -269,6 +275,7 @@ def case_summary(raw: dict, file_key: str, variant: str, cond: str | None, kind:
     if kind != "uncorr":
         mu = case_series(raw, file_key, variant, None, "uncorr")
         out["a1_over_uncorr_eoi"] = _at(t, m, EOI_MS) / _at(t, mu, EOI_MS)
+    if kind != "uncorr" and len(keys) == 1:
         v = raw["files"][file_key]["variants"][variant]
         o = v["conds"][cond]
         k = int(np.argmin(np.abs(t - EOI_MS)))
@@ -293,40 +300,33 @@ def case_summary(raw: dict, file_key: str, variant: str, cond: str | None, kind:
 M_INJ_EOI = float(injected_mass_mg(EOI_MS))
 
 
-CASES = [  # (label, file, variant, cond, kind)
-    ("f uncorrected", "p2020_primary", "paper", None, "uncorr"),
-    ("a A1", "p2020_primary", "paper", "a", "a1"),
-    ("a A1 supported only", "p2020_primary", "paper", "a", "a1_supp"),
-    ("a A1 full-Q back", "p2020_primary", "paper", "a", "a1_fullq"),
-    ("b edge 3.14 deg", "p2020_primary", "paper", "b_edge", "a1"),
-    ("c HA 20", "p2020_primary", "paper", "c", "a1"),
-    ("c HA 20 edge 3.14", "p2020_primary", "paper", "c_edge", "a1"),
-    ("HA 0", "p2020_primary", "paper", "ha0", "a1"),
-    ("HA 5", "p2020_primary", "paper", "ha5", "a1"),
+CASES = [  # (label, file(s), variant, cond, kind); "views" = mean of 0 and 22.5 deg
+    ("f uncorrected", VIEWS, "paper", None, "uncorr"),
+    ("a A1", VIEWS, "paper", "a", "a1"),
+    ("a A1 supported only", VIEWS, "paper", "a", "a1_supp"),
+    ("a A1 full-Q back", VIEWS, "paper", "a", "a1_fullq"),
+    ("b edge 3.14 deg", VIEWS, "paper", "b_edge", "a1"),
+    ("a A1 0 deg", "p2020_primary", "paper", "a", "a1"),
+    ("a A1 22.5 deg", "p2020_ternary", "paper", "a", "a1"),
+    ("f uncorrected 0 deg", "p2020_primary", "paper", None, "uncorr"),
+    ("f uncorrected 22.5 deg", "p2020_ternary", "paper", None, "uncorr"),
     *[(f"d {d} um (file C)", f"p2020_primary_{d}um", "file", "a", "a1") for d in (6, 8, 10, 12)],
     *[(f"d {d} um (Mie C)", f"p2020_primary_{d}um", "mie", "a", "a1") for d in (6, 8, 10, 12)],
     *[(f"d {d} um uncorrected", f"p2020_primary_{d}um", "file", None, "uncorr") for d in (6, 8, 10, 12)],
-    ("e 11.25 deg A1", "p2020_secondary", "paper", "a", "a1"),
-    ("e 22.5 deg A1", "p2020_ternary", "paper", "a", "a1"),
-    ("e 11.25 deg uncorrected", "p2020_secondary", "paper", None, "uncorr"),
-    ("e 22.5 deg uncorrected", "p2020_ternary", "paper", None, "uncorr"),
-    ("literal angle20 uncorrected", "a20_primary", "paper", None, "uncorr"),
-    ("literal angle20 A1", "a20_primary", "paper", "a", "a1"),
-    ("literal angle20 HA 20", "a20_primary", "paper", "c", "a1"),
-    ("literal angle20 11.25 deg A1", "a20_secondary", "paper", "a", "a1"),
-    ("literal angle20 22.5 deg A1", "a20_ternary", "paper", "a", "a1"),
+    # sensitivity note only, NOT the setup (0 deg view)
+    ("not setup: HA 0", "p2020_primary", "paper", "ha0", "a1"),
+    ("not setup: HA 5", "p2020_primary", "paper", "ha5", "a1"),
+    ("not setup: HA 20", "p2020_primary", "paper", "c", "a1"),
 ]
 
 
-def views_agreement(raw: dict, family: str, cond: str | None, kind: str) -> dict:
-    keys = {"2020": ("p2020_primary", "p2020_secondary", "p2020_ternary"),
-            "angle20": ("a20_primary", "a20_secondary", "a20_ternary")}[family]
-    t = cell_times_ms(raw["files"][keys[0]]["shape"][0])
-    ms = np.array([case_series(raw, k, "paper", cond, kind) for k in keys])
+def views_agreement(raw: dict, cond: str | None, kind: str) -> dict:
+    t = cell_times_ms(raw["files"][VIEWS[0]]["shape"][0])
+    ms = np.array([case_series(raw, k, "paper", cond, kind) for k in VIEWS])
     sel = (t >= T_RATIO_MIN_MS) & (t <= 3.0)
     spread = (ms.max(0) - ms.min(0)) / ms.mean(0)
     m_eoi = [_at(t, m, EOI_MS) for m in ms]
-    return {"family": family, "kind": kind, "cond": cond, "max_rel_spread_0.1_3ms": float(spread[sel].max()),
+    return {"views": list(VIEWS), "kind": kind, "cond": cond, "max_rel_spread_0.1_3ms": float(spread[sel].max()),
             "median_rel_spread_0.1_3ms": float(np.median(spread[sel])), "m_eoi_mg": m_eoi,
             "rel_spread_eoi": (max(m_eoi) - min(m_eoi)) / float(np.mean(m_eoi)),
             "ratio_to_primary_median_0.1_3ms": [float(np.median(m[sel] / ms[0][sel])) for m in ms]}
@@ -335,7 +335,7 @@ def views_agreement(raw: dict, family: str, cond: str | None, kind: str) -> dict
 def summarize(raw: dict) -> dict:
     cases = []
     for label, fk, var, cond, kind in CASES:
-        if fk in raw["files"]:
+        if all(k in raw["files"] for k in ((fk,) if isinstance(fk, str) else fk)):
             cases.append({"label": label, **case_summary(raw, fk, var, cond, kind)})
     files = {k: {kk: v[kk] for kk in ("path", "family", "view", "d_um", "min", "max", "soi_cell_rule")
                  if kk in v} | ({"plv_ratio_to_2020_7um": v["plv_ratio_to_2020_7um"]}
@@ -343,14 +343,16 @@ def summarize(raw: dict) -> dict:
              | {"nozzle_col": {vn: vv["nozzle_col"] for vn, vv in v["variants"].items()},
                 "c_ext_mm2": {vn: vv["c_ext_mm2"] for vn, vv in v["variants"].items()}}
              for k, v in raw["files"].items()}
-    views = [views_agreement(raw, fam, c, kd) for fam in ("2020", "angle20") for c, kd in ((None, "uncorr"), ("a", "a1"))
-             if all(k in raw["files"] for k in (("p2020_primary", "p2020_secondary", "p2020_ternary") if fam == "2020"
-                                                 else ("a20_primary", "a20_secondary", "a20_ternary")))]
+    views = [views_agreement(raw, c, kd) for c, kd in ((None, "uncorr"), ("a", "a1"))]
     return {"assumptions": {"t0_cell": 18, "fps": FPS, "pixel_mm": PIXEL_MM, "rho_primary": RHO_PRIMARY,
                             "rho_range": [RHO_HOT, RHO_PAPER_15C], "m_inj_mg": 10.0, "dur_us": DUR_HYD_US,
                             "theta_a_deg": THETA_A, "theta_edge_deg": THETA_EDGE, "ratio_t_min_ms": T_RATIO_MIN_MS,
                             "c_ext_paper_mm2": C_EXT_PAPER_MM2, "c_ext_mie_7um_mm2": c_ext_mie_mm2(7.0),
-                            "spray_tau": SPRAY_TAU, "near_nozzle_mm": NEAR_NOZZLE_MM, "base_cells": [1, 15]},
+                            "spray_tau": SPRAY_TAU, "views": list(VIEWS),
+                            "excluded": {"11.25 deg view": "constant ~33 % lower PLV scale over 0.05-4 ms; "
+                                         "processing record unknown (user decision 2026-11-12)",
+                                         "7um_angle20 files": "PLV = 1.84051 x 2020 file at every pixel; "
+                                         "C_ext unknown -> limitation only (user decision 2026-11-12)"}, "near_nozzle_mm": NEAR_NOZZLE_MM, "base_cells": [1, 15]},
             "domain_b": raw["domain_b"], "files": files, "cases": cases, "views": views}
 
 
@@ -364,24 +366,26 @@ def figures(raw: dict, summary: dict) -> list[Path]:
     from training.v3.plot_style import PLOT_DPI, PLOT_LINEWIDTH, add_legend, apply_plot_rcparams, style_axis, styled_figure
 
     apply_plot_rcparams(plt)
-    fk = "p2020_primary"
-    t = cell_times_ms(raw["files"][fk]["shape"][0])
+    fk = VIEWS
+    t = cell_times_ms(raw["files"][VIEWS[0]]["shape"][0])
     mu = case_series(raw, fk, "paper", None, "uncorr")
     ma = case_series(raw, fk, "paper", "a", "a1")
-    band = np.array([case_series(raw, fk, "paper", c, "a1", rho) for c in ("a", "b_edge", "c", "c_edge")
+    # band: single views (0, 22.5 deg) x theta_c {1.985, 3.141 deg} x rho {0.630, 0.690}
+    band = np.array([case_series(raw, k, "paper", c, "a1", rho) for k in VIEWS for c in ("a", "b_edge")
                      for rho in (RHO_HOT, RHO_PRIMARY)])
-    band_u = np.array([case_series(raw, fk, "paper", None, "uncorr", rho) for rho in (RHO_HOT, RHO_PRIMARY)])
+    band_u = np.array([case_series(raw, k, "paper", None, "uncorr", rho) for k in VIEWS
+                       for rho in (RHO_HOT, RHO_PRIMARY)])
     mi_l, mi_t = injected_mass_mg(t), injected_mass_mg(t, "trapezoid")
     xmax = 4.0
     paths = []
 
     fig, ax = styled_figure(plt)
-    ax.fill_between(t, band.min(0), band.max(0), color="tab:red", alpha=0.25, lw=0, label="A1 sensitivity")
+    ax.fill_between(t, band.min(0), band.max(0), color="tab:red", alpha=0.25, lw=0, label="A1 views/ρ/θc range")
     ax.fill_between(t, band_u.min(0), band_u.max(0), color="tab:blue", alpha=0.25, lw=0)
     ax.plot(t, mi_l, "k-", lw=PLOT_LINEWIDTH, label="Injected (linear)")
     ax.plot(t, mi_t, "k--", lw=PLOT_LINEWIDTH * 0.7, label="Injected (trapezoid)")
-    ax.plot(t, ma, color="tab:red", lw=PLOT_LINEWIDTH, label="A1 corrected")
-    ax.plot(t, mu, color="tab:blue", lw=PLOT_LINEWIDTH, label="Uncorrected")
+    ax.plot(t, ma, color="tab:red", lw=PLOT_LINEWIDTH, label="A1 corrected (mean of views)")
+    ax.plot(t, mu, color="tab:blue", lw=PLOT_LINEWIDTH, label="Uncorrected (mean of views)")
     ax.set_xlim(-0.1, xmax)
     ax.set_ylim(bottom=0)
     style_axis(ax, "Time aSOI, ms", "Liquid mass, mg")
@@ -395,7 +399,7 @@ def figures(raw: dict, summary: dict) -> list[Path]:
     sel = t >= T_RATIO_MIN_MS
     nz_l, nz_t = np.where(mi_l > 0, mi_l, np.nan), np.where(mi_t > 0, mi_t, np.nan)
     rb = band / nz_l
-    ax.fill_between(t[sel], rb.min(0)[sel], rb.max(0)[sel], color="tab:red", alpha=0.25, lw=0, label="A1 sensitivity")
+    ax.fill_between(t[sel], rb.min(0)[sel], rb.max(0)[sel], color="tab:red", alpha=0.25, lw=0, label="A1 views/ρ/θc range")
     ax.plot(t[sel], (ma / nz_l)[sel], color="tab:red", lw=PLOT_LINEWIDTH, label="A1 corrected")
     ax.plot(t[sel], (ma / nz_t)[sel], color="tab:red", ls="--", lw=PLOT_LINEWIDTH * 0.7, label="A1, trapezoid injection")
     ax.plot(t[sel], (mu / nz_l)[sel], color="tab:blue", lw=PLOT_LINEWIDTH, label="Uncorrected")
@@ -410,13 +414,12 @@ def figures(raw: dict, summary: dict) -> list[Path]:
     plt.close(fig)
     paths.append(p)
 
-    show = ["f uncorrected", "a A1", "a A1 supported only", "a A1 full-Q back", "b edge 3.14 deg", "c HA 20", "HA 0", "HA 5",
-            "d 6 um (file C)", "d 8 um (file C)", "d 10 um (file C)", "d 12 um (file C)", "e 11.25 deg A1",
-            "e 22.5 deg A1", "literal angle20 A1"]
-    short = {"f uncorrected": "Uncorr.", "a A1": "(a)", "a A1 supported only": "(a) supp.", "a A1 full-Q back": "(a) full Q",
-             "b edge 3.14 deg": "(b) edge", "c HA 20": "(c)", "HA 0": "HA 0°", "HA 5": "HA 5°", "d 6 um (file C)": "6 µm", "d 8 um (file C)": "8 µm",
-             "d 10 um (file C)": "10 µm", "d 12 um (file C)": "12 µm", "e 11.25 deg A1": "11.25°",
-             "e 22.5 deg A1": "22.5°", "literal angle20 A1": "angle20"}
+    show = ["f uncorrected", "a A1", "a A1 0 deg", "a A1 22.5 deg", "a A1 supported only", "a A1 full-Q back",
+            "b edge 3.14 deg", "d 6 um (file C)", "d 8 um (file C)", "d 10 um (file C)", "d 12 um (file C)"]
+    short = {"f uncorrected": "Uncorr.", "a A1": "(a)", "a A1 0 deg": "(a) 0°", "a A1 22.5 deg": "(a) 22.5°",
+             "a A1 supported only": "(a) supp.", "a A1 full-Q back": "(a) full Q", "b edge 3.14 deg": "(b) edge",
+             "d 6 um (file C)": "6 µm", "d 8 um (file C)": "8 µm", "d 10 um (file C)": "10 µm",
+             "d 12 um (file C)": "12 µm"}
     rows = {c["label"]: c for c in summary["cases"]}
     labs = [s for s in show if s in rows]
     y = np.array([rows[s]["peak_ratio"] for s in labs])
@@ -424,7 +427,7 @@ def figures(raw: dict, summary: dict) -> list[Path]:
     hi = np.array([rows[s]["peak_ratio_range"][1] for s in labs])
     fig, ax = styled_figure(plt)
     x = np.arange(len(labs))
-    colors = ["tab:blue" if s == "f uncorrected" else ("0.55" if s.startswith("literal") else "tab:red") for s in labs]
+    colors = ["tab:blue" if s == "f uncorrected" else ("0.55" if s.startswith("d ") else "tab:red") for s in labs]
     ax.bar(x, y, color=colors, edgecolor="k", lw=1.5)
     ax.errorbar(x, y, yerr=[y - lo, hi - y], fmt="none", ecolor="k", elinewidth=2, capsize=4)
     ax.axhline(1.0, color="k", lw=PLOT_LINEWIDTH * 0.7)
