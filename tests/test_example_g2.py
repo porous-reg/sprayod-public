@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from sprayod.domain import FLAG_ABOVE_TRUSTED
 from sprayod.pipeline import RunParams, compute
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "g2_plvf"
@@ -39,7 +40,11 @@ def test_example_frame_means(run):
         assert int(m.sum()) == f["spray_pixels"]
         assert float(tm[i][m].mean()) == pytest.approx(f["mean_tau_measured"], abs=1e-3)
         assert float(tt[i][m].mean()) == pytest.approx(f["mean_tau_corrected"], abs=1e-3)
-        assert float((fl[i][m] != 0).mean()) == pytest.approx(f["flagged_spray_pixel_fraction"], abs=1e-3)
+        bits = fl[i][m].astype(np.int64)
+        assert float(((bits & ~FLAG_ABOVE_TRUSTED) != 0).mean()) == pytest.approx(
+            f["flagged_spray_pixel_fraction"], abs=1e-3)  # validity bits 1, 2, 4
+        assert float(((bits & FLAG_ABOVE_TRUSTED) != 0).mean()) == pytest.approx(
+            f["above_trusted_spray_pixel_fraction"], abs=1e-3)  # bit 8
 
 
 def test_example_hash(run):

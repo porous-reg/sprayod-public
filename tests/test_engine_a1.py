@@ -185,6 +185,7 @@ def _model_copy(tmp_path, **card_extra):
     shutil.copy(src / "lut.npz", dst / "lut.npz")
     card = json.loads((src / "model_card.json").read_text(encoding="utf-8"))
     card.update(card_extra)
+    card = {k: v for k, v in card.items() if v is not None}  # None removes a key
     (dst / "model_card.json").write_text(json.dumps(card), encoding="utf-8")
     return dst
 
@@ -195,11 +196,11 @@ def test_flag_above_trusted_bit_is_free():
     assert FLAG_ABOVE_TRUSTED not in (FLAG_OUT_OF_SUPPORT, FLAG_NAN, FLAG_SATURATED)
 
 
-def test_shipped_card_has_no_trusted_key_and_flag_unused(a1_corrector):
+def test_shipped_card_trusted_range_from_v2b(a1_corrector):
     from sprayod.domain import FLAG_ABOVE_TRUSTED
-    assert a1_corrector.trusted_tau_meas_max is None
-    res = a1_corrector.correct(np.array([[[0.5, 3.0, 7.0]]], np.float32), Condition(10, 2.8, 7.0))
-    assert not np.any(res.flags & FLAG_ABOVE_TRUSTED)
+    assert a1_corrector.trusted_tau_meas_max == 1.0  # V2b: only bin 0-1 passed RMSE <= 0.1319
+    res = a1_corrector.correct(np.array([[[0.5, 1.0, 3.0, 7.0]]], np.float32), Condition(10, 2.8, 7.0))
+    assert ((res.flags & FLAG_ABOVE_TRUSTED) != 0)[0, 0].tolist() == [False, False, True, True]
 
 
 def test_flag_above_trusted_set_when_key_present(tmp_path):
@@ -210,7 +211,9 @@ def test_flag_above_trusted_set_when_key_present(tmp_path):
     res = c.correct(x, Condition(10, 2.8, 7.0))
     above = (res.flags & FLAG_ABOVE_TRUSTED) != 0
     assert above[0, 0].tolist() == [False, False, True, True, False]  # strictly greater; NaN never
-    base = Corrector().correct(x, Condition(10, 2.8, 7.0))
+    no_key = tmp_path / "no_key"
+    no_key.mkdir()
+    base = Corrector(model_dir=_model_copy(no_key, trusted_tau_meas_max=None)).correct(x, Condition(10, 2.8, 7.0))
     np.testing.assert_array_equal(res.tau_true, base.tau_true)  # values unchanged
     assert res.flag_fraction > base.flag_fraction
 

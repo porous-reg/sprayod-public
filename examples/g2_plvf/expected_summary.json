@@ -22,7 +22,8 @@
       "mean_tau_measured": 1.7099,
       "mean_tau_corrected": 3.5929,
       "max_tau_measured": 7.4001,
-      "flagged_spray_pixel_fraction": 0.1884
+      "flagged_spray_pixel_fraction": 0.1884,
+      "above_trusted_spray_pixel_fraction": 0.6217
     },
     {
       "source_cell": 53,
@@ -30,7 +31,8 @@
       "mean_tau_measured": 1.316,
       "mean_tau_corrected": 2.7791,
       "max_tau_measured": 7.3292,
-      "flagged_spray_pixel_fraction": 0.1072
+      "flagged_spray_pixel_fraction": 0.1072,
+      "above_trusted_spray_pixel_fraction": 0.5056
     },
     {
       "source_cell": 86,
@@ -38,7 +40,8 @@
       "mean_tau_measured": 0.55,
       "mean_tau_corrected": 1.1392,
       "max_tau_measured": 1.4758,
-      "flagged_spray_pixel_fraction": 0.0
+      "flagged_spray_pixel_fraction": 0.0,
+      "above_trusted_spray_pixel_fraction": 0.1718
     },
     {
       "source_cell": 120,
@@ -46,7 +49,9 @@
       "mean_tau_measured": 0.2377,
       "mean_tau_corrected": 0.5284,
       "max_tau_measured": 0.441,
-      "flagged_spray_pixel_fraction": 0.0
+      "flagged_spray_pixel_fraction": 0.0,
+      "above_trusted_spray_pixel_fraction": 0.0
     }
-  ]
+  ],
+  "flag_fields_note": "flagged_spray_pixel_fraction and flag_fraction_all_pixels count bits 1, 2, 4 only. above_trusted_spray_pixel_fraction counts bit 8 (measured tau > card trusted_tau_meas_max = 1.0, from V2b). metadata.json flag_fraction counts any bit (0.049967 for this example)."
 }

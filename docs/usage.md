@@ -141,9 +141,9 @@ Each output pixel has a flag value. The bits add up.
 | 1 | Measured OD is outside the supported range for this condition: above the upper bound, or more than 0.25 below the lower bound. Small negative OD from background noise (down to -0.25 for the current table) is not flagged. Its corrected value is about 0. |
 | 2 | Measured OD is NaN (for example, I is zero or negative). |
 | 4 | I0 pixel is saturated (raw input with `--saturation`). |
-| 8 | Measured OD is above the trusted range of the model (`trusted_tau_meas_max` in the model card). Only models whose card has this key set the bit. The shipped model card does not have it yet, so bit 8 is not set. |
+| 8 | Measured OD is above the trusted range of the model (`trusted_tau_meas_max` in the model card). The shipped card sets it to 1.0 from the V2b test: above measured OD 1 the A1 error is larger (V2b RMSE 0.156 for OD 1–2, 0.207 for 2–4, 0.290 for 4–6, 0.472 for 6–8, against 0.055 for 0–1). The corrected value is still computed; use it with this larger error. |
 
-`flag_fraction` in `metadata.json` is the fraction of pixels with any flag. Do not use flagged pixels for quantitative work.
+`flag_fraction` in `metadata.json` is the fraction of pixels with any flag. Do not use pixels with bit 1, 2 or 4 for quantitative work. Bit 8 alone means a larger expected error, not an invalid value.
 
 ## The three input types
 
