@@ -84,6 +84,38 @@ def injected_mass_mg(t_ms, shape: str = "linear", m_tot: float = M_INJ_MG, dur_u
     return m
 
 
+def load_ecn_roi(path) -> tuple[np.ndarray, np.ndarray]:
+    """ECN Spray G ROI csv (columns 'time [ms]', 'ROI [mg/ms]') -> (t_ms, roi_mg_per_ms), raw values."""
+    import pandas as pd
+
+    d = pd.read_csv(path)
+    d.columns = [c.strip() for c in d.columns]
+    t = d["time [ms]"].to_numpy(dtype=float)
+    r = d["ROI [mg/ms]"].to_numpy(dtype=float)
+    if t.ndim != 1 or t.size < 2 or not np.all(np.diff(t) > 0) or not np.isfinite(r).all():
+        raise ValueError("ROI file: need increasing time and finite ROI")
+    return t, r
+
+
+def roi_cumulative_mg(t_roi, roi) -> np.ndarray:
+    """Cumulative trapezoid integral [mg] of the ROI with negative values clipped to 0 (starts at 0)."""
+    t, r = np.asarray(t_roi, dtype=float), np.clip(np.asarray(roi, dtype=float), 0.0, None)
+    return np.concatenate([[0.0], np.cumsum(0.5 * (r[1:] + r[:-1]) * np.diff(t))])
+
+
+def injected_mass_roi_mg(t_ms, t_roi, roi, m_tot: float | None = None, t_soi_ms: float = 0.0) -> np.ndarray:
+    """Cumulative injected mass from a measured ROI; ROI time 0 is placed at t_soi_ms (same as the ramps).
+
+    m_tot None: total as measured. Otherwise the shape is scaled to m_tot. 0 before the first ROI sample,
+    the total after the last one.
+    """
+    c = roi_cumulative_mg(t_roi, roi)
+    if m_tot is not None:
+        c = c * (m_tot / c[-1])
+    t = np.asarray(t_ms, dtype=float) - t_soi_ms
+    return np.interp(t, np.asarray(t_roi, dtype=float), c, left=0.0, right=c[-1])
+
+
 def soi_cell(totals, base: slice = slice(1, 16), k_sigma: float = 5.0) -> int:
     """First cell after the base window whose total exceeds median(base) + k * 1.4826 * MAD(base)."""
     x = np.asarray(totals, dtype=float)

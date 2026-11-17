@@ -70,3 +70,85 @@ def test_peak_ratio_ignores_early_times():
 
 def test_half_angle():
     assert g.half_angle_deg_from_full_mrad(69.3) == pytest.approx(1.9853, abs=1e-4)
+
+
+# ---------------------------------------------------------------- flags and ECN ROI (2026-11-17)
+def test_invalid_mask_excludes_above_trusted_bit():
+    from sprayod.domain import FLAG_ABOVE_TRUSTED, FLAG_NAN, FLAG_OUT_OF_SUPPORT, FLAG_SATURATED
+    from training.g3_mass.run import above_trusted_mask, invalid_mask
+
+    f = np.array([0, FLAG_ABOVE_TRUSTED, FLAG_OUT_OF_SUPPORT, FLAG_NAN, FLAG_SATURATED,
+                  FLAG_OUT_OF_SUPPORT | FLAG_ABOVE_TRUSTED], dtype=np.uint8)
+    np.testing.assert_array_equal(invalid_mask(f), [False, False, True, True, True, True])
+    np.testing.assert_array_equal(above_trusted_mask(f), [False, True, False, False, False, True])
+
+
+def test_process_keeps_above_trusted_pixels_corrected():
+    # tau 0.5 (trusted), 2.0 (bit 8 only), 50 (out of support): only the last stays uncorrected
+    from sprayod.engine import Corrector
+    from training.g3_mass import run
+
+    corr = Corrector()
+    k = g.C_EXT_PAPER_MM2 / g.droplet_volume_mm3(7.0)
+    tau = np.zeros((25, 4, 60), dtype=np.float32)
+    tau[19:, 0, 5:] = 0.5
+    tau[19:, 1, 5:] = 2.0
+    tau[19:, 2, 5:] = 50.0
+    out = run.process(tau / np.float32(k), g.C_EXT_PAPER_MM2, 7.0, {"a": (10.0, run.THETA_A)}, corr)
+    o = out["conds"]["a"]
+    cond = run.Condition(10.0, run.ref_fstop(run.THETA_A), 7.0)
+    tt = corr.correct(np.array([0.5, 2.0, 50.0], np.float32), cond).tau_true
+    n = 55  # pixels per row with liquid
+    expect_supp = n * (tt[0] + tt[1] + 50.0)
+    assert o["sum_tau_true_supp"][-1] == pytest.approx(expect_supp, rel=1e-5)
+    assert o["n_flag_spray"][-1] == n  # only the tau 50 row is invalid
+    assert o["n_above_trusted_spray"][-1] == 2 * n  # tau 2 and tau 50 rows are above tau_meas 1
+    assert o["sum_tau_true_above_trusted"][-1] == pytest.approx(n * (tt[1] + tt[2]), rel=1e-5)
+
+
+def _roi():
+    t = np.array([-0.02, -0.01, 0.0, 0.01, 0.02, 0.78, 0.79, 0.80])
+    r = np.array([0.05, -0.3, 0.0, 10.0, 13.0, 13.0, 0.0, 0.0])
+    return t, r
+
+
+def test_roi_cumulative_clips_negative_values():
+    t, r = _roi()
+    c = g.roi_cumulative_mg(t, r)
+    assert c[0] == 0 and np.all(np.diff(c) >= 0)
+    rc = np.clip(r, 0, None)
+    assert c[-1] == pytest.approx(np.trapezoid(rc, t))
+    assert c[1] == pytest.approx(0.5 * 0.05 * 0.01)
+
+
+def test_injected_mass_roi_total_scale_and_shift():
+    t, r = _roi()
+    tot = g.roi_cumulative_mg(t, r)[-1]
+    tq = np.array([-1.0, 0.01, 0.5, 5.0])
+    m = g.injected_mass_roi_mg(tq, t, r)
+    assert m[0] == 0 and m[-1] == pytest.approx(tot)
+    m10 = g.injected_mass_roi_mg(tq, t, r, m_tot=10.0)
+    np.testing.assert_allclose(m10, m * 10.0 / tot)
+    # shift: ROI time 0 placed at t_soi
+    assert g.injected_mass_roi_mg(0.51, t, r, t_soi_ms=0.01) == pytest.approx(g.injected_mass_roi_mg(0.5, t, r))
+
+
+def test_ecn_roi_file_total():
+    from training.g3_mass.run import ECN_ROI_CSV, m_inj_mg
+
+    t, r = g.load_ecn_roi(ECN_ROI_CSV)
+    assert t[0] == pytest.approx(-0.073) and t[-1] == pytest.approx(1.127) and len(t) == 121
+    assert np.trapezoid(r, t) == pytest.approx(10.16, abs=0.005)
+    assert m_inj_mg(np.array([5.0]), "ecn_roi")[0] == pytest.approx(10.165, abs=0.002)
+    assert m_inj_mg(np.array([5.0]), "ecn_roi_10mg")[0] == pytest.approx(10.0)
+    with pytest.raises(ValueError):
+        m_inj_mg(np.array([0.1]), "bogus")
+
+
+def test_apparent_roi_of_linear_mass():
+    from training.g3_mass.run import apparent_roi
+
+    t = g.cell_times_ms(100)
+    q = apparent_roi(t, 12.0 * np.clip(t, 0, None))
+    assert np.isnan(q[:2]).all() and np.isnan(q[-2:]).all()
+    np.testing.assert_allclose(q[30:90], 12.0, rtol=1e-9)

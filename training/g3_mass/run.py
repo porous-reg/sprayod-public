@@ -4,7 +4,7 @@
     python -m training.g3_mass.run --plot-only  # figures + summary from the saved JSON
 
 Writes training/results/g3_mass/ (git-ignored): g3_mass_raw.json (per-frame sums), g3_mass_summary.json,
-fig_mass_case_a.png, fig_ratio_case_a.png, fig_peak_ratio_cases.png.
+fig_mass_case_a.png, fig_ratio_case_a.png, fig_peak_ratio_cases.png, fig_ecn_roi.png.
 Design: docs/superpowers/specs/2026-11-12-g3-mass-closure-design.md.
 """
 from __future__ import annotations
@@ -21,11 +21,13 @@ import numpy as np
 import scipy.io as sio
 
 from sprayod.camera import angle_from_ref_fstop, ref_fstop
-from sprayod.domain import FLAG_NAN, FLAG_OUT_OF_SUPPORT, Condition, DomainError
+from sprayod.domain import (FLAG_ABOVE_TRUSTED, FLAG_NAN, FLAG_OUT_OF_SUPPORT, FLAG_SATURATED, Condition,
+                            DomainError)
 from sprayod.engine import Corrector
 from training.g3_mass import (C_EXT_PAPER_MM2, D_PAPER_UM, DUR_HYD_US, FPS, PIXEL_MM, RHO_HOT, RHO_PAPER_15C,
                               RHO_PRIMARY, T_RATIO_MIN_MS, c_ext_mie_mm2, cell_times_ms, droplet_volume_mm3,
-                              half_angle_deg_from_full_mrad, injected_mass_mg, mass_mg, peak_ratio, soi_cell)
+                              half_angle_deg_from_full_mrad, injected_mass_mg, injected_mass_roi_mg, load_ecn_roi,
+                              mass_mg, peak_ratio, roi_cumulative_mg, soi_cell)
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "training" / "results" / "g3_mass"
@@ -38,6 +40,15 @@ NEAR_NOZZLE_MM = 10.0
 BASE = slice(1, 16)  # background cells (cell 0 is an outlier)
 EOI_MS = DUR_HYD_US / 1e3
 T_LATE_MS = 0.3  # peak ratio also over t >= 0.3 ms, where the injection-rate shape matters little
+
+# Invalid pixels: out of support, NaN, saturated. Bit 8 (FLAG_ABOVE_TRUSTED, measured tau > card
+# trusted_tau_meas_max) means a larger expected error, not invalid: it is counted separately.
+FLAG_INVALID = FLAG_OUT_OF_SUPPORT | FLAG_NAN | FLAG_SATURATED
+
+# ECN Spray G ROI (GM tube, AV67-028, 20 MPa, 680 us); source URL in training/g3_mass/data/README.md
+ECN_ROI_CSV = Path(__file__).resolve().parent / "data" / "Delphi_ECN_AV67-28_20MPa_680us_ROI.csv"
+M_INJ_SHAPES = ("linear", "trapezoid", "ecn_roi", "ecn_roi_10mg")
+ROI_SMOOTH_CELLS = 5  # apparent ROI: centred moving average over 5 cells (74.4 us) of np.gradient(m, t)
 
 THETA_A = half_angle_deg_from_full_mrad(69.3)  # 1.985 deg (69.3 mrad as full angle)
 THETA_B = np.degrees(69.3e-3)  # 3.97 deg (69.3 mrad as half angle): out of domain
@@ -84,6 +95,27 @@ def load_plv(path: Path) -> np.ndarray:
     return stack
 
 
+def invalid_mask(flags: np.ndarray) -> np.ndarray:
+    """True where the corrected value is invalid (bits 1, 2, 4). Bit 8 alone is NOT invalid."""
+    return (np.asarray(flags) & FLAG_INVALID) != 0
+
+
+def above_trusted_mask(flags: np.ndarray) -> np.ndarray:
+    return (np.asarray(flags) & FLAG_ABOVE_TRUSTED) != 0
+
+
+def m_inj_mg(t_ms, shape: str = "linear", t_soi_ms: float = 0.0) -> np.ndarray:
+    """Injected cumulative mass [mg]. linear / trapezoid: 10 mg ramps (780 us). ecn_roi: cumulative ECN ROI
+    (negative values clipped), total as measured (10.16 mg). ecn_roi_10mg: same shape scaled to 10 mg.
+    All start at t_soi_ms (ECN ROI time 0 = its hydraulic SOI, it rises at 0.007 ms)."""
+    if shape in ("linear", "trapezoid"):
+        return injected_mass_mg(t_ms, shape, t_soi_ms=t_soi_ms)
+    if shape not in ("ecn_roi", "ecn_roi_10mg"):
+        raise ValueError(f"unknown m_inj shape {shape!r}")
+    tr, r = load_ecn_roi(ECN_ROI_CSV)
+    return injected_mass_roi_mg(t_ms, tr, r, m_tot=10.0 if shape == "ecn_roi_10mg" else None, t_soi_ms=t_soi_ms)
+
+
 def nozzle_col(stack: np.ndarray, thr: float = 2e-4) -> int:
     """Smallest column with liquid in the first spray cells (spray goes towards +column)."""
     tot = stack.sum(axis=(1, 2), dtype=np.float64)
@@ -110,7 +142,9 @@ def process(stack: np.ndarray, c_ext: float, d_um: float, conds: dict, corr: Cor
         out["conds"][name] = {"half_angle_deg": ha, "theta_c_deg": th, "n_eq": cond.n_eq, "support": [lo, hi],
                               "nunes_R": corr._ratio(cond), **{k: np.zeros(n) for k in (
                                   "sum_tau_true", "sum_tau_true_supp", "n_flag_spray", "n_flag_near",
-                                  "n_out_of_support", "n_nan", "sum_tau_meas_flagged")}}
+                                  "n_out_of_support", "n_nan", "sum_tau_meas_flagged", "n_above_trusted_spray",
+                                  "n_above_trusted_near", "sum_tau_meas_above_trusted", "sum_tau_true_above_trusted")}}
+        out["conds"][name]["trusted_tau_meas_max"] = corr.trusted_tau_meas_max
     for s in range(0, n, CHUNK):
         tau = stack[s : s + CHUNK].astype(np.float32) * np.float32(k_tau)
         sl = slice(s, s + tau.shape[0])
@@ -124,7 +158,8 @@ def process(stack: np.ndarray, c_ext: float, d_um: float, conds: dict, corr: Cor
         for name, cond in cond_objs.items():
             r = corr.correct(tau, cond, chunk_frames=CHUNK)
             o = out["conds"][name]
-            flagged = r.flags != 0
+            flagged = invalid_mask(r.flags)  # bits 1|2|4 only; bit 8 (above trusted) is not invalid
+            above = above_trusted_mask(r.flags)
             o["sum_tau_true"][sl] = r.tau_true.sum(axis=(1, 2), dtype=np.float64)
             o["sum_tau_true_supp"][sl] = np.where(flagged, tau, r.tau_true).sum(axis=(1, 2), dtype=np.float64)
             o["n_flag_spray"][sl] = (flagged & spray).sum(axis=(1, 2))
@@ -132,7 +167,11 @@ def process(stack: np.ndarray, c_ext: float, d_um: float, conds: dict, corr: Cor
             o["n_out_of_support"][sl] = ((r.flags & FLAG_OUT_OF_SUPPORT) != 0).sum(axis=(1, 2))
             o["n_nan"][sl] = ((r.flags & FLAG_NAN) != 0).sum(axis=(1, 2))
             o["sum_tau_meas_flagged"][sl] = np.where(flagged & spray, tau, 0).sum(axis=(1, 2), dtype=np.float64)
-            del r, flagged
+            o["n_above_trusted_spray"][sl] = (above & spray).sum(axis=(1, 2))
+            o["n_above_trusted_near"][sl] = (above & spray_near).sum(axis=(1, 2))
+            o["sum_tau_meas_above_trusted"][sl] = np.where(above & spray, tau, 0).sum(axis=(1, 2), dtype=np.float64)
+            o["sum_tau_true_above_trusted"][sl] = np.where(above, r.tau_true, 0).sum(axis=(1, 2), dtype=np.float64)
+            del r, flagged, above
         del tau, spray, spray_near
     return out
 
@@ -164,7 +203,8 @@ def run_all() -> dict:
         cf = cache / f"{key}.json"
         if cf.exists():  # resume after an interrupted run (e.g. the free-RAM guard)
             entry = json.loads(cf.read_text(encoding="utf-8"))
-            if entry.get("model_sha256") == corr.model_sha256 and set(entry["conds"]) == set(conds):
+            if (entry.get("model_sha256") == corr.model_sha256 and entry.get("card_sha256") == corr.card_sha256
+                    and set(entry["conds"]) == set(conds)):
                 raw["files"][key] = entry
                 if family == "2020" and d == D_PAPER_UM:
                     v = next(iter(entry["variants"].values()))
@@ -199,7 +239,7 @@ def run_all() -> dict:
             entry["variants"][vname] = process(stack, c, d, conds, corr)
         del stack
         gc.collect()
-        entry["model_sha256"], entry["conds"] = corr.model_sha256, sorted(conds)
+        entry["model_sha256"], entry["card_sha256"], entry["conds"] = corr.model_sha256, corr.card_sha256, sorted(conds)
         raw["files"][key] = _tolist(entry)
         cf.write_text(json.dumps(raw["files"][key]), encoding="utf-8")
         print(f"  done in {time.time() - t0:.0f} s (free {free_gb():.1f} GB)", flush=True)
@@ -294,6 +334,115 @@ def case_summary(raw: dict, file_key: str, variant: str, cond: str | None, kind:
             "n_nan_total": int(np.sum(o["n_nan"])),
             "max_tau_meas_eoi": float(v["max_tau_meas"][k]),
         })
+        if "n_above_trusted_spray" in o:  # bit 8, reported apart from the invalid flags (bits 1|2|4)
+            an, asp = np.asarray(o["n_above_trusted_near"]), np.asarray(o["n_above_trusted_spray"])
+            with np.errstate(invalid="ignore", divide="ignore"):
+                afn = np.where(nn > 0, an / nn, 0.0)
+                afs = np.where(ns > 0, asp / ns, 0.0)
+            stt = np.asarray(o["sum_tau_true"])
+            out.update({
+                "trusted_tau_meas_max": o.get("trusted_tau_meas_max"),
+                "above_trusted_frac_near_eoi": float(afn[k]), "above_trusted_frac_near_max": float(afn[sel].max()),
+                "t_above_trusted_frac_near_max_ms": float(t[sel][np.argmax(afn[sel])]),
+                "above_trusted_frac_spray_eoi": float(afs[k]), "above_trusted_frac_spray_max": float(afs[sel].max()),
+                "above_trusted_tau_meas_frac_eoi": float(o["sum_tau_meas_above_trusted"][k] / v["sum_tau_meas"][k]),
+                "above_trusted_tau_true_frac_eoi": float(o["sum_tau_true_above_trusted"][k] / stt[k]),
+            })
+    return out
+
+
+def apparent_roi(t, m, n_smooth: int = ROI_SMOOTH_CELLS) -> np.ndarray:
+    """dm/dt [mg/ms]: np.gradient(m, t), then a centred moving average over n_smooth cells (edges: NaN)."""
+    g = np.gradient(np.asarray(m, dtype=float), np.asarray(t, dtype=float))
+    if n_smooth <= 1:
+        return g
+    if n_smooth % 2 == 0:
+        raise ValueError("n_smooth must be odd")
+    out = np.full_like(g, np.nan)
+    h = n_smooth // 2
+    out[h:-h] = np.convolve(g, np.ones(n_smooth) / n_smooth, mode="valid")
+    return out
+
+
+def _integral(t, y, t0, t1) -> float:
+    """Trapezoid integral of y over [t0, t1] (end points interpolated)."""
+    t, y = np.asarray(t, float), np.asarray(y, float)
+    inner = (t > t0) & (t < t1)
+    tt = np.concatenate([[t0], t[inner], [t1]])
+    yy = np.concatenate([[np.interp(t0, t, y)], y[inner], [np.interp(t1, t, y)]])
+    return float(np.trapezoid(yy, tt))
+
+
+def required_mass(t, m, f_inj, t_min_ms: float = T_RATIO_MIN_MS) -> tuple[float, float]:
+    """max over t >= t_min of m(t) / f_inj(t), f_inj = normalized cumulative injection shape (0..1)."""
+    return peak_ratio(t, m, f_inj, t_min_ms)
+
+
+def ecn_summary(raw: dict) -> dict:
+    """m_inj = ECN ROI (measured total, and scaled to 10 mg) for case (a) and its references."""
+    t = cell_times_ms(raw["files"][VIEWS[0]]["shape"][0])
+    tr, roi = load_ecn_roi(ECN_ROI_CSV)
+    c_roi = roi_cumulative_mg(tr, roi)
+    m_tot = float(c_roi[-1])
+    shifts = (-1, 0, 1)
+    rhos = (RHO_HOT, RHO_PRIMARY, RHO_PAPER_15C)
+    kinds = {"a A1": ("a", "a1"), "f uncorrected": (None, "uncorr"), "a A1 supported only": ("a", "a1_supp")}
+    out = {"roi_file": ECN_ROI_CSV.name, "roi_total_clipped_mg": m_tot,
+           "roi_total_raw_mg": float(np.trapezoid(roi, tr)), "roi_peak_mg_ms": float(roi.max()),
+           "t_roi_peak_ms": float(tr[np.argmax(roi)]), "roi_integral_to_eoi_mg": _integral(tr, np.clip(roi, 0, None), 0.0, EOI_MS),
+           "roi_mean_0.2_0.7ms": float(np.mean(roi[(tr >= 0.2) & (tr <= 0.7)])),
+           "alignment": "ECN ROI time 0 placed at PLV t = 0 (cell 18), as the ramps; SOI shift -1/0/+1 cell",
+           "range_def": "rho {0.630, 0.690, 0.6987} x SOI shift {-1, 0, +1} cell",
+           "roi_smoothing": f"np.gradient(m, t) then centred moving average over {ROI_SMOOTH_CELLS} cells "
+                            f"({ROI_SMOOTH_CELLS / FPS * 1e6:.1f} us); background-subtracted mass, mean of views",
+           "cases": {}}
+    for label, (cond, kind) in kinds.items():
+        m = case_series(raw, VIEWS, "paper", cond, kind)
+        res = {}
+        for shape in ("ecn_roi", "ecn_roi_10mg"):
+            mi = m_inj_mg(t, shape)
+            r = {}
+            for tag, tmin in (("t0.1", T_RATIO_MIN_MS), ("t0.3", T_LATE_MS)):
+                pr, tp = peak_ratio(t, m, mi, tmin)
+                rng = [peak_ratio(t, m * rho / RHO_PRIMARY, m_inj_mg(t, shape, sh / FPS * 1e3), tmin)[0]
+                       for rho in rhos for sh in shifts]
+                r[tag] = {"peak_ratio": pr, "t_ms": tp, "range": [min(rng), max(rng)],
+                          "exceed_interval_ms": _exceed(t, m, mi) if tag == "t0.1" else None}
+            r["m_eoi_mg"] = _at(t, m, EOI_MS)
+            r["m_inj_eoi_mg"] = _at(t, mi, EOI_MS)
+            r["ratio_eoi"] = r["m_eoi_mg"] / r["m_inj_eoi_mg"]
+            rng = [_at(t, m * rho / RHO_PRIMARY, EOI_MS) / _at(t, m_inj_mg(t, shape, sh / FPS * 1e3), EOI_MS)
+                   for rho in rhos for sh in shifts]
+            r["ratio_eoi_range"] = [min(rng), max(rng)]
+            res[shape] = r
+        # required injected mass: max m(t) / f_inj(t), f_inj = normalized cumulative ROI shape
+        req = {}
+        for tag, tmin in (("t0.1", T_RATIO_MIN_MS), ("t0.3", T_LATE_MS)):
+            v, tv = required_mass(t, m, m_inj_mg(t, "ecn_roi_10mg") / 10.0, tmin)
+            rng = [required_mass(t, m * rho / RHO_PRIMARY, m_inj_mg(t, "ecn_roi_10mg", sh / FPS * 1e3) / 10.0,
+                                 tmin)[0] for rho in rhos for sh in shifts]
+            req[tag] = {"mg": v, "t_ms": tv, "range_mg": [min(rng), max(rng)]}
+        res["required_mass"] = req
+        res["m_max_mg"], res["t_m_max_ms"] = float(m.max()), float(t[np.argmax(m)])
+        out["cases"][label] = res
+    # C: apparent ROI from the PLV mass (comparison only; NOT an input to the closure test)
+    app = {}
+    for label, (cond, kind) in (("a A1", ("a", "a1")), ("f uncorrected", (None, "uncorr"))):
+        m = case_series(raw, VIEWS, "paper", cond, kind)
+        q = apparent_roi(t, m)
+        win = (t >= 0.0) & (t <= EOI_MS) & np.isfinite(q)
+        i = int(np.argmax(np.where(win, q, -np.inf)))
+        plat = (t >= 0.2) & (t <= 0.7)
+        qq = np.where(np.isfinite(q), q, 0.0)
+        app[label] = {"peak_mg_ms": float(q[i]), "t_peak_ms": float(t[i]),
+                      "mean_0.2_0.7ms_mg_ms": float(np.mean(q[plat])),
+                      "integral_0_to_eoi_mg": _integral(t, qq, 0.0, EOI_MS),
+                      "m_eoi_minus_m0_mg": _at(t, m, EOI_MS) - _at(t, m, 0.0),
+                      "ratio_mean_0.2_0.7ms_to_ecn": float(np.mean(q[plat]) / out["roi_mean_0.2_0.7ms"]),
+                      "min_after_eoi_mg_ms": float(np.nanmin(q[(t > EOI_MS) & (t <= 2.0)]))}
+    out["apparent_roi"] = app
+    out["apparent_roi_note"] = ("dm/dt of the imaged liquid mass = injection rate - evaporation rate - rate of "
+                                "mass leaving the field of view; comparison only, not an input to the closure test")
     return out
 
 
@@ -353,7 +502,7 @@ def summarize(raw: dict) -> dict:
                                          "processing record unknown (user decision 2026-11-12)",
                                          "7um_angle20 files": "PLV = 1.84051 x 2020 file at every pixel; "
                                          "C_ext unknown -> limitation only (user decision 2026-11-12)"}, "near_nozzle_mm": NEAR_NOZZLE_MM, "base_cells": [1, 15]},
-            "domain_b": raw["domain_b"], "files": files, "cases": cases, "views": views}
+            "domain_b": raw["domain_b"], "files": files, "cases": cases, "views": views, "ecn_roi": ecn_summary(raw)}
 
 
 # ------------------------------------------------------------------ figures
@@ -439,6 +588,37 @@ def figures(raw: dict, summary: dict) -> list[Path]:
     fig.savefig(p, dpi=PLOT_DPI)
     plt.close(fig)
     paths.append(p)
+
+    # ECN ROI: top cumulative mass, bottom apparent ROI (dm/dt) vs ECN ROI
+    from training.v3.plot_style import CM_TO_IN, FIGSIZE_CM
+
+    tr, roi = load_ecn_roi(ECN_ROI_CSV)
+    mi_e, mi_e10 = m_inj_mg(t, "ecn_roi"), m_inj_mg(t, "ecn_roi_10mg")
+    fig, (ax1, ax2) = plt.subplots(2, 1, sharex=True, constrained_layout=True,
+                                   figsize=(FIGSIZE_CM[0] * CM_TO_IN, 2 * FIGSIZE_CM[1] * CM_TO_IN))
+    ax1.fill_between(t, band.min(0), band.max(0), color="tab:red", alpha=0.25, lw=0, label="A1 views/ρ/θc range")
+    ax1.plot(t, mi_e, "k-", lw=PLOT_LINEWIDTH, label="Injected (ECN ROI, 10.16 mg)")
+    ax1.plot(t, mi_e10, "k--", lw=PLOT_LINEWIDTH * 0.7, label="Injected (ECN ROI shape, 10 mg)")
+    ax1.plot(t, ma, color="tab:red", lw=PLOT_LINEWIDTH, label="A1 corrected (mean of views)")
+    ax1.plot(t, mu, color="tab:blue", lw=PLOT_LINEWIDTH, label="Uncorrected (mean of views)")
+    ax1.axvline(EOI_MS, color="0.5", ls=":", lw=2)
+    ax1.set_ylim(bottom=0)
+    style_axis(ax1, "", "Liquid mass, mg")
+    add_legend(ax1, location="lower right")
+    ax2.plot(tr, roi, "k-", lw=PLOT_LINEWIDTH, label="ECN ROI (GM tube)")
+    ax2.plot(t, apparent_roi(t, ma), color="tab:red", lw=PLOT_LINEWIDTH, label="A1 dm/dt")
+    ax2.plot(t, apparent_roi(t, mu), color="tab:blue", lw=PLOT_LINEWIDTH, label="Uncorrected dm/dt")
+    ax2.axhline(0.0, color="k", lw=1)
+    ax2.axvline(EOI_MS, color="0.5", ls=":", lw=2)
+    ax2.set_xlim(-0.1, 1.5)
+    style_axis(ax2, "Time aSOI, ms", "Rate, mg/ms")
+    add_legend(ax2, location="upper right")
+    ax2.text(0.02, 0.04, f"dm/dt: {ROI_SMOOTH_CELLS}-cell moving average ({ROI_SMOOTH_CELLS / FPS * 1e6:.0f} µs)",
+             transform=ax2.transAxes, fontsize=13)
+    p = OUT / "fig_ecn_roi.png"
+    fig.savefig(p, dpi=PLOT_DPI)
+    plt.close(fig)
+    paths.append(p)
     return paths
 
 
@@ -460,6 +640,19 @@ def main(argv=None) -> int:
     for c in summary["cases"]:
         print(f"{c['label']:32s} peak {c['peak_ratio']:.3f} @ {c['t_peak_ratio_ms']:.3f} ms "
               f"[{c['peak_ratio_range'][0]:.3f}, {c['peak_ratio_range'][1]:.3f}]  m_EOI {c['m_eoi_mg']:.2f} mg")
+    e = summary["ecn_roi"]
+    print(f"ECN ROI total {e['roi_total_clipped_mg']:.3f} mg (clipped), peak {e['roi_peak_mg_ms']:.2f} mg/ms")
+    for lab, c in e["cases"].items():
+        for shape in ("ecn_roi", "ecn_roi_10mg"):
+            r = c[shape]
+            print(f"{lab:22s} {shape:13s} max t>=0.1 {r['t0.1']['peak_ratio']:.3f} @ {r['t0.1']['t_ms']:.3f} "
+                  f"[{r['t0.1']['range'][0]:.3f}, {r['t0.1']['range'][1]:.3f}]  t>=0.3 {r['t0.3']['peak_ratio']:.3f} "
+                  f"@ {r['t0.3']['t_ms']:.3f}  EOI {r['ratio_eoi']:.3f}")
+        q = c["required_mass"]["t0.1"]
+        print(f"{lab:22s} required mass {q['mg']:.2f} mg @ {q['t_ms']:.3f} [{q['range_mg'][0]:.2f}, {q['range_mg'][1]:.2f}]")
+    for lab, a in e["apparent_roi"].items():
+        print(f"apparent ROI {lab:14s} peak {a['peak_mg_ms']:.2f} @ {a['t_peak_ms']:.3f} ms, "
+              f"mean 0.2-0.7 {a['mean_0.2_0.7ms_mg_ms']:.2f}, integral to EOI {a['integral_0_to_eoi_mg']:.2f} mg")
     return 0
 
 
