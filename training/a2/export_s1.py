@@ -136,14 +136,15 @@ def s1_card(base: dict, table: np.ndarray, axes: dict) -> dict:
 
 
 def fit_table(df: pd.DataFrame, ratios: pd.DataFrame, axes: dict = TABLE_AXES_S1,
-              n_estimators: int = N_ESTIMATORS) -> np.ndarray:
+              n_estimators: int = N_ESTIMATORS, cv: bool = True) -> np.ndarray:
     """ET-C (SPECS["C_add"], seed SEED) fit on all rows of ``df``; raw tree output on every ``axes`` node.
 
+    cv=False skips the internal grouped CV (needed for frames with off-grid angles).
     ``ratios`` (COND + "R") must hold R for every training condition and every table node.
     """
     spec = SPECS["C_add"]
     log(f"Fitting ET-C on all {len(df)} rows (seed {SEED}, {n_estimators} trees) ...")
-    model = fit_et_candidate(df, ratios, spec, SEED, n_estimators=n_estimators)
+    model = fit_et_candidate(df, ratios, spec, SEED, n_estimators=n_estimators, cv=cv)
 
     def resid(X: np.ndarray) -> np.ndarray:
         Z, _ = design(X, lookup_ratio(X, ratios), spec.extras)

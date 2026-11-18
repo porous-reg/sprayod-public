@@ -16,6 +16,7 @@ from training.lut import AXIS_KEYS, build_table
 ROOT = Path(__file__).resolve().parents[2]
 SHIPPED = ROOT / "src" / "sprayod" / "models"
 CSV_COLS = [*FEATURES, TARGET]
+CSV_CONDS = FEATURES[:3]
 TREES = 6
 
 
@@ -137,3 +138,35 @@ def test_export_s1_fit_table_matches_inline_original(small):
         ref = build_table(resid, axes, batch=export_s1.BUILD_BATCH).astype(np.float32)
     got = export_s1.fit_table(sub, ratios, axes, n_estimators=TREES)
     assert got.dtype == np.float32 and np.array_equal(got, ref)
+
+
+def test_export_with_offgrid_conditions_uses_exact_nunes_r(small, tmp_path, monkeypatch):
+    from sprayod.a1 import condition_ratio
+
+    sub, ratios, axes = small
+    rows = []
+    for ha, f, d in ((7.3, 2.0, 3.9), (12.4, 3.0, 5.1)):  # V2b-like: continuous angle, off-grid diameter
+        for t, m in ((0.5, 0.35), (1.5, 0.9), (3.0, 1.6)):
+            rows.append({CSV_COLS[0]: ha, CSV_COLS[1]: f, CSV_COLS[2]: d, TARGET: t, FEATURES[3]: m})
+    frame = pd.concat([sub, pd.DataFrame(rows)[CSV_COLS]], ignore_index=True)
+    cache = tmp_path / "nodes.csv"
+    real = refit.node_ratios_for
+    monkeypatch.setattr(refit, "node_ratios_for", lambda nodes, workers=12: real(nodes, 1, cache=cache, reuse=()))
+    got = refit.ratios_for_frame(frame, workers=1)
+    for ha, f, d in ((7.3, 2.0, 3.9), (12.4, 3.0, 5.1)):
+        r = got[(got[CSV_CONDS[0]] == ha) & (got[CSV_CONDS[1]] == f) & (got[CSV_CONDS[2]] == d)]["R"]
+        assert len(r) == 1 and float(r.iloc[0]) == pytest.approx(condition_ratio(ha, f, d), rel=1e-6)
+    out = tmp_path / "b1"
+    card = refit.export(frame, out, axes=axes, n_estimators=TREES, ratios=got, batch=1, include_selection=True)
+    assert card["training_rows"] == len(frame) and card["include_selection"] is True and card["al_batches"] == 1
+    assert (out / "lut.npz").exists()
+
+
+def test_fit_et_candidate_cv_flag_default_unchanged(small):
+    sub, ratios, _ = small
+    spec = SPECS["C_add"]
+    a = fit_et_candidate(sub, ratios, spec, SEED, n_estimators=TREES)
+    b = fit_et_candidate(sub, ratios, spec, SEED, n_estimators=TREES, cv=False)
+    assert len(a.cv["fold_rmse"]) == 5 and b.cv == {}
+    Z = np.random.default_rng(0).normal(size=(5, a.tree.n_features_in_))
+    assert np.array_equal(a.tree.predict(Z), b.tree.predict(Z))

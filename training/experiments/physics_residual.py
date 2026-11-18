@@ -247,17 +247,18 @@ def _arrays(frame: pd.DataFrame, ratios: pd.DataFrame, spec: Spec):
 
 
 def fit_et_candidate(train: pd.DataFrame, ratios: pd.DataFrame, spec: Spec, seed: int = SEED,
-                     n_estimators: int = 350, n_splits: int = 5) -> PhysicsResidualModel:
+                     n_estimators: int = 350, n_splits: int = 5, cv: bool = True) -> PhysicsResidualModel:
+    """ET candidate on all of ``train``; cv=False skips the internal grouped CV (model.cv is then empty)."""
     X, y, Z, naive = _arrays(train, ratios, spec)
     tgt = TARGETS[spec.et_target]
     t = tgt.encode(y, X[:, 3], naive)
     fold_rmse = []
-    for k, (tr, va) in enumerate(cv_folds(train, n_splits=n_splits, seed=seed), start=1):
+    for k, (tr, va) in enumerate(cv_folds(train, n_splits=n_splits, seed=seed) if cv else [], start=1):
         et = _fit_et(Z[tr], t[tr], seed + k, n_estimators)
         p = tgt.decode(et.predict(Z[va]), X[va, 3], naive[va]).clip(*OD_RANGE)
         fold_rmse.append(metrics(y[va], p)["rmse"])
     model = PhysicsResidualModel(spec, ratios, _fit_et(Z, t, seed, n_estimators))
-    model.cv = {"fold_rmse": fold_rmse, "cv_rmse_mean": float(np.mean(fold_rmse))}
+    model.cv = {"fold_rmse": fold_rmse, "cv_rmse_mean": float(np.mean(fold_rmse))} if cv else {}
     return model
 
 

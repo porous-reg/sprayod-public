@@ -137,7 +137,7 @@ def export(frame: pd.DataFrame, out: Path, axes: dict = TABLE_AXES_S1, n_estimat
     if ratios is None:
         ratios = pd.concat([node_ratios_for(table_nodes(axes), workers), ratios_for_frame(frame, workers)],
                            ignore_index=True)
-    table = export_s1.fit_table(frame, ratios, axes, n_estimators)
+    table = export_s1.fit_table(frame, ratios, axes, n_estimators, cv=False)  # CV is grouped_cv_et's job
     if not np.all(np.isfinite(table)):
         raise RuntimeError("non-finite table")
     base = json.loads(export_s1.SHIPPED_CARD.read_text(encoding="utf-8"))
