@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
+import os
 import re
 from pathlib import Path
 
@@ -36,7 +38,10 @@ TAU_GRID = np.linspace(1.0, 8.0, 8)
 SMALL_D = 6.287  # um; candidates below this get weight 2
 SMALL_D_WEIGHT = 2.0
 N_POOL = 512
-CHECK_SEED, CHECK_N = 20261118, 500
+CHECK_SEED, CHECK_N = 20261118, 100  # conditions
+CHECK_TAU = (1.0, 2.75, 4.5, 6.25, 8.0)
+R_CACHE = ROOT / "training" / "results" / "a2" / "r_cache.json"
+AL_STOP = ROOT / "training" / "results" / "a2" / "al_stop.json"
 COLUMNS = ["cond", "half_angle_deg", "f_stop", "diameter_um", "lens_diam_mm", "name_range1", "name_range2"]
 
 
@@ -57,14 +62,44 @@ def candidate_pool(seed: int, n_pool: int = N_POOL) -> np.ndarray:
     return np.column_stack([np.round(x[:, 0], 1), np.round(x[:, 1], 2), np.round(np.exp(x[:, 2]), 3)])
 
 
+def _rkey(k) -> str:
+    return ",".join(f"{v:.6f}" for v in k)
+
+
+def _load_r_cache() -> dict:
+    try:
+        return json.loads(Path(R_CACHE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_r_cache(cache: dict) -> None:
+    """Atomic write (tmp file in the same folder, then replace)."""
+    p = Path(R_CACHE)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(cache, sort_keys=True), encoding="utf-8")
+    os.replace(tmp, p)
+
+
 def _ratios(gp: ResidualGP, conds: np.ndarray) -> np.ndarray:
-    """R per row of conds (n, 3): once per unique condition, cached in gp.ratio_map."""
+    """R per row of conds (n, 3): once per unique condition; gp.ratio_map, then the on-disk cache
+    (R is a deterministic function of (HA, F, d)), then condition_ratio (~1.4 s)."""
+    disk, dirty = None, False
     out = np.empty(len(conds))
     for i, c in enumerate(conds):
         k = _key(c)
         if k not in gp.ratio_map:
-            gp.ratio_map[k] = float(condition_ratio(*k))
+            if disk is None:
+                disk = _load_r_cache()
+            rk = _rkey(k)
+            if rk not in disk:
+                disk[rk] = float(condition_ratio(*k))
+                dirty = True
+            gp.ratio_map[k] = float(disk[rk])
         out[i] = gp.ratio_map[k]
+    if dirty:
+        _save_r_cache(disk)
     return out
 
 
@@ -121,16 +156,35 @@ def propose(gp: ResidualGP, n: int = 24, batch: int = 1, seed: int = 1, n_pool: 
 
 
 def check_set(n: int = CHECK_N, seed: int = CHECK_SEED) -> np.ndarray:
-    """Fixed (n, 4) Sobol check set: HA, F, d, tau_meas over the domain (tau 1-8)."""
-    u = _sobol(n, seed, 4)
-    return np.column_stack([LO[0] + u[:, 0] * (HI[0] - LO[0]), LO[1] + u[:, 1] * (HI[1] - LO[1]),
-                            np.exp(LO[2] + u[:, 2] * (HI[2] - LO[2])), 1.0 + 7.0 * u[:, 3]])
+    """Fixed check set: n Sobol conditions (HA, F, d log-uniform; seed 20261118) x CHECK_TAU -> (5n, 4)."""
+    u = _sobol(n, seed, 3)
+    c = np.column_stack([np.round(LO[0] + u[:, 0] * (HI[0] - LO[0]), 1), np.round(LO[1] + u[:, 1] * (HI[1] - LO[1]), 2),
+                         np.round(np.exp(LO[2] + u[:, 2] * (HI[2] - LO[2])), 3)])
+    return np.column_stack([np.repeat(c, len(CHECK_TAU), axis=0), np.tile(CHECK_TAU, n)])
 
 
-def check_set_std(gp: ResidualGP) -> float:
-    """Mean posterior std of the latent residual on the fixed 500-point Sobol check set (seed 20261118)."""
+def check_set_std(gp: ResidualGP, stat: str = "max") -> float:
+    """Max (default) or mean posterior std of the latent residual over the check set."""
+    if stat not in ("max", "mean"):
+        raise ValueError("stat must be 'max' or 'mean'")
     X = check_set()
-    return float(np.mean(gp.predict_std(X, R=_ratios(gp, X[:, :3]))))
+    s = gp.predict_std(X, R=_ratios(gp, X[:, :3]))
+    return float(np.max(s) if stat == "max" else np.mean(s))
+
+
+def stop_rule(gp: ResidualGP, baseline_path: Path = AL_STOP) -> dict:
+    """Spec 6.4: stop when the max check-set std drops below half of the first batch's value.
+    The first call stores its value as the baseline (al_stop.json) and never stops."""
+    value = check_set_std(gp, "max")
+    p = Path(baseline_path)
+    if p.exists():
+        baseline = float(json.loads(p.read_text(encoding="utf-8"))["baseline"])
+    else:
+        baseline = value
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps({"baseline": baseline, "stat": "max", "n_conditions": CHECK_N,
+                                 "tau": list(CHECK_TAU), "seed": CHECK_SEED}, indent=1), encoding="utf-8")
+    return {"value": value, "baseline": baseline, "stop": bool(value < 0.5 * baseline)}
 
 
 def main(argv=None) -> None:

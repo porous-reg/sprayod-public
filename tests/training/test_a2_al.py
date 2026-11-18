@@ -23,8 +23,9 @@ def _fake_ratio(ha, f, d):
 
 
 @pytest.fixture(autouse=True)
-def fast_ratio(monkeypatch):
+def fast_ratio(monkeypatch, tmp_path):
     monkeypatch.setattr(acquire, "condition_ratio", _fake_ratio)
+    monkeypatch.setattr(acquire, "R_CACHE", tmp_path / "r_cache.json")
 
 
 @pytest.fixture(scope="module")
@@ -83,6 +84,64 @@ def test_check_set_std(gp):
     a = acquire.check_set_std(gp)
     assert np.isfinite(a) and a > 0
     assert a == acquire.check_set_std(gp)
+    assert acquire.check_set_std(gp, stat="max") == a
+    assert acquire.check_set_std(gp, stat="mean") < a
+
+
+class _Stub:
+    """GP stand-in: std = tau_meas / 8, so max = 1.0 and mean < 1."""
+
+    def __init__(self):
+        self.ratio_map = {}
+
+    def predict_std(self, X, R=None, noise=False):
+        return np.asarray(X)[:, 3] / 8.0
+
+
+def test_check_set_shape():
+    X = acquire.check_set()
+    assert X.shape == (500, 4) and len(np.unique(X[:, :3], axis=0)) == 100
+    assert sorted(set(X[:, 3])) == [1.0, 2.75, 4.5, 6.25, 8.0]
+
+
+def test_check_set_std_max_vs_mean():
+    g = _Stub()
+    assert acquire.check_set_std(g) == pytest.approx(1.0)  # default stat is max
+    assert acquire.check_set_std(g, stat="max") == pytest.approx(1.0)
+    assert acquire.check_set_std(g, stat="mean") == pytest.approx(np.mean([1, 2.75, 4.5, 6.25, 8]) / 8)
+    with pytest.raises(ValueError):
+        acquire.check_set_std(g, stat="median")
+
+
+def test_r_cache_on_disk(monkeypatch):
+    calls = []
+
+    def counting(ha, f, d):
+        calls.append((ha, f, d))
+        return _fake_ratio(ha, f, d)
+
+    monkeypatch.setattr(acquire, "condition_ratio", counting)
+    acquire.check_set_std(_Stub())
+    assert len(calls) == 100 and acquire.R_CACHE.exists()
+    calls.clear()
+    acquire.check_set_std(_Stub())  # new GP object (empty ratio_map): all from the disk cache
+    assert calls == []
+    assert not list(acquire.R_CACHE.parent.glob("*.tmp"))
+
+
+def test_stop_rule(tmp_path):
+    base = tmp_path / "al_stop.json"
+    g = _Stub()
+    r1 = acquire.stop_rule(g, base)
+    assert r1["value"] == r1["baseline"] and r1["stop"] is False and base.exists()
+
+    class Half(_Stub):
+        def predict_std(self, X, R=None, noise=False):
+            return super().predict_std(X) * 0.4
+
+    r2 = acquire.stop_rule(Half(), base)
+    assert r2["baseline"] == r1["baseline"] and r2["value"] == pytest.approx(0.4) and r2["stop"] is True
+    assert acquire.stop_rule(g, base)["stop"] is False
 
 
 # ---------------------------------------------------------------- record
