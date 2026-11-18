@@ -35,6 +35,8 @@ def test_example_frame_means(run):
     expected, out = run
     tm, tt, fl = out.tau_meas, out.result.tau_true, out.result.flags
     assert out.camera.theta_c_deg == pytest.approx(expected["collection_half_angle_deg"], abs=1e-6)
+    assert float(((fl.astype(np.int64) & ~FLAG_ABOVE_TRUSTED) != 0).mean()) == pytest.approx(
+        expected["flag_fraction_all_pixels"], abs=1e-6)  # all pixels, validity bits 1, 2, 4 only
     for i, f in enumerate(expected["frames"]):
         m = tm[i] > 0.05
         assert int(m.sum()) == f["spray_pixels"]

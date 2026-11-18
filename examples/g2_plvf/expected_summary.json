@@ -12,7 +12,7 @@
   },
   "collection_half_angle_deg": 1.122814,
   "q_ext": 1.984915,
-  "flag_fraction_all_pixels": 0.049967,
+  "flag_fraction_all_pixels": 0.008688,
   "tau_true_sha256": "1d6c6a7495ebd3b825ed21519f24b88f1196575d226f9e92e01cb0b1c13e5492",
   "spray_region": "measured tau > 0.05",
   "frames": [
