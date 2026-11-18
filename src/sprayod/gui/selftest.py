@@ -16,16 +16,16 @@ import numpy as np
 PLVF_LO, PLVF_HI = 0.0005, 0.007
 SHAPE = (4, 32, 32)
 
-# Reference result of run() (sprayod 0.1.0, A1 model: Nunes R + residual table, 2026-11-06). Computed on the
+# Reference result of run() (sprayod 0.1.0, A1 model: Nunes R + residual table S1, 2026-11-18). Computed on the
 # Python 3.12 build environment only; the earlier LUT reference was the same on numpy 2.2.6 / 2.5.4,
 # but this A1 hash is not yet checked on a second numpy/scipy/miepython set.
 # Change these only when the table or the pipeline changes on purpose.
-REFERENCE_TAU_SHA256 = "00470d8dc7813bb61cf62872f0cbd77030e8d061d888f5a0df8da90498fcdd42"
+REFERENCE_TAU_SHA256 = "1999b79c5897dba485bcaa53f1235804dd271a77c51786fc645d971ca9af950b"
 REFERENCE_VALUES: list[tuple[tuple[int, int, int], float]] = [
-    ((0, 0, 0), 0.44519975781440735),
-    ((1, 7, 13), 2.186505079269409),
-    ((2, 16, 16), 4.070956707000732),
-    ((3, 31, 31), 6.987447261810303),
+    ((0, 0, 0), 0.47097042202949524),
+    ((1, 7, 13), 2.0610249042510986),
+    ((2, 16, 16), 4.010287284851074),
+    ((3, 31, 31), 6.622049331665039),
 ]
 TOLERANCE = 1e-6  # on the sample values; shows the size of a drift when the hash differs
 

@@ -12,15 +12,15 @@
   },
   "collection_half_angle_deg": 1.122814,
   "q_ext": 1.984915,
-  "flag_fraction_all_pixels": 0.008688,
-  "tau_true_sha256": "59a7aa7c54a3f38af1a2a39d67484b91b1b86521d09712ad28130f054ff97d7f",
+  "flag_fraction_all_pixels": 0.049967,
+  "tau_true_sha256": "1d6c6a7495ebd3b825ed21519f24b88f1196575d226f9e92e01cb0b1c13e5492",
   "spray_region": "measured tau > 0.05",
   "frames": [
     {
       "source_cell": 36,
       "spray_pixels": 21277,
       "mean_tau_measured": 1.7099,
-      "mean_tau_corrected": 3.5929,
+      "mean_tau_corrected": 3.5614,
       "max_tau_measured": 7.4001,
       "flagged_spray_pixel_fraction": 0.1884,
       "above_trusted_spray_pixel_fraction": 0.6217
@@ -29,7 +29,7 @@
       "source_cell": 53,
       "spray_pixels": 47602,
       "mean_tau_measured": 1.316,
-      "mean_tau_corrected": 2.7791,
+      "mean_tau_corrected": 2.7571,
       "max_tau_measured": 7.3292,
       "flagged_spray_pixel_fraction": 0.1072,
       "above_trusted_spray_pixel_fraction": 0.5056
@@ -38,7 +38,7 @@
       "source_cell": 86,
       "spray_pixels": 87886,
       "mean_tau_measured": 0.55,
-      "mean_tau_corrected": 1.1392,
+      "mean_tau_corrected": 1.1444,
       "max_tau_measured": 1.4758,
       "flagged_spray_pixel_fraction": 0.0,
       "above_trusted_spray_pixel_fraction": 0.1718

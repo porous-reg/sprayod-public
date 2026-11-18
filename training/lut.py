@@ -30,6 +30,33 @@ TABLE_AXES: dict[str, np.ndarray] = {
     "diameter_um": np.sort(np.concatenate([_TRAIN_DIAMETERS, _MIDPOINTS])),
     "tau_meas": np.round(np.arange(-0.2, 8.0001, 0.01), 4),  # 821 points (user decision 2026-10-15)
 }
+
+
+def subdivided_diameters(k_small: int, k_large: int, split_um: float = 8.549) -> np.ndarray:
+    """Training diameters with each interval cut into k equal steps in log d.
+
+    k_small for intervals whose upper end is <= split_um, k_large above. The training
+    diameters stay nodes (and, for even k, the A1 geometric midpoints).
+    """
+    out = []
+    for a, b in zip(_TRAIN_DIAMETERS[:-1], _TRAIN_DIAMETERS[1:]):
+        k = k_small if b <= split_um + 1e-9 else k_large
+        out.append(a)  # exact training diameter
+        out.extend(np.exp(np.linspace(np.log(a), np.log(b), k + 1))[1:-1])
+    out.append(_TRAIN_DIAMETERS[-1])
+    return np.array(out)
+
+
+# S1 (A2 Task 4): the A1 residual table on other axes; the runtime reads it unchanged.
+# Chosen on V2+V2b (training/results/a2/s1_explore*.json): the gain needs a finer half-angle AND a
+# finer diameter axis together; N_eq 0.25 -> 0.5 (the training levels) and tau 0.01 -> 0.02 cost
+# < 0.0005 pooled RMSE and keep lut.npz near 11 MiB.
+TABLE_AXES_S1: dict[str, np.ndarray] = {
+    "half_angle_deg": np.arange(0, 30.0001, 1.25),  # 25 nodes
+    "n_eq": np.arange(1.0, 8.0001, 0.5),  # 15 nodes = the training N_eq levels
+    "diameter_um": subdivided_diameters(6, 4),  # 37 nodes: 6 log steps (~5 % in d) per training interval below 8.549 um, 4 above
+    "tau_meas": np.round(np.arange(-0.2, 8.0001, 0.02), 4),  # 411 points
+}
 AXIS_KEYS = ("half_angle_deg", "n_eq", "diameter_um", "tau_meas")
 _CONDITION = FEATURES[:3]
 _MEASURED = FEATURES[3]

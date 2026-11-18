@@ -14,18 +14,18 @@ V1 = ROOT / "tests" / "data" / "v1_model"
 
 
 def test_model_card_and_lut():
-    """Shipped card and table: A1 (Nunes R + ExtraTrees residual)."""
+    """Shipped card and table: A1 (Nunes R + ExtraTrees residual) on the S1 axes (A2 Task 4)."""
     card = json.loads((MODELS / "model_card.json").read_text(encoding="utf-8"))
     assert card["engine"] == "a1_resid_nunes" and card["features"] == FEATURES
     assert card["r_method"] == "nunes_pyramid_tan" and card["theta_max_rad"] == THETA_MAX
     assert card["origin_rule"].startswith("if c(0) > 0:") and "m_c = first tau > 0" in card["origin_rule"]
     assert card["feature_ranges"]["diffuser_half_angle_deg"] == [0, 30]
     assert len(card["support"]) == 840 and card["simulation"]["z_sim_mm"] == 1230
-    assert card["table_axes_shape"] == [13, 29, 15, 821] and card["tau_step"] == 0.01
+    assert card["table"] == "S1" and card["table_axes_shape"] == [25, 15, 37, 411] and card["tau_step"] == 0.02
     assert card["previous_model"]["engine"] == "lut" and "v1_metrics" not in card
     with np.load(MODELS / "lut.npz") as z:
         assert "true_od" not in z.files
-        assert z["resid_od"].shape == (13, 29, 15, 821) and z["resid_od"].dtype == np.float32
+        assert z["resid_od"].shape == (25, 15, 37, 411) and z["resid_od"].dtype == np.float32
         assert np.all(np.isfinite(z["resid_od"]))
     assert sorted(p.name for p in MODELS.iterdir() if p.suffix != ".py") == ["lut.npz", "model_card.json"]
     assert (MODELS / "lut.npz").stat().st_size <= 20 * 1024**2
