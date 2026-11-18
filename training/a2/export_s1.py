@@ -135,6 +135,26 @@ def s1_card(base: dict, table: np.ndarray, axes: dict) -> dict:
     return card
 
 
+def fit_table(df: pd.DataFrame, ratios: pd.DataFrame, axes: dict = TABLE_AXES_S1,
+              n_estimators: int = N_ESTIMATORS) -> np.ndarray:
+    """ET-C (SPECS["C_add"], seed SEED) fit on all rows of ``df``; raw tree output on every ``axes`` node.
+
+    ``ratios`` (COND + "R") must hold R for every training condition and every table node.
+    """
+    spec = SPECS["C_add"]
+    log(f"Fitting ET-C on all {len(df)} rows (seed {SEED}, {n_estimators} trees) ...")
+    model = fit_et_candidate(df, ratios, spec, SEED, n_estimators=n_estimators)
+
+    def resid(X: np.ndarray) -> np.ndarray:
+        Z, _ = design(X, lookup_ratio(X, ratios), spec.extras)
+        return model.tree.predict(Z)
+
+    log(f"Building S1 residual table {tuple(len(axes[k]) for k in AXIS_KEYS)} ...")
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message=".*encountered in log", category=RuntimeWarning)
+        return build_table(resid, axes, batch=BUILD_BATCH).astype(np.float32)
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="python -m training.a2.export_s1")
     ap.add_argument("--out-models", type=Path, default=DEFAULT_OUT)
@@ -145,18 +165,7 @@ def main(argv: list[str] | None = None) -> None:
     nodes = node_ratios_for(table_nodes(axes), args.workers)
     df = load_dataset()
     ratios = pd.concat([nodes, load_ratios()], ignore_index=True)  # grid csv last, as in export_a1
-    spec = SPECS["C_add"]
-    log(f"Fitting ET-C on all {len(df)} rows (seed {SEED}, {N_ESTIMATORS} trees) ...")
-    model = fit_et_candidate(df, ratios, spec, SEED, n_estimators=N_ESTIMATORS)
-
-    def resid(X: np.ndarray) -> np.ndarray:
-        Z, _ = design(X, lookup_ratio(X, ratios), spec.extras)
-        return model.tree.predict(Z)
-
-    log(f"Building S1 residual table {tuple(len(axes[k]) for k in AXIS_KEYS)} ...")
-    with warnings.catch_warnings():
-        warnings.filterwarnings("ignore", message=".*encountered in log", category=RuntimeWarning)
-        table = build_table(resid, axes, batch=BUILD_BATCH).astype(np.float32)
+    table = fit_table(df, ratios, axes)
     assert len(support_table(df)) == 840 and np.all(np.isfinite(table))
     base = json.loads(SHIPPED_CARD.read_text(encoding="utf-8"))
     if base.get("engine") != "a1_resid_nunes":
