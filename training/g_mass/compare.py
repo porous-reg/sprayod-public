@@ -35,7 +35,7 @@ from training.g3_mass import run as g3
 DATA_ROOT = Path(r"B:\Research\ML_Data\iso-octane")
 OUT = g3.OUT
 CACHE = OUT / "cache_g"
-CONDITIONS = {"G (unidentified)": "G", "G2": "G2", "G3": "G3", "G3HT": "G3HT"}  # label -> folder
+CONDITIONS = {"G1": "G", "G2": "G2", "G3": "G3", "G3HT": "G3HT"}  # label -> folder
 VIEW_DIRS = ("primary", "ternary")  # 0 and 22.5 deg, as run.VIEWS for G3
 D_SCAN = tuple(np.round(np.arange(5.0, 9.01, 0.5), 2).tolist())
 RHOS = (RHO_HOT, RHO_PRIMARY, RHO_PAPER_15C)
@@ -272,7 +272,7 @@ def figure(raw: dict) -> Path:
     mi = g3.m_inj_mg(t, "ecn_roi")
     nz = np.where(mi > 0, mi, np.nan)
     sel = t >= T_RATIO_MIN_MS
-    colors = {"G (unidentified)": "tab:purple", "G2": "tab:blue", "G3": "tab:red", "G3HT": "tab:orange"}
+    colors = {"G1": "tab:purple", "G2": "tab:blue", "G3": "tab:red", "G3HT": "tab:orange"}
     fig, ax = styled_figure(plt)
     for lab, rc in raw["conditions"].items():
         ax.plot(t[sel], (series(rc, "a1") / nz)[sel], color=colors[lab], lw=PLOT_LINEWIDTH, label=f"{lab} A1")
