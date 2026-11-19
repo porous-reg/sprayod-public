@@ -3,7 +3,7 @@
  "r_method": "nunes_pyramid_tan",
  "theta_max_rad": 0.6847192040022829,
  "trusted_tau_meas_max": 1.0,
- "trusted_range_source": "V2c (training/v2c/criteria.json; 48 fresh simulation runs, 1 mm ROI): highest contiguous measured-OD bin from 0 with S1 (shipped table) RMSE <= 0.1319; bins 0-1 0.077, 1-2 0.163, 2-4 0.172, 4-6 0.264, 6-8 no points; overall RMSE 0.154 (fail). Same ceiling as V2b (A1: 0.055, 0.156, 0.207, 0.290, 0.472)",
+ "trusted_range_source": "V2c (training/v2c/criteria.json; 48 fresh simulation runs, 1 mm ROI): highest contiguous measured-OD bin from 0 with S1 (shipped table) RMSE <= 0.1319; bins 0-1 0.077, 1-2 0.163, 2-4 0.172, 4-6 0.264, 6-8 no points; overall RMSE 0.154 (fail). Same ceiling as V2b (A1: 0.055, 0.156, 0.207, 0.290, 0.472). The table was refit after active learning (CSV + V2 + V2b + 144 AL runs, 16192 rows); the trusted range is re-scored at Gate 2",
  "et": {
   "spec": "C_add",
   "n_estimators": 350,
@@ -6166,8 +6166,9 @@
   "n_medium": 1.000298
  },
  "training": {
-  "rows": 14272,
-  "seed": 20260913
+  "rows": 16192,
+  "seed": 20260913,
+  "sources": "training CSV 14272 rows + V2 (1 mm ROI) + V2b + 144 AL runs (sim ids 2605-2748); 960 conditions"
  },
  "software": {
   "python": "3.12.10",
@@ -6225,5 +6226,9 @@
    19.90956688415291,
    21.5
   ]
- }
+ },
+ "training_rows": 16192,
+ "al_batches": 3,
+ "include_selection": true,
+ "previous_card_sha256": "3fe4107cece545293b3d98fc8119d32aa875dbaf6aefa9877024e31a08252ebf"
 }

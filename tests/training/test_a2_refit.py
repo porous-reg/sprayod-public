@@ -35,7 +35,8 @@ def _hashes(root: Path) -> dict:
     return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.rglob("*")) if p.is_file()}
 
 
-def test_fit_frame_has_csv_columns_only():
+def test_fit_frame_has_csv_columns_only(monkeypatch, tmp_path):
+    monkeypatch.setattr(merge, "RUNS_AL", tmp_path / "no_al.json")  # CSV-only count; al_runs.json now exists
     f = refit.fit_frame(include_selection=False)
     assert list(f.columns) == CSV_COLS
     assert len(f) == len(load_dataset())
@@ -49,6 +50,7 @@ def test_fit_frame_selection_columns_and_no_v2c(monkeypatch, tmp_path):
            "true_od": [0.5, 1.0], "measured_od_roi1mm": [0.4, 0.9], "measured_od": [0.4, 0.9]}
     ok = tmp_path / "runs.json"
     ok.write_text(json.dumps([rec]), encoding="utf-8")
+    monkeypatch.setattr(merge, "RUNS_AL", tmp_path / "no_al.json")  # exact counts below; al_runs.json now exists
     for name in ("RUNS_V2_ROI", "RUNS_V2B"):
         monkeypatch.setattr(merge, name, ok)
     f = refit.fit_frame(include_selection=True)
