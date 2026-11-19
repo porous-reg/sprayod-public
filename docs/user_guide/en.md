@@ -286,7 +286,7 @@ Each pixel in `flags` has a value. The bits add up (for example 3 = 1 + 2).
 | 1 | Measured τ is outside the supported range for this condition: above the upper bound, or more than 0.25 below the lower bound. Small negative τ from background noise (down to −0.25) is not flagged; its corrected value is about 0. |
 | 2 | Measured τ is NaN (for example I is zero or negative). |
 | 4 | I0 pixel is saturated (raw input with a saturation level). |
-| 8 | Measured τ is above the trusted range of the model (`trusted_tau_meas_max` in the model card). The shipped card sets it to 1.0 from the V2b test: above measured τ 1 the A1 error is larger (V2b RMSE 0.156 for τ 1–2, 0.207 for 2–4, 0.290 for 4–6, 0.472 for 6–8, against 0.055 for 0–1). The corrected value is still computed; use it with this larger error. |
+| 8 | Measured τ is above the trusted range of the model (`trusted_tau_meas_max` in the model card). The shipped card sets it to 1.0 from the V2c test of the shipped S1 model (1 mm ROI): above measured τ 1 the error is larger (V2c RMSE 0.163 for τ 1–2, 0.172 for 2–4, 0.264 for 4–6, no points for 6–8, against 0.077 for 0–1; the limit is 0.132). The V2b test of the earlier A1 model gave the same ceiling. The corrected value is still computed; use it with this larger error. |
 
 - `flag_fraction` (in `metadata.json`, and "Flagged" in the GUI) is the fraction of ALL pixels with any flag. Most pixels are often background, so check the fraction inside the spray also.
 - **Do not use pixels with bit 1, 2 or 4 for quantitative work.** Bit 8 alone means a larger expected error, not an invalid value.
