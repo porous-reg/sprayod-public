@@ -1,7 +1,8 @@
 """A1 curve: tau_true(tau) = tau / R + resid(tau), made monotone and anchored at 0.
 
 R is the Nunes single-scattering ratio of the user condition (computed at run
-time); resid is the ET-C residual table row (lut.npz key "resid_od").
+time); resid is the residual on the tau axis: the ET-C table row (lut.npz key "resid_od",
+engine a1_resid_nunes) or the MLP ensemble output (mlp.npz, engine a2_mlp, sprayod.mlp_runtime).
 The card field "origin_rule" records the post-processing implemented by
 ``assemble_curve``:
 
