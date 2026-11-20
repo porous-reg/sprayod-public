@@ -6,9 +6,9 @@ Columns: the training CSV columns (diffuser_half_angle_deg, f_stop, droplet_diam
 measured_od), then "source" (csv / AL / V2 / V2b) and "extraction" (csv / roi1mm / 60pct). The
 CSV rows come first and are unchanged. AL and V2b rows use measured_od_roi1mm. V2 rows use
 v2_runs_roi1mm.json (V2 re-extracted with the 1 mm ROI) when it exists; otherwise v2_runs.json
-measured_od (60 % ROI), flagged extraction="60pct", with a warning. V2c (hold-out) data are
-never read: a runs file under training/results/v2c/ or any record with "set": "V2c" raises
-ValueError. The G data are never read. A missing AL runs file adds no rows.
+measured_od (60 % ROI), flagged extraction="60pct", with a warning. V2c and V2d (hold-out) data
+are never read: a runs file under training/results/v2c/ or training/results/v2d/, or any record
+with "set": "V2c" or "V2d", raises ValueError. The G data are never read. A missing AL runs file adds no rows.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from training.a2.select import _load  # V2c guard (path and record "set")
+from training.a2.select import _load  # V2c / V2d guard (path and record "set")
 from training.data import load_dataset
 
 ROOT = Path(__file__).resolve().parents[2]

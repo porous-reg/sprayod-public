@@ -38,7 +38,7 @@ def gp():
 
 
 def _all_existing_conditions():
-    return v2cd._read(v2d.OUT) + v2cd._read(v2bd.OUT) + v2cd._read(v2cd.OUT)
+    return v2cd._read(v2d.OUT) + v2cd._read(v2bd.OUT) + v2cd._read(v2cd.OUT) + v2cd._read(acquire.V2D_CSV)
 
 
 def _clash(h, f, d, old):
@@ -250,6 +250,28 @@ def test_merge_refuses_v2c(fixtures, tmp_path, monkeypatch):
     monkeypatch.setattr(merge, "RUNS_AL", p)
     with pytest.raises(ValueError, match="V2c"):
         merge.training_frame(include_selection=False)
+
+
+def test_merge_refuses_v2d(fixtures, tmp_path, monkeypatch):
+    recs = json.loads(fixtures["al"].read_text(encoding="utf-8"))
+    recs[0]["set"] = "V2d"
+    fixtures["al"].write_text(json.dumps(recs), encoding="utf-8")
+    with pytest.raises(ValueError, match="V2d"):
+        merge.training_frame(include_selection=False)
+    d = tmp_path / "results" / "v2d"
+    d.mkdir(parents=True)
+    p = d / "v2d_runs.json"
+    p.write_text("[]", encoding="utf-8")
+    monkeypatch.setattr(merge, "RUNS_AL", p)
+    with pytest.raises(ValueError, match="V2d"):
+        merge.training_frame(include_selection=False)
+
+
+def test_existing_includes_v2d_conditions(tmp_path):
+    """V2d conditions count as existing conditions for AL (read from the committed CSV, not from results)."""
+    old = acquire._existing(tmp_path, batch=1)
+    v2d_conds = v2cd._read(acquire.V2D_CSV)
+    assert len(v2d_conds) == 24 and set(v2d_conds) <= set(old)
 
 
 def test_merge_missing_al_is_csv_only(fixtures):

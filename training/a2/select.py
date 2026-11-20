@@ -2,8 +2,9 @@
 
     python -m training.a2.select [--model PATH] [--against PATH]
 
-The hold-out V2c never enters selection: any runs file under training/results/v2c/ or any run
-record with "set": "V2c" raises ValueError. Both sets use "measured_od" (60 % ROI; V2 has no
+The hold-outs V2c and V2d never enter selection or training: any runs file under
+training/results/v2c/ or training/results/v2d/ (or a folder named v2c / v2d), or any run record with
+"set": "V2c" or "V2d", raises ValueError. Both sets use "measured_od" (60 % ROI; V2 has no
 1 mm ROI), so they are comparable. Bins are the V2b criteria edges on the measured OD.
 Writes nothing.
 """
@@ -22,16 +23,20 @@ ROOT = Path(__file__).resolve().parents[2]
 RUNS_V2 = ROOT / "training" / "results" / "v2" / "v2_runs.json"
 RUNS_V2B = ROOT / "training" / "results" / "v2b" / "v2b_runs.json"
 V2C_DIR = (ROOT / "training" / "results" / "v2c").resolve()
+V2D_DIR = (ROOT / "training" / "results" / "v2d").resolve()
+SEALED = {"v2c": V2C_DIR, "v2d": V2D_DIR}  # sealed hold-out sets (V2d: shipped-model verdict, spec addendum 3)
 KEY = "measured_od"
 
 
 def _load(path: Path) -> list[dict]:
     p = Path(path).resolve()
-    if p == V2C_DIR or V2C_DIR in p.parents or "v2c" in {x.lower() for x in p.parent.parts[-1:]}:
-        raise ValueError(f"V2c is the sealed hold-out and cannot be used for selection: {path}")
+    for name, sealed in SEALED.items():
+        if p == sealed or sealed in p.parents or name in {x.lower() for x in p.parent.parts[-1:]}:
+            raise ValueError(f"{name[:2].upper() + name[2:]} is a sealed hold-out and cannot be used: {path}")
     runs = json.loads(p.read_text(encoding="utf-8"))
-    if any(str(r.get("set", "")).lower() == "v2c" for r in runs):
-        raise ValueError(f"runs file contains V2c records; refusing: {path}")
+    for name in SEALED:
+        if any(str(r.get("set", "")).lower() == name for r in runs):
+            raise ValueError(f"runs file contains {name[:2].upper() + name[2:]} records; refusing: {path}")
     return runs
 
 

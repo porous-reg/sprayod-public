@@ -7,7 +7,7 @@ over 2.5-21.5 um). Score of a candidate = mean GP posterior std over tau_meas = 
 condition passed explicitly, computed once per condition), x2 for d < 6.287 um (small droplets,
 where the residual is largest). Greedy pick, highest score first, keeping only candidates that are
 distinct (V2b gaps: HA 1.0 deg, F 0.1 or d 4 % on at least one axis) from every existing condition
-(V2, V2b, V2c, earlier AL batches) and from the picks so far, and that are off the training grid
+(V2, V2b, V2c, V2d, earlier AL batches) and from the picks so far, and that are off the training grid
 (same gaps as V2). Writes training/a2/al_batch{batch}.csv in the V2c CSV layout (commit it before
 its runs). Offline only; nothing in src/ is touched.
 """
@@ -32,6 +32,7 @@ from training.v2c import design as v2c
 
 ROOT = Path(__file__).resolve().parents[2]
 AL_DIR = Path(__file__).resolve().parent
+V2D_CSV = ROOT / "training" / "v2d" / "v2d_conditions.csv"  # conditions only (no results are read)
 LO = np.array([0.0, 1.0, np.log(2.5)])
 HI = np.array([30.0, 8.0, np.log(21.5)])
 TAU_GRID = np.linspace(1.0, 8.0, 8)
@@ -112,7 +113,7 @@ def _mean_std(gp: ResidualGP, conds: np.ndarray) -> np.ndarray:
 
 
 def _existing(al_dir: Path, batch: int) -> list[tuple[float, float, float]]:
-    old = v2c._read(v2.OUT) + v2c._read(v2b.OUT) + v2c._read(v2c.OUT)
+    old = v2c._read(v2.OUT) + v2c._read(v2b.OUT) + v2c._read(v2c.OUT) + v2c._read(V2D_CSV)
     for p in sorted(Path(al_dir).glob("al_batch*.csv")):
         m = re.fullmatch(r"al_batch(\d+)\.csv", p.name)
         if m and int(m.group(1)) != batch:

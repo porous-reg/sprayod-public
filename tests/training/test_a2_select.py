@@ -51,6 +51,26 @@ def test_refuses_v2c_record(tmp_path):
         sel.score_selection(V1, runs_v2b=p)
 
 
+def test_refuses_v2d_path(tmp_path):
+    d = tmp_path / "training" / "results" / "v2d"
+    d.mkdir(parents=True)
+    p = d / "v2d_runs.json"
+    p.write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError, match="V2d"):
+        sel.score_selection(V1, runs_v2=p)
+    with pytest.raises(ValueError, match="V2d"):
+        sel.score_selection(V1, runs_v2b=ROOT / "training" / "results" / "v2d" / "v2d_runs.json")
+
+
+def test_refuses_v2d_record(tmp_path):
+    p = tmp_path / "x.json"
+    p.write_text(json.dumps([{"set": "V2d", "cond": "D01"}]), encoding="utf-8")
+    with pytest.raises(ValueError, match="V2d"):
+        sel._load(p)
+    p.write_text(json.dumps([{"set": "AL", "cond": "A101"}]), encoding="utf-8")
+    assert sel._load(p) == [{"set": "AL", "cond": "A101"}]
+
+
 def test_compare_semantics():
     _need_runs()
     c = sel.compare(V1, None)
