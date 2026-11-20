@@ -56,7 +56,7 @@ def test_guide_keeps_on_axis_caution(path):
 def test_pdf_guide(path):
     pypdf = pytest.importorskip("pypdf")
     reader = pypdf.PdfReader(str(path))
-    assert 8 <= len(reader.pages) <= 14
+    assert 8 <= len(reader.pages) <= 16  # en 15 pages after the a2_mlp / V2c / V2d validation text (2026-11-21)
     text = _norm(" ".join(page.extract_text() or "" for page in reader.pages))
     assert "θc" in text
     assert "τ = -ln" in text or "-ln(I/I0)" in text
