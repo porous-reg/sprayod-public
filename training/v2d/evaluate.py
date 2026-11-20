@@ -17,8 +17,12 @@ mass closure, out-of-support count.
 
 SOTA rule: (a) has the lowest overall RMSE AND the paired condition bootstrap (2000 resamples of the conditions with
 replacement, seed 20261120, both RMSEs on the same resample) 95 % CI of RMSE(a) - RMSE(best other) is below 0
-(upper bound < 0). Verdict printed as "SOTA" or "not SOTA". The trusted range of (a) is reported only; the card
+(upper bound < 0). "Best other" is fixed at the point-estimate argmin of overall RMSE, not chosen per resample.
+Verdict printed as "SOTA" or "not SOTA". The trusted range of (a) is reported only; the card
 is not edited.
+
+Single full run: every run name must start with VAL2D_; --partial results go to v2d_eval_partial.json; an existing
+full (non-partial) output is never overwritten unless --force-rerun is given (loud warning).
 """
 from __future__ import annotations
 
@@ -38,6 +42,7 @@ from training.v2b.evaluate import (V1_MODEL, _metrics, _predict, _rows, bin_inde
 ROOT = Path(__file__).resolve().parents[2]
 RUNS = ROOT / "training" / "results" / "v2d" / "v2d_runs.json"
 OUT = ROOT / "training" / "results" / "v2d" / "v2d_eval.json"
+OUT_PARTIAL = ROOT / "training" / "results" / "v2d" / "v2d_eval_partial.json"
 CRITERIA = ROOT / "training" / "v2c" / "criteria.json"
 PROTOCOL = Path(__file__).with_name("protocol.json")
 S1_CACHE = ROOT / "training" / "results" / "v2d" / "models" / "s1"
@@ -162,6 +167,9 @@ def check_runs(runs: list[dict], partial: bool) -> None:
     if len(runs) < N_FULL and not partial:
         raise SystemExit(f"only {len(runs)} of {N_FULL} V2d runs recorded; refusing to score "
                          f"(use --partial for a labelled partial result)")
+    bad = [r.get("name") for r in runs if not str(r.get("name", "")).startswith("VAL2D_")]
+    if bad:
+        raise SystemExit(f"run names must start with VAL2D_ (got {bad[:3]})")
     for key in KEYS:
         if any(key not in r for r in runs):
             raise SystemExit(f"every run needs {key}")
@@ -201,6 +209,7 @@ def _print(out: dict) -> None:
         lo, hi = s["bootstrap"]["ci95"]
         print(f"  RMSE(a) {s['rmse_a']:.4f} vs best other ({s['best_other']}) {s['rmse_best_other']:.4f}: "
               f"diff {s['diff']:+.4f}, bootstrap 95% CI [{lo:+.4f}, {hi:+.4f}]")
+        print('  (best other is fixed at the point-estimate argmin, not chosen per resample)')
         print(f"  VERDICT: {s['verdict']}")
         print(f"  trusted_tau_meas_max of (a), report only: {r['a_trusted_tau_meas_max']}")
 
@@ -209,8 +218,22 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(prog="python -m training.v2d.evaluate")
     ap.add_argument("--partial", action="store_true", help="score fewer than 48 runs (labelled partial)")
     ap.add_argument("--runs", type=Path, default=RUNS)
-    ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--out", type=Path, default=None,
+                    help=f"default {OUT.name}, or {OUT_PARTIAL.name} with --partial")
+    ap.add_argument("--force-rerun", action="store_true", help="overwrite an existing full result (not allowed by protocol)")
     a = ap.parse_args(argv)
+    if a.out is None:
+        a.out = OUT_PARTIAL if a.partial else OUT
+    if a.out.exists() and not a.force_rerun:
+        try:
+            full = not json.loads(a.out.read_text(encoding="utf-8")).get("partial", True)
+        except (ValueError, OSError):
+            full = False
+        if full:
+            raise SystemExit(f"{a.out} already holds a full V2d result; protocol says each method is scored once "
+                             f"(use --force-rerun to overwrite)")
+    if a.force_rerun:
+        print("WARNING: --force-rerun: the V2d protocol allows ONE full scoring; this rerun must be disclosed.")
     out = evaluate(a.runs, a.partial)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(json.dumps(out, indent=1), encoding="utf-8")

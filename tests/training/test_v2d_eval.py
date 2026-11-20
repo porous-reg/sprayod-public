@@ -16,6 +16,7 @@ def _synthetic(tmp_path, n=2, label="V2d"):
     runs = json.loads(V2B.read_text(encoding="utf-8"))[:n]
     for r in runs:
         r["set"] = label
+        r["name"] = r["name"].replace("VAL2B_", "VAL2D_")
         r.setdefault("measured_od_roi1mm", r["measured_od"])
     p = tmp_path / "runs.json"
     p.write_text(json.dumps(runs), encoding="utf-8")
@@ -82,3 +83,36 @@ def test_materialise_s1_sha(tmp_path):
     assert ev._sha(d / "lut.npz") == ev.S1_LUT_SHA and (d / "model_card.json").is_file()
     with pytest.raises(SystemExit, match="sha256"):
         ev.materialise_s1(tmp_path / "bad", want_sha="0" * 64)
+
+
+@needs_v2b
+def test_refuses_non_val2d_names(tmp_path):
+    p = _synthetic(tmp_path)
+    runs = json.loads(p.read_text(encoding="utf-8"))
+    runs[0]["name"] = "VAL2B_x"
+    p.write_text(json.dumps(runs), encoding="utf-8")
+    with pytest.raises(SystemExit, match="VAL2D_"):
+        ev.evaluate(p, partial=True)
+
+
+def _main(tmp_path, monkeypatch, out, *args):
+    monkeypatch.setattr(ev, "evaluate", lambda runs, partial: {"partial": partial})
+    monkeypatch.setattr(ev, "_print", lambda o: None)
+    ev.main(["--runs", str(tmp_path / "r.json"), *(["--out", str(out)] if out else []), *args])
+
+
+def test_full_result_not_overwritten(tmp_path, monkeypatch, capsys):
+    out = tmp_path / "full.json"
+    out.write_text(json.dumps({"partial": False}), encoding="utf-8")
+    with pytest.raises(SystemExit, match="force-rerun"):
+        _main(tmp_path, monkeypatch, out)
+    assert json.loads(out.read_text(encoding="utf-8")) == {"partial": False}
+    _main(tmp_path, monkeypatch, out, "--force-rerun")
+    assert "WARNING" in capsys.readouterr().out
+
+
+def test_partial_default_path(tmp_path, monkeypatch):
+    monkeypatch.setattr(ev, "OUT_PARTIAL", tmp_path / "p.json")
+    monkeypatch.setattr(ev, "OUT", tmp_path / "full.json")
+    _main(tmp_path, monkeypatch, None, "--partial")
+    assert (tmp_path / "p.json").exists() and not (tmp_path / "full.json").exists()
