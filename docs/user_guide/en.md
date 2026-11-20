@@ -296,7 +296,7 @@ Each pixel in `flags` has a value. The bits add up (for example 3 = 1 + 2).
 ### 5.2 Values above the supported range are a model limit
 
 - The model covers true τ from 0 to 8 (the simulation range).
-- At small measured τ (below the first training point, true OD 0.5) the curve is not trained and can be flat. Example: HA 30°, F 2.8, d 7 µm, measured τ 0.03–0.10 all give 0.42.
+- At small τ the training points start at true OD 0.5. Below that point the curve is a straight line from 0 (origin rule in the model card), not a trained value. Example: HA 30°, F 2.8, d 7 µm, measured τ 0.03 / 0.05 / 0.10 give 0.148 / 0.247 / 0.496.
 - A measured τ above the supported range gets the curve edge value (up to 8). The curve there rises toward 8 and these pixels are flagged; they do not always look like a flat area at 8. **This value is not physical.** It only says "the true τ is high, and the model cannot tell how high".
 
 ### 5.3 metadata.json
