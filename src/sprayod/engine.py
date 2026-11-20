@@ -58,7 +58,7 @@ class Corrector:
             with resources.as_file(lut_path) as p:
                 self.lut = Lut.load(p, key=key)
         self.domain = Domain.from_card(card)
-        t = card.get("trusted_tau_meas_max")  # optional: V2b trusted range ceiling (measured OD)
+        t = card.get("trusted_tau_meas_max")  # optional: trusted range ceiling (measured OD); source in trusted_range_source
         self.trusted_tau_meas_max: float | None = None if t is None else float(t)
         self._card = card
         self._card_checked = False
@@ -72,7 +72,9 @@ class Corrector:
         data = path.read_bytes()
         self.model_sha256 = hashlib.sha256(data).hexdigest()
         want = card.get("model_sha256")
-        if want is not None and want != self.model_sha256:
+        if want is None:
+            raise RuntimeError(f"model card engine {ENGINE_MLP!r} needs model_sha256 (sha256 of {name})")
+        if want != self.model_sha256:
             raise RuntimeError(f"{name} sha256 {self.model_sha256} != model card model_sha256 {want}")
         with resources.as_file(path) as p:
             self.mlp = MlpResidual.load(p)

@@ -49,7 +49,11 @@ def test_model_card_and_mlp():
         assert np.all([np.isfinite(z[k]).all() for k in z.files])
         from training.lut import TABLE_AXES_S1
         assert np.array_equal(z["tau_axis"], TABLE_AXES_S1["tau_meas"])
-    assert sorted(p.name for p in MODELS.iterdir() if p.suffix != ".py") == ["mlp.npz", "model_card.json"]
+    assert sorted(p.name for p in MODELS.iterdir() if p.is_file() and p.suffix != ".py") == ["mlp.npz",
+                                                                                              "model_card.json"]
+    assert card["trusted_range_source"].startswith("V2d (") and "ceiling is tau_meas <= 1." in card["trusted_range_source"]
+    assert ". Earlier, for other models: V2c" in card["trusted_range_source"] and ".." not in card["trusted_range_source"]
+    assert "CSV grid only" in card["support_source"]
     assert (MODELS / "mlp.npz").stat().st_size <= 2 * 1024**2  # far below the 25 MiB limit
 
 
@@ -61,6 +65,16 @@ def test_a1_fixture_is_the_ac565e1_model():
     assert card["table_axes_shape"] == [25, 15, 37, 411] and card["previous_model"]["engine"] == "lut"
     with np.load(A1 / "lut.npz") as z:
         assert "true_od" not in z.files and z["resid_od"].shape == (25, 15, 37, 411)
+
+
+def test_card_text_matches_mlp_writer():
+    """The card text fields equal what training.a2.mlp.mlp_card writes from the A1 base card (no hand-only edit)."""
+    from training.a2.mlp import SUPPORT_SOURCE, trusted_range_source
+
+    card = json.loads((MODELS / "model_card.json").read_text(encoding="utf-8"))
+    a1card = json.loads((A1 / "model_card.json").read_text(encoding="utf-8"))
+    assert card["trusted_range_source"] == trusted_range_source(a1card["trusted_range_source"])
+    assert card["support_source"] == SUPPORT_SOURCE
 
 
 def test_hashed_cards_are_lf_blobs():

@@ -214,9 +214,9 @@ def test_flag_above_trusted_bit_is_free():
     assert FLAG_ABOVE_TRUSTED not in (FLAG_OUT_OF_SUPPORT, FLAG_NAN, FLAG_SATURATED)
 
 
-def test_shipped_card_trusted_range_from_v2b(shipped):
+def test_shipped_card_trusted_range_from_v2d(shipped):
     from sprayod.domain import FLAG_ABOVE_TRUSTED
-    assert shipped.trusted_tau_meas_max == 1.0  # V2b: only bin 0-1 passed RMSE <= 0.1319
+    assert shipped.trusted_tau_meas_max == 1.0  # V2d (V2c rule): only tau_meas bin 0-1 passes RMSE <= 0.1319
     res = shipped.correct(np.array([[[0.5, 1.0, 3.0, 7.0]]], np.float32), Condition(10, 2.8, 7.0))
     assert ((res.flags & FLAG_ABOVE_TRUSTED) != 0)[0, 0].tolist() == [False, False, True, True]
 

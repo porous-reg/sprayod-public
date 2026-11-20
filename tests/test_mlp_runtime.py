@@ -180,6 +180,11 @@ def test_model_sha_mismatch_raises(tmp_path):
         Corrector(model_dir=_model_copy(tmp_path, {"model_sha256": "0" * 64}))
 
 
+def test_model_sha_missing_raises(tmp_path):
+    with pytest.raises(RuntimeError, match="needs model_sha256"):
+        Corrector(model_dir=_model_copy(tmp_path, {"model_sha256": None}))
+
+
 def test_tau_axis_mismatch_raises(tmp_path):
     card = json.loads((MODELS / "model_card.json").read_text(encoding="utf-8"))
     with pytest.raises(RuntimeError, match="tau_axis"):

@@ -17,7 +17,9 @@ Export (numpy only at run time, sprayod.mlp_runtime.MlpResidual): mlp.npz holds 
 weights W{i} (E, in, out) and b{i} (E, 1, out) as float32 (the trained values), the target scaling
 mu / sd, the input constants ld0 / ld1 and the tau axis (training.lut.TABLE_AXES_S1["tau_meas"],
 -0.2..8, step 0.02, 411 points). The card starts from the A1 base card and keeps support,
-feature_ranges, trusted range, R method and origin rule.
+feature_ranges, the trusted ceiling (tau_meas <= 1), R method and origin rule. trusted_range_source cites
+V2d (the shipped model's hold-out); support / feature_ranges / data_sha256 describe the CSV grid only
+(support_source).
 """
 from __future__ import annotations
 
@@ -221,6 +223,29 @@ def _software() -> dict:
             "scikit-learn": sklearn.__version__, "torch (training only)": torch.__version__}
 
 
+# V2d (docs/results/2026-11-20-v2d-sota.md) is the hold-out of the shipped a2_mlp model (plan T13 step 2:
+# "card trusted range from V2d bins, documented as V2d"). The ceiling uses the V2c tau_meas-bin rule. The
+# tau_meas-bin RMSE values are not in the results document, so the text cites the tau_true bins. Do not re-score
+# V2d to get them (sealed, scored once).
+V2D_TRUSTED_RANGE = (
+    "V2d (training/v2d/protocol.json, protocol commit 2759bdc; shipped a2_mlp model d954f90; 48 fresh simulation "
+    "runs, 384 points, 1 mm ROI; docs/results/2026-11-20-v2d-sota.md): by the V2c tau_meas bin rule (highest "
+    "contiguous measured-OD bin from 0 with RMSE <= 0.1319) the ceiling is tau_meas <= 1. a2_mlp RMSE by true-OD "
+    "bin 0-1 0.047, 1-2 0.059, 2-4 0.073, 4-6 0.190, 6-8 0.216; overall RMSE 0.160 (60 % ROI 0.134), the lowest of "
+    "the 5 methods, but the verdict is not SOTA under the frozen paired-bootstrap rule (95 % CI includes 0). "
+    "Earlier, for other models:")
+SUPPORT_SOURCE = ("support, feature_ranges and data_sha256 describe the training CSV grid only (840 conditions); "
+                  "they do not cover the V2, V2b or AL rows that are also in the training frame")
+
+
+def trusted_range_source(base_text: str) -> str:
+    """V2d text + the base card text, joined with '. ' (the base text has no final period)."""
+    base_text = base_text.strip()
+    if not base_text.endswith("."):
+        base_text += "."
+    return f"{V2D_TRUSTED_RANGE} {base_text}"
+
+
 _TABLE_KEYS = ("et", "table", "table_axes_shape", "table_axis_sizes", "table_axes", "tau_step")
 
 
@@ -233,8 +258,8 @@ def mlp_card(base: dict, base_sha256: str, model_sha256: str, fit: FitResult, n_
         "engine": ENGINE,
         "model_file": "mlp.npz",
         "model_sha256": model_sha256,
-        "trusted_range_source": base["trusted_range_source"]
-        + " Kept unchanged for the a2_mlp engine until V2d (spec 2026-11-20 addendum section 2).",
+        "trusted_range_source": trusted_range_source(base["trusted_range_source"]),
+        "support_source": SUPPORT_SOURCE,
         "tau_axis": {"min": float(tau[0]), "max": float(tau[-1]), "step": float(np.round(tau[1] - tau[0], 6)),
                      "n": int(tau.size), "source": "mlp.npz key tau_axis (training.lut.TABLE_AXES_S1['tau_meas'])"},
         "mlp": {**MLP_CFG, "ensemble": MLP_TRAIN["ensemble"], "activation": "SiLU", "inputs": INPUT_DOC,
@@ -290,7 +315,7 @@ def export(out: Path, seed: int = SEED, device: str | None = None, base_card: Pa
                     int(frame[COND].drop_duplicates().shape[0]), pd.Series(source).value_counts().to_dict(),
                     seed, tau_axis, cv)
     tmp = out / "model_card.tmp.json"
-    tmp.write_text(json.dumps(card, indent=1), encoding="utf-8")
+    tmp.write_text(json.dumps(card, indent=1), encoding="utf-8", newline="\n")
     os.replace(tmp, out / "model_card.json")
     log(f"mlp.npz {(out / 'mlp.npz').stat().st_size} bytes, sha256 {sha}; card written to {out}")
     return card
