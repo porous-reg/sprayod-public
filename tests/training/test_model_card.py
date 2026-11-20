@@ -13,22 +13,54 @@ MODELS = ROOT / "src" / "sprayod" / "models"
 V1 = ROOT / "tests" / "data" / "v1_model"
 
 
-def test_model_card_and_lut():
-    """Shipped card and table: A1 (Nunes R + ExtraTrees residual) on the S1 axes (A2 Task 4)."""
+A1 = ROOT / "tests" / "data" / "a1_model"
+A1_CARD_SHA256 = "8d471862462490896ef3a629f6c63cb11146701e3e49d8d5c711b6fad5b95a2e"  # ac565e1 card
+A1_LUT_SHA256 = "5c9181ac017a87bb3653e755230ebc8f4c78a1436945d1df19b8068f0a12b8a1"  # ac565e1 lut.npz
+
+
+def _sha(path: Path) -> str:
+    import hashlib
+
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_model_card_and_mlp():
+    """Shipped card and weights: a2_mlp (Nunes R + MLP residual ensemble, A2 Task 11)."""
     card = json.loads((MODELS / "model_card.json").read_text(encoding="utf-8"))
-    assert card["engine"] == "a1_resid_nunes" and card["features"] == FEATURES
+    assert card["engine"] == "a2_mlp" and card["features"] == FEATURES and card["model_file"] == "mlp.npz"
+    assert card["model_sha256"] == _sha(MODELS / "mlp.npz")
+    assert card["previous_card_sha256"] == A1_CARD_SHA256 == card["previous_model"]["card_sha256"]
+    assert card["previous_model"]["engine"] == "a1_resid_nunes"
     assert card["r_method"] == "nunes_pyramid_tan" and card["theta_max_rad"] == THETA_MAX
     assert card["origin_rule"].startswith("if c(0) > 0:") and "m_c = first tau > 0" in card["origin_rule"]
-    assert card["feature_ranges"]["diffuser_half_angle_deg"] == [0, 30]
-    assert len(card["support"]) == 840 and card["simulation"]["z_sim_mm"] == 1230
-    assert card["table"] == "S1" and card["table_axes_shape"] == [25, 15, 37, 411] and card["tau_step"] == 0.02
-    assert card["previous_model"]["engine"] == "lut" and "v1_metrics" not in card
-    with np.load(MODELS / "lut.npz") as z:
-        assert "true_od" not in z.files
-        assert z["resid_od"].shape == (25, 15, 37, 411) and z["resid_od"].dtype == np.float32
-        assert np.all(np.isfinite(z["resid_od"]))
-    assert sorted(p.name for p in MODELS.iterdir() if p.suffix != ".py") == ["lut.npz", "model_card.json"]
-    assert (MODELS / "lut.npz").stat().st_size <= 20 * 1024**2
+    assert card["trusted_tau_meas_max"] == 1.0
+    a1card = json.loads((A1 / "model_card.json").read_text(encoding="utf-8"))
+    assert card["support"] == a1card["support"] and card["feature_ranges"] == a1card["feature_ranges"]
+    assert card["simulation"] == a1card["simulation"] and len(card["support"]) == 840
+    assert card["training_rows"] == card["training"]["rows"] == 16192 and card["include_selection"] is True
+    assert card["tau_axis"] == {"min": -0.2, "max": 8.0, "step": 0.02, "n": 411, "source": card["tau_axis"]["source"]}
+    m = card["mlp"]
+    assert (m["variant"], m["width"], m["depth"], m["ensemble"], m["activation"]) == ("MLP_a", 128, 3, 5, "SiLU")
+    assert len(m["best_epochs"]) == 5 and isinstance(m["seed"], int)
+    assert not {"et", "table", "table_axes_shape", "table_axes"} & set(card)
+    with np.load(MODELS / "mlp.npz") as z:
+        assert int(z["n_layers"]) == 4
+        assert z["W0"].shape == (5, 6, 128) and z["W3"].shape == (5, 128, 1) and z["b3"].shape == (5, 1, 1)
+        assert np.all([np.isfinite(z[k]).all() for k in z.files])
+        from training.lut import TABLE_AXES_S1
+        assert np.array_equal(z["tau_axis"], TABLE_AXES_S1["tau_meas"])
+    assert sorted(p.name for p in MODELS.iterdir() if p.suffix != ".py") == ["mlp.npz", "model_card.json"]
+    assert (MODELS / "mlp.npz").stat().st_size <= 2 * 1024**2  # far below the 25 MiB limit
+
+
+def test_a1_fixture_is_the_ac565e1_model():
+    """A1 card and table kept in tests/data/a1_model (back-compat and V2d method b)."""
+    assert _sha(A1 / "model_card.json") == A1_CARD_SHA256 and _sha(A1 / "lut.npz") == A1_LUT_SHA256
+    card = json.loads((A1 / "model_card.json").read_text(encoding="utf-8"))
+    assert card["engine"] == "a1_resid_nunes" and card["table"] == "S1"
+    assert card["table_axes_shape"] == [25, 15, 37, 411] and card["previous_model"]["engine"] == "lut"
+    with np.load(A1 / "lut.npz") as z:
+        assert "true_od" not in z.files and z["resid_od"].shape == (25, 15, 37, 411)
 
 
 def test_v1_card_metadata_and_golden():
@@ -66,7 +98,7 @@ def test_export_fails_early_without_inputs(tmp_path, monkeypatch):
 
 
 def test_export_lut_defaults_do_not_touch_shipped_files():
-    """The v1 exporter writes to staging by default, never to the shipped A1 files or golden_v1.csv."""
+    """The v1 exporter writes to staging by default, never to the shipped model files or golden_v1.csv."""
     from training import export_lut
 
     shipped, golden = MODELS.resolve(), (ROOT / "tests" / "data" / "golden_v1.csv").resolve()

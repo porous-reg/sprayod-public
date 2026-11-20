@@ -1,14 +1,9 @@
 {
- "engine": "a1_resid_nunes",
+ "engine": "a2_mlp",
  "r_method": "nunes_pyramid_tan",
  "theta_max_rad": 0.6847192040022829,
  "trusted_tau_meas_max": 1.0,
- "trusted_range_source": "V2c (training/v2c/criteria.json; 48 fresh simulation runs, 1 mm ROI): highest contiguous measured-OD bin from 0 with S1 (shipped table) RMSE <= 0.1319; bins 0-1 0.077, 1-2 0.163, 2-4 0.172, 4-6 0.264, 6-8 no points; overall RMSE 0.154 (fail). Same ceiling as V2b (A1: 0.055, 0.156, 0.207, 0.290, 0.472). The table was refit after active learning (CSV + V2 + V2b + 144 AL runs, 16192 rows); the trusted range is re-scored at Gate 2",
- "et": {
-  "spec": "C_add",
-  "n_estimators": 350,
-  "seed": 20260913
- },
+ "trusted_range_source": "V2c (training/v2c/criteria.json; 48 fresh simulation runs, 1 mm ROI): highest contiguous measured-OD bin from 0 with S1 (shipped table) RMSE <= 0.1319; bins 0-1 0.077, 1-2 0.163, 2-4 0.172, 4-6 0.264, 6-8 no points; overall RMSE 0.154 (fail). Same ceiling as V2b (A1: 0.055, 0.156, 0.207, 0.290, 0.472). The table was refit after active learning (CSV + V2 + V2b + 144 AL runs, 16192 rows); the trusted range is re-scored at Gate 2 Kept unchanged for the a2_mlp engine until V2d (spec 2026-11-20 addendum section 2).",
  "origin_rule": "if c(0) > 0: line c(m_c)*tau/m_c on [0, m_c), m_c = first tau > 0 with c >= 0.5; c(tau<0) = 0; isotonic; clip [0, 8]",
  "features": [
   "diffuser_half_angle_deg",
@@ -5917,247 +5912,14 @@
   }
  ],
  "previous_model": {
-  "engine": "lut",
-  "v1_metrics": {
-   "hybrid_holdout": {
-    "mae": 0.0469699378183034,
-    "rmse": 0.08710824263269927,
-    "r2": 0.9987353590109072,
-    "bias": -0.003697851696053376,
-    "p95_abs_error": 0.19648198078745427,
-    "within_0_25": 0.969187675070028,
-    "within_0_50": 0.9975490196078431,
-    "regimes": {
-     "true_od_0_to_4": {
-      "rows": 1512,
-      "mae": 0.029148558769298286,
-      "rmse": 0.0566167066942948,
-      "r2": 0.9980767291138554,
-      "bias": -0.0016997120420716703,
-      "p95_abs_error": 0.11341516964562028,
-      "within_0_25": 0.9880952380952381,
-      "within_0_50": 1.0
-     },
-     "true_od_4_5_to_8": {
-      "rows": 1344,
-      "mae": 0.06701898924843415,
-      "rmse": 0.1118840457769238,
-      "r2": 0.9904624459433046,
-      "bias": -0.005945758806782793,
-      "p95_abs_error": 0.2561340167925467,
-      "within_0_25": 0.9479166666666666,
-      "within_0_50": 0.9947916666666666
-     },
-     "angle_0": {
-      "rows": 408,
-      "mae": 0.049259017481995085,
-      "rmse": 0.09745506566881222,
-      "r2": 0.9984170850292479,
-      "bias": -0.016310820996209303,
-      "p95_abs_error": 0.21332354428003947,
-      "within_0_25": 0.9583333333333334,
-      "within_0_50": 0.9950980392156863
-     },
-     "angle_5": {
-      "rows": 408,
-      "mae": 0.013473561139842542,
-      "rmse": 0.01970296479541269,
-      "r2": 0.9999352988630451,
-      "bias": -0.003572576783027775,
-      "p95_abs_error": 0.0409146710695351,
-      "within_0_25": 1.0,
-      "within_0_50": 1.0
-     },
-     "angle_10": {
-      "rows": 408,
-      "mae": 0.022638160552613452,
-      "rmse": 0.03601076371172383,
-      "r2": 0.9997838708161497,
-      "bias": -0.0025017613016590484,
-      "p95_abs_error": 0.06668267838525974,
-      "within_0_25": 0.9975490196078431,
-      "within_0_50": 1.0
-     },
-     "angle_15": {
-      "rows": 408,
-      "mae": 0.03638178587009264,
-      "rmse": 0.059595744459896724,
-      "r2": 0.9994080578737118,
-      "bias": 0.006869586491289826,
-      "p95_abs_error": 0.10853601725953485,
-      "within_0_25": 0.9877450980392157,
-      "within_0_50": 1.0
-     },
-     "angle_20": {
-      "rows": 408,
-      "mae": 0.04560430308756785,
-      "rmse": 0.07935064810288771,
-      "r2": 0.9989505791076086,
-      "bias": 0.019202140196959948,
-      "p95_abs_error": 0.15480804385182473,
-      "within_0_25": 0.9803921568627451,
-      "within_0_50": 1.0
-     },
-     "angle_25": {
-      "rows": 408,
-      "mae": 0.06154835003006703,
-      "rmse": 0.09363877599788552,
-      "r2": 0.9985386299382696,
-      "bias": -0.0027495329484982806,
-      "p95_abs_error": 0.20278885356820223,
-      "within_0_25": 0.9705882352941176,
-      "within_0_50": 1.0
-     },
-     "angle_30": {
-      "rows": 408,
-      "mae": 0.09988438656594521,
-      "rmse": 0.1526959439870531,
-      "r2": 0.9961139914483171,
-      "bias": -0.026821996531228996,
-      "p95_abs_error": 0.3255573240752057,
-      "within_0_25": 0.8897058823529411,
-      "within_0_50": 0.9877450980392157
-     }
-    }
-   },
-   "lut_holdout": {
-    "mae": 0.048005145318210124,
-    "rmse": 0.08790081039309018,
-    "r2": 0.9987122412553731,
-    "bias": -0.004520661573983529,
-    "p95_abs_error": 0.19852075606584563,
-    "within_0_25": 0.9684873949579832,
-    "within_0_50": 0.9975490196078431,
-    "regimes": {
-     "true_od_0_to_4": {
-      "rows": 1512,
-      "mae": 0.02931964540136396,
-      "rmse": 0.056794336093067284,
-      "r2": 0.9980646420326487,
-      "bias": -0.0017106311287183003,
-      "p95_abs_error": 0.11761115205287925,
-      "within_0_25": 0.9880952380952381,
-      "within_0_50": 1.0
-     },
-     "true_od_4_5_to_8": {
-      "rows": 1344,
-      "mae": 0.06902633272466205,
-      "rmse": 0.11309344722489632,
-      "r2": 0.9902551407198397,
-      "bias": -0.007681945824906914,
-      "p95_abs_error": 0.25539647102356006,
-      "within_0_25": 0.9464285714285714,
-      "within_0_50": 0.9947916666666666
-     },
-     "angle_0": {
-      "rows": 408,
-      "mae": 0.04924030777128579,
-      "rmse": 0.09735942373096428,
-      "r2": 0.9984201904351291,
-      "bias": -0.016266720484983278,
-      "p95_abs_error": 0.2174491512775426,
-      "within_0_25": 0.9607843137254902,
-      "within_0_50": 0.9950980392156863
-     },
-     "angle_5": {
-      "rows": 408,
-      "mae": 0.013778268838564946,
-      "rmse": 0.019934940291588227,
-      "r2": 0.9999337663592618,
-      "bias": -0.0039033101552323436,
-      "p95_abs_error": 0.042519241809845364,
-      "within_0_25": 1.0,
-      "within_0_50": 1.0
-     },
-     "angle_10": {
-      "rows": 408,
-      "mae": 0.02349195713443121,
-      "rmse": 0.03661118325026116,
-      "r2": 0.9997766035435026,
-      "bias": -0.003229806317170787,
-      "p95_abs_error": 0.06599068999290433,
-      "within_0_25": 0.9975490196078431,
-      "within_0_50": 1.0
-     },
-     "angle_15": {
-      "rows": 408,
-      "mae": 0.037447946451892,
-      "rmse": 0.06014104816449072,
-      "r2": 0.9993971757209461,
-      "bias": 0.005985628553899045,
-      "p95_abs_error": 0.11303557109832692,
-      "within_0_25": 0.9852941176470589,
-      "within_0_50": 1.0
-     },
-     "angle_20": {
-      "rows": 408,
-      "mae": 0.04752164283652347,
-      "rmse": 0.08045089925222737,
-      "r2": 0.9989212754682514,
-      "bias": 0.018389957241805886,
-      "p95_abs_error": 0.15304447495937315,
-      "within_0_25": 0.9779411764705882,
-      "within_0_50": 1.0
-     },
-     "angle_25": {
-      "rows": 408,
-      "mae": 0.06313012462467701,
-      "rmse": 0.09503580003032301,
-      "r2": 0.9984946994520995,
-      "bias": -0.004168972037070645,
-      "p95_abs_error": 0.2103740460872647,
-      "within_0_25": 0.9705882352941176,
-      "within_0_50": 1.0
-     },
-     "angle_30": {
-      "rows": 408,
-      "mae": 0.10142576957009641,
-      "rmse": 0.15410429309229487,
-      "r2": 0.9960419778084206,
-      "bias": -0.028451407819132586,
-      "p95_abs_error": 0.34244982856512024,
-      "within_0_25": 0.8872549019607843,
-      "within_0_50": 0.9877450980392157
-     }
-    }
-   },
-   "ratio_rmse": 1.0090986540014686,
-   "ratio_mae": 1.022039788596512,
-   "primary_variant": "support_isotonic_tau001",
-   "accept_ratio": 1.025,
-   "accepted": true
-  },
-  "v1_benchmark_gate": {
-   "inputs": {
-    "hybrid": {
-     "rmse": 0.08710824263269927,
-     "mae": 0.0469699378183034
-    },
-    "lightgbm": {
-     "rmse": 0.1065319530421319,
-     "mae": 0.06085552432762486,
-     "seconds_1e8": 1023.3537869993597,
-     "model_mb": 6.353097
-    }
-   },
-   "checks": {
-    "rmse": false,
-    "mae": false,
-    "seconds_1e8": false,
-    "model_mb": true
-   },
-   "verdict": "lut",
-   "criteria": "LightGBM holdout RMSE and MAE <= 1.1 x hybrid; seconds_1e8 <= 120; model_mb <= 20 (spec 2.2)"
-  }
+  "engine": "a1_resid_nunes",
+  "card_sha256": "8d471862462490896ef3a629f6c63cb11146701e3e49d8d5c711b6fad5b95a2e",
+  "model_sha256": "5c9181ac017a87bb3653e755230ebc8f4c78a1436945d1df19b8068f0a12b8a1",
+  "table": "S1",
+  "training_rows": 16192,
+  "location": "tests/data/a1_model (= git ac565e1 src/sprayod/models)"
  },
  "data_sha256": "258de11b43802a8a016fc0418467b3030ef736f5701396c3bb61bf729c0e7f2a",
- "table_axes_shape": [
-  25,
-  15,
-  37,
-  411
- ],
- "tau_step": 0.02,
  "simulation": {
   "f_sim_mm": 135,
   "z_sim_mm": 1230,
@@ -6168,67 +5930,137 @@
  "training": {
   "rows": 16192,
   "seed": 20260913,
-  "sources": "training CSV 14272 rows + V2 (1 mm ROI) + V2b + 144 AL runs (sim ids 2605-2748); 960 conditions"
+  "conditions": 960,
+  "sources": {
+   "csv": 14272,
+   "AL": 1152,
+   "V2": 384,
+   "V2b": 384
+  },
+  "frame": "training.a2.refit.merged(include_selection=True): training CSV + V2 (1 mm ROI) + V2b + 144 AL runs; V2c and G data not used"
  },
  "software": {
   "python": "3.12.10",
   "numpy": "2.2.6",
   "pandas": "2.3.2",
-  "lightgbm": "4.7.0",
-  "scikit-learn": "1.8.0"
- },
- "table": "S1",
- "table_axis_sizes": {
-  "half_angle_deg": 25,
-  "n_eq": 15,
-  "diameter_um": 37,
-  "tau_meas": 411
- },
- "table_axes": {
-  "half_angle_deg_step": 1.25,
-  "n_eq_step": 0.5,
-  "diameter_um": [
-   2.5,
-   2.6314583068981126,
-   2.7698291283772325,
-   2.9154759474226504,
-   3.0687813601627907,
-   3.230148080901786,
-   3.4,
-   3.578654292702127,
-   3.766696043139813,
-   3.964618518848945,
-   4.172940906295626,
-   4.392209672796219,
-   4.623,
-   4.866056582390573,
-   5.12189198854134,
-   5.391178071627759,
-   5.674622007848577,
-   5.9729681535517996,
-   6.287,
-   6.617421068402033,
-   6.965207825120263,
-   7.3312729454031365,
-   7.716577071276688,
-   8.122131332497917,
-   8.549,
-   9.231963259825381,
-   9.969487148294037,
-   10.765930409679719,
-   11.626,
-   12.55468169906804,
-   13.557546238165665,
-   14.640519322257639,
-   15.81,
-   17.0729479941905,
-   18.43678388439806,
-   19.90956688415291,
-   21.5
-  ]
+  "scikit-learn": "1.8.0",
+  "torch (training only)": "2.10.0.dev20251020+cu128"
  },
  "training_rows": 16192,
  "al_batches": 3,
  "include_selection": true,
- "previous_card_sha256": "3fe4107cece545293b3d98fc8119d32aa875dbaf6aefa9877024e31a08252ebf"
+ "previous_card_sha256": "8d471862462490896ef3a629f6c63cb11146701e3e49d8d5c711b6fad5b95a2e",
+ "model_file": "mlp.npz",
+ "model_sha256": "73b91862fff40e5ce2240679a9d4bdb18e0e429dba3c2abbddff6170f0764823",
+ "tau_axis": {
+  "min": -0.2,
+  "max": 8.0,
+  "step": 0.02,
+  "n": 411,
+  "source": "mlp.npz key tau_axis (training.lut.TABLE_AXES_S1['tau_meas'])"
+ },
+ "mlp": {
+  "variant": "MLP_a",
+  "width": 128,
+  "depth": 3,
+  "ensemble": 5,
+  "activation": "SiLU",
+  "inputs": "HA/30, (N_eq-1)/7, (ln d - ln 2.5)/(ln 21.5 - ln 2.5), tau_meas/8, R, (tau_meas/R)/8; target / std",
+  "target": "r = tau_true - tau_meas / R; trained on (r - mu) / sd, mu / sd of the early-stop training part",
+  "train": {
+   "ensemble": 5,
+   "act": "SiLU",
+   "opt": "AdamW",
+   "lr": 0.003,
+   "weight_decay": 0.0001,
+   "batch": 1024,
+   "max_epochs": 1500,
+   "patience": 150,
+   "schedule": "cosine to 2% over max_epochs",
+   "loss": "(weighted) MSE",
+   "inner_val": "1/7 of training-fold conditions (StratifiedGroupKFold on angle/5 deg), early stop per member"
+  },
+  "seed": 20260913,
+  "best_epochs": [
+   1440,
+   1372,
+   1157,
+   1021,
+   1010
+  ],
+  "mu": 0.3248840974573518,
+  "sd": 0.4739792167009964,
+  "device": "cuda",
+  "recipe": "spike D MLP_a (training/experiments/smooth_spike.py); training.a2.mlp --out",
+  "runtime": "sprayod.mlp_runtime.MlpResidual (numpy float64 forward of the float32 weights); curve = a1.assemble_curve(tau_axis, r, R)"
+ },
+ "cv_sanity": {
+  "rows": 16192,
+  "sources": {
+   "csv": 14272,
+   "AL": 1152,
+   "V2": 384,
+   "V2b": 384
+  },
+  "device": "cuda",
+  "folds": "refit.cv_splits(frame, 5, seed); fit seed = split seed + k",
+  "per_seed": {
+   "1": {
+    "raw": {
+     "overall": 0.10986671462502945,
+     "csv": 0.0995612654984689,
+     "offgrid": 0.16767135161027397
+    },
+    "assembled": {
+     "overall": 0.10986453868882896,
+     "csv": 0.09955564106919357,
+     "offgrid": 0.16768415168519957
+    },
+    "best_epochs": [
+     [
+      1297,
+      905,
+      761,
+      1020,
+      723
+     ],
+     [
+      807,
+      634,
+      684,
+      856,
+      515
+     ],
+     [
+      1291,
+      738,
+      406,
+      555,
+      983
+     ],
+     [
+      879,
+      1004,
+      816,
+      1048,
+      876
+     ],
+     [
+      731,
+      868,
+      768,
+      720,
+      768
+     ]
+    ],
+    "seconds": 84.77296139998361
+   }
+  },
+  "spike_reference": {
+   "offgrid_mean_seeds_1_3": 0.1705,
+   "offgrid_sd": 0.0047,
+   "offgrid_seed_1": 0.1677,
+   "source": "training/results/experiments/spike_d.json cv.models.MLP_a"
+  }
+ }
 }

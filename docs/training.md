@@ -1,6 +1,6 @@
 # Rebuild the model (training pipeline)
 
-You do not need this page to use sprayod. The package ships the finished table (`src/sprayod/models/lut.npz`) and the model card (`src/sprayod/models/model_card.json`). Use this page only to rebuild them from a clean checkout.
+You do not need this page to use sprayod. The package ships the finished model (`src/sprayod/models/mlp.npz`, built with `python -m training.a2.mlp --out DIR`) and the model card (`src/sprayod/models/model_card.json`). Use this page only to rebuild them from a clean checkout.
 
 ## 1. Requirements
 

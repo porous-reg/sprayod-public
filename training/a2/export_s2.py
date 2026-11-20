@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from training.a2.export_s1 import SHIPPED_CARD, node_ratios_for, s1_card, table_nodes, write_model
+from training.a2.export_s1 import A1_BASE_CARD, node_ratios_for, s1_card, table_nodes, write_model
 from training.a2.gp import DEFAULT_SAVE, INPUT_DOC, ResidualGP
 from training.data import load_dataset
 from training.experiments.physics_residual import COND, load_ratios
@@ -85,9 +85,9 @@ def main(argv: list[str] | None = None) -> None:
     log(f"Building S2 residual table {tuple(len(axes[k]) for k in AXIS_KEYS)} ...")
     table = fill_table(gp, axes, node_R)
     assert len(support_table(df)) == 840 and np.all(np.isfinite(table))
-    base = json.loads(SHIPPED_CARD.read_text(encoding="utf-8"))
+    base = json.loads(A1_BASE_CARD.read_text(encoding="utf-8"))
     if base.get("engine") != "a1_resid_nunes":
-        raise RuntimeError(f"shipped card engine {base.get('engine')!r} is not a1_resid_nunes")
+        raise RuntimeError(f"A1 base card engine {base.get('engine')!r} is not a1_resid_nunes")
     size = write_model(Path(args.out_models), table, axes, s2_card(base, table, axes, gp))
     log(f"lut.npz {size / 2**20:.2f} MiB written to {args.out_models}; {time.perf_counter() - t0:.0f} s")
 

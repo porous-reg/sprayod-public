@@ -140,9 +140,9 @@ def export(frame: pd.DataFrame, out: Path, axes: dict = TABLE_AXES_S1, n_estimat
     table = export_s1.fit_table(frame, ratios, axes, n_estimators, cv=False)  # CV is grouped_cv_et's job
     if not np.all(np.isfinite(table)):
         raise RuntimeError("non-finite table")
-    base = json.loads(export_s1.SHIPPED_CARD.read_text(encoding="utf-8"))
+    base = json.loads(export_s1.A1_BASE_CARD.read_text(encoding="utf-8"))
     if base.get("engine") != "a1_resid_nunes":
-        raise RuntimeError(f"shipped card engine {base.get('engine')!r} is not a1_resid_nunes")
+        raise RuntimeError(f"A1 base card engine {base.get('engine')!r} is not a1_resid_nunes")
     card = s1_card(base, table, axes)
     card.update({"table": "S1", "training_rows": int(len(frame)), "al_batches": batch,
                  "include_selection": include_selection})

@@ -13,7 +13,8 @@ the A1 cache training/results/experiments/etc_node_ratios.csv are reused. New no
 computed with training.nunes.compare.nunes_ratios (pyramid_tan), one batch per (N_eq, d) with
 all half-angles of the axis plus an HA 30 row, so theta_max is the same as for the grid table.
 
-The card starts from the shipped card (src/sprayod/models/model_card.json): engine, R method,
+The card starts from the A1 base card (tests/data/a1_model/model_card.json, the post-AL ET card
+shipped in ac565e1; src/sprayod/models ships the a2_mlp engine since A2 Task 11): engine, R method,
 support, trusted range and all other fields stay; the table fields are replaced and
 "table": "S1" is added.
 """
@@ -44,7 +45,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RES = ROOT / "training" / "results" / "a2"
 S1_NODE_CSV = RES / "s1_node_ratios.csv"
 DEFAULT_OUT = RES / "s1_models"
-SHIPPED_CARD = ROOT / "src" / "sprayod" / "models" / "model_card.json"
+A1_BASE_CARD = ROOT / "tests" / "data" / "a1_model" / "model_card.json"  # last A1 card (ac565e1)
 _ROUND = 6
 
 
@@ -168,9 +169,9 @@ def main(argv: list[str] | None = None) -> None:
     ratios = pd.concat([nodes, load_ratios()], ignore_index=True)  # grid csv last, as in export_a1
     table = fit_table(df, ratios, axes)
     assert len(support_table(df)) == 840 and np.all(np.isfinite(table))
-    base = json.loads(SHIPPED_CARD.read_text(encoding="utf-8"))
+    base = json.loads(A1_BASE_CARD.read_text(encoding="utf-8"))
     if base.get("engine") != "a1_resid_nunes":
-        raise RuntimeError(f"shipped card engine {base.get('engine')!r} is not a1_resid_nunes")
+        raise RuntimeError(f"A1 base card engine {base.get('engine')!r} is not a1_resid_nunes")
     size = write_model(Path(args.out_models), table, axes, s1_card(base, table, axes))
     log(f"lut.npz {size / 2**20:.2f} MiB written to {args.out_models}; {time.perf_counter() - t0:.0f} s")
 

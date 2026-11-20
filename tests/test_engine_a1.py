@@ -1,4 +1,8 @@
-"""A1 engine: tau_true = assemble(tau/R + resid) with runtime Nunes R (Task 3)."""
+"""A1 engine: tau_true = assemble(tau/R + resid) with runtime Nunes R (Task 3).
+
+Since A2 Task 11 the package ships the a2_mlp engine; the last A1 model (post-AL ET table, ac565e1)
+is the fixture tests/data/a1_model. Engine-independent tests (R cache, flags, card checks) use the
+shipped model."""
 from pathlib import Path
 
 import numpy as np
@@ -15,9 +19,17 @@ DATA = Path(__file__).parent / "data"
 TAU = np.round(np.arange(-0.2, 8.0001, 0.01), 4)
 
 
+A1_MODEL = DATA / "a1_model"
+
+
 @pytest.fixture(scope="module")
 def a1_corrector():
-    """The shipped default model (src/sprayod/models) is A1."""
+    """The last A1 model (fixture, = git ac565e1 src/sprayod/models)."""
+    return Corrector(model_dir=A1_MODEL)
+
+
+@pytest.fixture(scope="module")
+def shipped():
     return Corrector()
 
 
@@ -67,8 +79,9 @@ def test_assemble_clip_upper():
 
 # --- model-dependent tests -----------------------------------------------------
 
-def test_engine_attr(a1_corrector):
-    assert a1_corrector.engine == "a1_resid_nunes"
+def test_engine_attr(a1_corrector, shipped):
+    assert shipped.engine == "a2_mlp"
+    assert a1_corrector.engine == "a1_resid_nunes" and a1_corrector.lut is not None and a1_corrector.mlp is None
     assert Corrector(model_dir=DATA / "v1_model").engine == "lut"
 
 
@@ -153,12 +166,15 @@ def test_shipped_card_matches_runtime():
     a1.check_card_matches_runtime(card)
 
 
-def test_golden_a1(a1_corrector):
-    df = pd.read_csv(DATA / "golden_a1.csv")
+@pytest.mark.parametrize("golden, model", [("golden_a1.csv", None), ("golden_a1_et.csv", "a1_model")])
+def test_golden_a1(golden, model):
+    """golden_a1.csv: shipped model (a2_mlp); golden_a1_et.csv: the A1 fixture (old golden_a1.csv of ac565e1)."""
+    corr = Corrector(model_dir=None if model is None else DATA / model)
+    df = pd.read_csv(DATA / golden)
     assert len(df) == 20 and sorted(df["diffuser_half_angle_deg"].unique()) == [0, 5, 10, 15, 20, 25, 30]
     for r in df.itertuples(index=False):
         cond = Condition(r.diffuser_half_angle_deg, r.f_stop, r.droplet_diameter_um)
-        res = a1_corrector.correct(np.array([[[r.measured_od]]]), cond)
+        res = corr.correct(np.array([[[r.measured_od]]]), cond)
         assert res.tau_true[0, 0, 0] == pytest.approx(r.pred, abs=1e-6)
 
 
@@ -182,7 +198,9 @@ def _model_copy(tmp_path, **card_extra):
     src = Path(str(resources.files("sprayod.models")))
     dst = tmp_path / "model"
     dst.mkdir()
-    shutil.copy(src / "lut.npz", dst / "lut.npz")
+    for f in src.iterdir():
+        if f.suffix == ".npz":
+            shutil.copy(f, dst / f.name)
     card = json.loads((src / "model_card.json").read_text(encoding="utf-8"))
     card.update(card_extra)
     card = {k: v for k, v in card.items() if v is not None}  # None removes a key
@@ -196,10 +214,10 @@ def test_flag_above_trusted_bit_is_free():
     assert FLAG_ABOVE_TRUSTED not in (FLAG_OUT_OF_SUPPORT, FLAG_NAN, FLAG_SATURATED)
 
 
-def test_shipped_card_trusted_range_from_v2b(a1_corrector):
+def test_shipped_card_trusted_range_from_v2b(shipped):
     from sprayod.domain import FLAG_ABOVE_TRUSTED
-    assert a1_corrector.trusted_tau_meas_max == 1.0  # V2b: only bin 0-1 passed RMSE <= 0.1319
-    res = a1_corrector.correct(np.array([[[0.5, 1.0, 3.0, 7.0]]], np.float32), Condition(10, 2.8, 7.0))
+    assert shipped.trusted_tau_meas_max == 1.0  # V2b: only bin 0-1 passed RMSE <= 0.1319
+    res = shipped.correct(np.array([[[0.5, 1.0, 3.0, 7.0]]], np.float32), Condition(10, 2.8, 7.0))
     assert ((res.flags & FLAG_ABOVE_TRUSTED) != 0)[0, 0].tolist() == [False, False, True, True]
 
 
