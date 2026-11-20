@@ -5913,7 +5913,7 @@
  ],
  "previous_model": {
   "engine": "a1_resid_nunes",
-  "card_sha256": "8d471862462490896ef3a629f6c63cb11146701e3e49d8d5c711b6fad5b95a2e",
+  "card_sha256": "19b9a59fbe36e421ddd813449be88576a3cd3c9f3b74cf710435ad250d41fef1",
   "model_sha256": "5c9181ac017a87bb3653e755230ebc8f4c78a1436945d1df19b8068f0a12b8a1",
   "table": "S1",
   "training_rows": 16192,
@@ -5949,7 +5949,7 @@
  "training_rows": 16192,
  "al_batches": 3,
  "include_selection": true,
- "previous_card_sha256": "8d471862462490896ef3a629f6c63cb11146701e3e49d8d5c711b6fad5b95a2e",
+ "previous_card_sha256": "19b9a59fbe36e421ddd813449be88576a3cd3c9f3b74cf710435ad250d41fef1",
  "model_file": "mlp.npz",
  "model_sha256": "73b91862fff40e5ce2240679a9d4bdb18e0e429dba3c2abbddff6170f0764823",
  "tau_axis": {

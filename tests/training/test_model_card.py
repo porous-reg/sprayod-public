@@ -14,7 +14,7 @@ V1 = ROOT / "tests" / "data" / "v1_model"
 
 
 A1 = ROOT / "tests" / "data" / "a1_model"
-A1_CARD_SHA256 = "8d471862462490896ef3a629f6c63cb11146701e3e49d8d5c711b6fad5b95a2e"  # ac565e1 card
+A1_CARD_SHA256 = "19b9a59fbe36e421ddd813449be88576a3cd3c9f3b74cf710435ad250d41fef1"  # ac565e1 card
 A1_LUT_SHA256 = "5c9181ac017a87bb3653e755230ebc8f4c78a1436945d1df19b8068f0a12b8a1"  # ac565e1 lut.npz
 
 
@@ -61,6 +61,12 @@ def test_a1_fixture_is_the_ac565e1_model():
     assert card["table_axes_shape"] == [25, 15, 37, 411] and card["previous_model"]["engine"] == "lut"
     with np.load(A1 / "lut.npz") as z:
         assert "true_od" not in z.files and z["resid_od"].shape == (25, 15, 37, 411)
+
+
+def test_hashed_cards_are_lf_blobs():
+    """card_sha256 is over the file bytes; .gitattributes (-text) keeps them equal to the git blob on every OS."""
+    for p in (MODELS / "model_card.json", A1 / "model_card.json", V1 / "model_card.json"):
+        assert b"\r" not in p.read_bytes(), p
 
 
 def test_v1_card_metadata_and_golden():
