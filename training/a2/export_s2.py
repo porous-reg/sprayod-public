@@ -6,8 +6,8 @@ Same file format as S1 (lut.npz key resid_od + the four axes, model_card.json); 
 unchanged (engine a1_resid_nunes: exact Nunes R per condition + this residual table). The GP is
 loaded from --gp if it holds a saved model (python -m training.a2.gp), else fitted on all rows
 of the training CSV and saved there. Node R: training.a2.export_s1.node_ratios_for (cached).
-Default output is the git-ignored staging folder training/results/a2/s2_models/. Shipping is a
-separate, manual step after Gate 1.
+Default output is the git-ignored staging folder training/results/a2/s2_models/. S2 is not shipped
+(R10); write_model refuses a folder that holds the a2_mlp model.
 """
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ from training.a2.export_s1 import A1_BASE_CARD, node_ratios_for, s1_card, table_
 from training.a2.gp import DEFAULT_SAVE, INPUT_DOC, ResidualGP
 from training.data import load_dataset
 from training.experiments.physics_residual import COND, load_ratios
+from training.export_a1 import refuse_a2_mlp_dir
 from training.export_lut import log
 from training.lut import AXIS_KEYS, TABLE_AXES_S1, support_table
 
@@ -70,6 +71,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--out-models", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--workers", type=int, default=12)
     args = ap.parse_args(argv)
+    refuse_a2_mlp_dir(args.out_models)
     t0 = time.perf_counter()
     axes = TABLE_AXES_S1
     node_R = node_ratios_for(table_nodes(axes), args.workers)

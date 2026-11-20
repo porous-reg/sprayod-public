@@ -37,7 +37,7 @@ import sklearn
 from training.data import SEED, load_dataset
 from training.experiments.etc_table import NODE_CSV as A1_NODE_CSV
 from training.experiments.physics_residual import COND, SPECS, design, fit_et_candidate, load_ratios, lookup_ratio
-from training.export_a1 import N_ESTIMATORS
+from training.export_a1 import N_ESTIMATORS, refuse_a2_mlp_dir
 from training.export_lut import BUILD_BATCH, log
 from training.lut import AXIS_KEYS, TABLE_AXES_S1, build_table, support_table
 
@@ -107,11 +107,12 @@ def table_nodes(axes: dict) -> list[tuple[float, float, float]]:
 
 
 def write_model(out: Path, table: np.ndarray, axes: dict, card: dict) -> int:
+    refuse_a2_mlp_dir(out)
     out.mkdir(parents=True, exist_ok=True)
     tmp_npz, tmp_card = out / "lut.tmp.npz", out / "model_card.tmp.json"
     np.savez_compressed(tmp_npz, resid_od=table.astype(np.float32),
                         **{k: np.asarray(axes[k], dtype=np.float64) for k in AXIS_KEYS})
-    tmp_card.write_text(json.dumps(card, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp_card.write_text(json.dumps(card, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     os.replace(tmp_npz, out / "lut.npz")
     os.replace(tmp_card, out / "model_card.json")
     return (out / "lut.npz").stat().st_size
@@ -162,6 +163,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--out-models", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--workers", type=int, default=12)
     args = ap.parse_args(argv)
+    refuse_a2_mlp_dir(args.out_models)  # early, before the fit (write_model checks again)
     t0 = time.perf_counter()
     axes = TABLE_AXES_S1
     nodes = node_ratios_for(table_nodes(axes), args.workers)

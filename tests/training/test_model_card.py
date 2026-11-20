@@ -77,6 +77,27 @@ def test_card_text_matches_mlp_writer():
     assert card["support_source"] == SUPPORT_SOURCE
 
 
+def test_table_exporters_refuse_the_a2_mlp_folder(tmp_path):
+    """export_a1 / export_s1 / export_s2 must not overwrite the shipped a2_mlp card with a table card (I3)."""
+    from training.a2.export_s1 import write_model
+    from training.export_a1 import main as export_a1_main
+    from training.export_a1 import refuse_a2_mlp_dir
+
+    with pytest.raises(SystemExit, match="a2_mlp"):
+        refuse_a2_mlp_dir(MODELS)
+    with pytest.raises(SystemExit, match="a2_mlp"):
+        export_a1_main(["--out-models", str(MODELS)])  # refused before any fit
+    d = tmp_path / "m"
+    d.mkdir()
+    (d / "model_card.json").write_text(json.dumps({"engine": "a2_mlp"}), encoding="utf-8")
+    with pytest.raises(SystemExit, match="a2_mlp"):
+        write_model(d, np.zeros((1, 1, 1, 1), np.float32), {}, {"engine": "a1_resid_nunes"})
+    assert sorted(p.name for p in d.iterdir()) == ["model_card.json"]
+    refuse_a2_mlp_dir(tmp_path / "empty")  # no card: allowed
+    (d / "model_card.json").write_text(json.dumps({"engine": "a1_resid_nunes"}), encoding="utf-8")
+    refuse_a2_mlp_dir(d)  # table card: allowed
+
+
 def test_hashed_cards_are_lf_blobs():
     """card_sha256 is over the file bytes; .gitattributes (-text) keeps them equal to the git blob on every OS."""
     for p in (MODELS / "model_card.json", A1 / "model_card.json", V1 / "model_card.json"):

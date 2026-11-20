@@ -38,6 +38,20 @@ ORIGIN_RULE = ("if c(0) > 0: line c(m_c)*tau/m_c on [0, m_c), m_c = first tau > 
                "c(tau<0) = 0; isotonic; clip [0, 8]")
 
 
+def refuse_a2_mlp_dir(out: Path) -> None:
+    """Table exporters (A1, S1, S2) must not write into a folder that holds the a2_mlp model.
+
+    Writing lut.npz + a table card there (src/sprayod/models) replaces the shipped a2_mlp card, and the package
+    data (models/*.npz) then has no matching model for a wheel/exe built from it. See docs/training.md.
+    """
+    card = Path(out) / "model_card.json"
+    if card.is_file():
+        engine = json.loads(card.read_text(encoding="utf-8")).get("engine")
+        if engine == "a2_mlp":
+            raise SystemExit(f"refusing to write a table model into {out}: it holds the a2_mlp model "
+                             "(rebuild a2_mlp with python -m training.a2.mlp; see docs/training.md)")
+
+
 def pick_golden_rows(test: pd.DataFrame, n_rows: int = 20) -> pd.DataFrame:
     """Deterministic spread over the HA levels: sort by FEATURES, take evenly spaced rows per HA level.
 
@@ -95,6 +109,7 @@ def main(argv: list[str] | None = None) -> None:
         write_golden(out, Path(args.out_golden))
         return
 
+    refuse_a2_mlp_dir(out)
     t0 = time.perf_counter()
     ev, bench = check_inputs()
     df = load_dataset()
@@ -148,7 +163,7 @@ def main(argv: list[str] | None = None) -> None:
     tmp_npz, tmp_card = out / "lut.tmp.npz", out / "model_card.tmp.json"
     np.savez_compressed(tmp_npz, resid_od=table,
                         **{k: np.asarray(v, dtype=np.float64) for k, v in TABLE_AXES.items()})
-    tmp_card.write_text(json.dumps(card, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp_card.write_text(json.dumps(card, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     os.replace(tmp_npz, out / "lut.npz")
     os.replace(tmp_card, out / "model_card.json")
     size = (out / "lut.npz").stat().st_size
