@@ -64,7 +64,17 @@ A condition outside this domain stops with an error. A pixel outside the support
 
 ## Model
 
-The correction model is A1: the Nunes single-scattering ratio R (computed once for each condition, about 3 s) plus an ExtraTrees residual table. On the V2 selection set the RMSE is about 0.19. The old lookup table (v1) had about 0.36. Independent validation (V2b) is pending. See [docs/usage.md](docs/usage.md).
+The shipped correction model is `a2_mlp`: the Nunes single-scattering ratio R (computed once for each condition, about 3 s) plus a residual from a 5-member MLP ensemble (3 × 128, numpy forward pass). For each condition the tool makes a 411-point curve from measured OD to true OD and applies it to every pixel.
+
+Validation on fresh simulation hold-out sets (1 mm ROI; the V2c pass limit is RMSE ≤ 0.132; V2d uses the frozen SOTA rule of the V2d protocol):
+
+| Set | Model | RMSE | Result |
+|---|---|---|---|
+| V2c Gate 1 | S1 ExtraTrees table (earlier) | **0.154** | fail |
+| V2c Gate 2 | post-AL ExtraTrees table (earlier) | **0.154** | fail |
+| V2d | `a2_mlp` (shipped) | **0.160** (60 % ROI **0.134**) | lowest RMSE of the 5 methods, but **not SOTA** under the frozen paired-bootstrap rule (95 % CI [−0.078, +0.011] includes 0) |
+
+The trusted range is measured OD ≤ 1 (flag bit 8 above it). The error increases with OD: V2d RMSE by true-OD bin 0–1 0.047, 1–2 0.059, 2–4 0.073, 4–6 0.190, 6–8 0.216. There is no experimental absolute-accuracy check. See [docs/usage.md](docs/usage.md) and [docs/results/2026-11-20-v2d-sota.md](docs/results/2026-11-20-v2d-sota.md).
 
 ## License
 

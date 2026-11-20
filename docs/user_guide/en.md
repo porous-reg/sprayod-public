@@ -73,7 +73,7 @@ The lens collects light inside a cone. The half-angle of this cone is the collec
 
 - A large θc means that the lens accepts more scattered light, so the bias is larger.
 - Validated range: **θc 0.394–3.141°**. The simulations used F 1–8 of a 135 mm lens at 1230 mm. The GUI shows θc live and turns the line red outside this range.
-- The table is indexed by the F-number of that 135 mm lens. sprayod converts θc to it internally (`internal_ref_fstop` in `metadata.json`). It is not an input.
+- The model uses the F-number of that 135 mm lens as an input. sprayod converts θc to it internally (`internal_ref_fstop` in `metadata.json`). It is not an input.
 
 ### 2.5 Droplet diameter and Q_ext
 
@@ -98,16 +98,18 @@ PLVF is the liquid volume per projected area along the line of sight (mm³/mm² 
 | Diffuser half-angle | 0–30° | error, no run |
 | Collection angle θc | 0.394–3.141° | error, no run |
 | Droplet diameter d | 2.5–21.5 µm | error, no run |
-| True OD (table range) | 0–8 | pixel gets flag bit 1, value at the table limit |
+| True OD (training range) | 0–8 | pixel gets flag bit 1, value at the curve edge |
 | Wavelength / refractive index | 525 nm / 1.395 | warning (more than 5 nm or 0.02 different) |
 
 ### 2.8 Model
 
-- The model is called **A1**. It has two parts: the Nunes single-scattering ratio **R** and a residual table (ExtraTrees, trained on the simulations).
+- The shipped model is called **a2_mlp**. It has two parts: the Nunes single-scattering ratio **R** and a residual r from a 5-member MLP ensemble (3 × 128), trained on 16 192 simulated points (960 conditions). τ_true = τ_meas / R + r.
 - The tool computes R one time for each condition. This takes about **3 s**. The first run after you start the program is slower for this reason.
 - The model gives a curve from measured τ to true τ. The tool applies the curve to each pixel.
-- Check against the V2 selection set: RMSE about **0.19**. The old lookup table had about **0.36**.
-- **An independent check (V2b) is not done yet.** Do not treat the accuracy as confirmed.
+- Independent check on fresh simulations (V2d, 48 runs, 1 mm ROI, scored once): RMSE **0.160** (60 % ROI **0.134**). This is the lowest of the 5 compared methods (earlier ExtraTrees table 0.195, v1 table 0.393). But the frozen SOTA rule needs a 95 % bootstrap CI below 0 for the difference to the best other method; the CI is [−0.078, +0.011], so the verdict is **"not SOTA"**.
+- The earlier ExtraTrees tables failed the V2c check (RMSE **0.154** at Gate 1 and Gate 2, limit 0.132).
+- The error increases with τ: V2d RMSE by true-τ bin 0.047 (0–1), 0.059 (1–2), 0.073 (2–4), 0.190 (4–6), 0.216 (6–8). Trusted range: measured τ ≤ 1 (flag bit 8 above it).
+- There is no check against an experiment with known true OD. Details: `docs/results/2026-11-20-v2d-sota.md`.
 
 ## 3. Install and start
 
@@ -286,7 +288,7 @@ Each pixel in `flags` has a value. The bits add up (for example 3 = 1 + 2).
 | 1 | Measured τ is outside the supported range for this condition: above the upper bound, or more than 0.25 below the lower bound. Small negative τ from background noise (down to −0.25) is not flagged; its corrected value is about 0. |
 | 2 | Measured τ is NaN (for example I is zero or negative). |
 | 4 | I0 pixel is saturated (raw input with a saturation level). |
-| 8 | Measured τ is above the trusted range of the model (`trusted_tau_meas_max` in the model card). The shipped card sets it to 1.0 from the V2c test of the shipped S1 model (1 mm ROI): above measured τ 1 the error is larger (V2c RMSE 0.163 for τ 1–2, 0.172 for 2–4, 0.264 for 4–6, no points for 6–8, against 0.077 for 0–1; the limit is 0.132). The V2b test of the earlier A1 model gave the same ceiling. The corrected value is still computed; use it with this larger error. |
+| 8 | Measured τ is above the trusted range of the model (`trusted_tau_meas_max` in the model card). The flag uses measured τ. The shipped card sets the limit to 1.0 from the V2d test of the shipped a2_mlp model (1 mm ROI) with the V2c rule: the highest measured-τ bin from 0 with RMSE ≤ 0.132 is 0–1. For reference, the V2d RMSE by **true**-τ bin (not measured-τ bin) is 0.047 (0–1), 0.059 (1–2), 0.073 (2–4), 0.190 (4–6), 0.216 (6–8). The earlier models gave the same ceiling (V2c test of S1, V2b test of A1). The corrected value is still computed; use it with a larger expected error. |
 
 - `flag_fraction` (in `metadata.json`, and "Flagged" in the GUI) is the fraction of ALL pixels with any flag. Most pixels are often background, so check the fraction inside the spray also.
 - **Do not use pixels with bit 1, 2 or 4 for quantitative work.** Bit 8 alone means a larger expected error, not an invalid value.
@@ -295,7 +297,7 @@ Each pixel in `flags` has a value. The bits add up (for example 3 = 1 + 2).
 
 - The model covers true τ from 0 to 8 (the simulation range).
 - At small measured τ (below the first training point, true OD 0.5) the curve is not trained and can be flat. Example: HA 30°, F 2.8, d 7 µm, measured τ 0.03–0.10 all give 0.42.
-- A measured τ above the supported range gets the table edge value (up to 8). The curve there rises toward 8 and these pixels are flagged; they do not always look like a flat area at 8. **This value is not physical.** It only says "the true τ is high, and the model cannot tell how high".
+- A measured τ above the supported range gets the curve edge value (up to 8). The curve there rises toward 8 and these pixels are flagged; they do not always look like a flat area at 8. **This value is not physical.** It only says "the true τ is high, and the model cannot tell how high".
 
 ### 5.3 metadata.json
 
@@ -304,7 +306,7 @@ Each pixel in `flags` has a value. The bits add up (for example 3 = 1 + 2).
 - all arguments (input file, key, type, unit or base, half-angle, diameter, camera, Q_ext, output format),
 - the camera result (`collection_half_angle_deg`, `camera_input`: `angle` or `lens`, `internal_ref_fstop`, `working_distance_mm`) and the Q_ext value used,
 - warnings and `flag_fraction`,
-- the sprayod version and the SHA-256 hashes of the table (`model_sha256`) and of the model card (`card_sha256`),
+- the sprayod version and the SHA-256 hashes of the model file (`model_sha256`) and of the model card (`card_sha256`),
 - the frames used (`input_frames`), the I0 and dark source (`i0_source`, `dark_source`: file, frames, number averaged), the cine header (`input_cine`) and the image file order (folder input),
 - the image settings (if images were written) and the time (UTC).
 
@@ -343,7 +345,7 @@ Expected result (spray region = measured τ > 0.05):
 | 4 (120) | 0.238 | **0.528** | 0 % |
 
 - The GUI shows "Flagged: 0.87%". This is the fraction of ALL pixels of the 4 frames. The table above gives the fraction of the spray pixels only.
-- Frames 36 and 53 are early in the injection. The dense core near the nozzle has a measured τ above the supported range. 18.8 % and 10.7 % of the spray pixels there have flag bit 1. Their corrected value is the table limit (up to 8). Do not use these pixels for quantitative work.
+- Frames 36 and 53 are early in the injection. The dense core near the nozzle has a measured τ above the supported range. 18.8 % and 10.7 % of the spray pixels there have flag bit 1. Their corrected value is the curve edge (up to 8). Do not use these pixels for quantitative work.
 - Frames 86 and 120 are fully inside the supported range.
 - For this condition, the correction increases the mean τ by a factor of about 2.2 to 2.4.
 - This set shows that the program runs on real data. It does not validate the correction: there is no independent true OD for this spray. The half-angle and the camera are working assumptions.
@@ -352,7 +354,7 @@ Expected result (spray region = measured τ > 0.05):
 
 ## 7. Limits and good practice
 
-- **Simulation-based.** The table comes from Monte Carlo simulations with the Multi-Scattering web software (Jönsson & Berrocal, *Opt. Express* 28, 37612 (2020)), used to train the A1 model: the Nunes single-scattering ratio R (computed once per condition) plus an ExtraTrees residual table.
+- **Simulation-based.** The model comes from Monte Carlo simulations with the Multi-Scattering web software (Jönsson & Berrocal, *Opt. Express* 28, 37612 (2020)), used to train the a2_mlp model: the Nunes single-scattering ratio R (computed once per condition) plus an MLP ensemble residual. On the V2d simulation hold-out it has the lowest RMSE of the compared methods (0.160), but the verdict is "not SOTA" under the frozen rule.
 - **No experimental absolute-accuracy claim.** sprayod has not been compared with an experiment that has a known true OD.
 - **Uniform slabs, applied per pixel.** The simulations used uniform droplet layers. A real spray is not uniform. The pixel-by-pixel correction is an approximation.
 - **One wavelength and one liquid.** 525 nm and n = 1.395. Other values give a warning, and the correction can be biased.
