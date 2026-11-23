@@ -19,7 +19,7 @@ def test_ratio_matches_reference(row):
 
 def test_ratio_half_angle_zero():
     ref = REF[(REF.HA == 0) & (REF.F == 1.0) & (REF.d == 2.5)].ratio_pyramid_tan.iloc[0]
-    assert nunes_ratio(0, 1, 2.5) == ref
+    assert abs(nunes_ratio(0, 1, 2.5) - ref) <= 1e-15  # same few-ulp tolerance as above (CI differs by 1 ulp)
     assert ref == pytest.approx(0.8905, abs=1e-4)
 
 
