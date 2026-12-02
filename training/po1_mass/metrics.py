@@ -26,6 +26,7 @@ S1_MIN, S1_NOISE_FACTOR, P1_PASS_FRAC = 0.02, 2.0, 0.8
 G_MIN, G_NOISE_FACTOR, G_PASS_FLOOR, G_PASS_NOISE = 0.05, 3.0, 0.02, 2.0
 W2_MIN_FRAMES = 3
 MODEL_ALIASES = {"a2_mlp": "a2"}
+MODELS = ("none", "nunes", "a2")
 
 
 def background_subtract(M, soi, excluded=None) -> np.ndarray:
@@ -54,6 +55,8 @@ def align(shots, starts) -> np.ndarray:
 
 def _key(model, variant):
     model = MODEL_ALIASES.get(model, model)
+    if model not in MODELS:
+        raise ValueError(f"unknown model {model!r}; expected one of {MODELS} (or a2_mlp)")
     return "none" if model == "none" else f"{model}:{variant}"
 
 
@@ -72,12 +75,14 @@ def _collect(cond_data, model, variant, soi_shift, exit_thr):
             soi = int(c["soi"])
             xs.append(exit_frame(c["band_sum"], c["tau_sum"], soi, thr=exit_thr) - soi)
             if key not in c["M_all"]:
-                n_missing += 1
+                if not any(k.startswith(key.split(":")[0] + ":") for k in c["M_all"]):
+                    raise ValueError(f"cine has no mass for model {model!r}")
+                n_missing += 1  # the model exists but this variant is out of domain
                 continue
             m = background_subtract(c["M_all"][key], soi, c["excluded"])
             views.setdefault(v, []).append((m, soi + int(soi_shift)))
     counts = {"n_excluded": int(sum(reasons.values())), "excluded_reasons": dict(reasons),
-              "n_views": len(views), "n_shots": int(sum(len(s) for s in views.values()))}
+              "n_missing": n_missing, "n_views": len(views), "n_shots": int(sum(len(s) for s in views.values()))}
     if n_missing and not views:
         return None, {"status": "out of domain", "reason": f"variant {variant} has no mass", **counts}
     if len(views) < MIN_VIEWS:
@@ -178,7 +183,8 @@ def judge_p1(none_res, a2_res) -> dict:
     if why:
         return {"determinate": False, "pass": None, "reason": why}
     s, n1 = none_res["S1"], none_res["N1"]
-    n1 = 0.0 if np.isnan(n1) else n1
+    if not np.isfinite(n1):
+        return {"determinate": False, "pass": None, "reason": "N1 not computable"}
     if not s >= S1_MIN:
         return {"determinate": False, "pass": None, "reason": f"S1_none < {S1_MIN}"}
     if not s >= S1_NOISE_FACTOR * n1:

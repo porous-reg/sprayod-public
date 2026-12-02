@@ -596,3 +596,82 @@ def test_a2_vs_nunes_counts_and_majority():
     assert o["majority"] is True
     r[(2, 200)] = _res(0.10, 0.05, 0.10, 0.0, s1nu=0.01, gnu=0.08)
     assert mt.a2_vs_nunes(r)["majority"] is False
+
+
+# ---------------------------------------------------------------- Task 4 fix round 1
+def test_unknown_model_raises():
+    d = _cond({"none": 0.1})
+    for bad in ("Nunes", "typo", "a2mlp"):
+        with pytest.raises(ValueError):
+            mt.p1(d, bad)
+        with pytest.raises(ValueError):
+            mt.p2(d, bad, width_us=_W_US)
+
+
+def test_missing_variant_counts_n_missing():
+    d = _cond({"none": 0.1})
+    for cs in d.values():
+        for c in cs:
+            del c["M_all"]["a2:ha-2.5"]
+    r = mt.p1(d, "a2", variant="ha-2.5")
+    assert r["status"] == "out of domain" and r["n_missing"] == 50
+
+
+def test_model_with_no_variants_raises():
+    d = _cond({"none": 0.1})
+    for cs in d.values():
+        for c in cs:
+            for k in [k for k in c["M_all"] if k.startswith("nunes")]:
+                del c["M_all"][k]
+    with pytest.raises(ValueError):
+        mt.p1(d, "nunes")
+
+
+def test_p1_n1_not_computable_is_indeterminate():
+    d = _cond({"none": 0.10, "a2": 0.05}, n_rep=1)
+    n, a = mt.p1(d, "none"), mt.p1(d, "a2")
+    assert np.isnan(n["N1"]) and n["S1"] == pytest.approx(0.10, abs=1e-9)
+    assert mt.judge_p1(n, a) == {"determinate": False, "pass": None, "reason": "N1 not computable"}
+
+
+def test_w1_empty_indeterminate():
+    d = _cond({"none": 0.1})
+    for cs in d.values():
+        for c in cs:  # band fraction 1 from the SOI frame on: exit at SOI, X = 0
+            c["band_sum"] = np.ones(_N)
+    r = mt.p1(d, "none")
+    assert r["X"] <= 3 and r["status"] == "indeterminate" and r["reason"] == "W1 empty"
+    assert not mt.judge_p1(r, mt.p1(d, "a2"))["determinate"]
+
+
+def test_m_t0_nonpositive_indeterminate():
+    d = _cond({}, sig=lambda t: 0.0 if t == 5 else 100.0)  # M(t0) = 0 after background
+    r = mt.p2(d, "none", width_us=_W_US)
+    assert r["status"] == "indeterminate" and r["reason"] == "M(t0) <= 0"
+
+
+def _p1r(s1, n1=0.0): return {"status": "ok", "S1": s1, "N1": n1, "reason": ""}
+def _p2r(g, n2=0.0): return {"status": "ok", "G": g, "n2": n2, "reason": ""}
+
+
+def test_p1_threshold_boundaries_inclusive():
+    # S1_none = 0.02 exactly (binary-exact scale used below for the other bounds)
+    assert mt.judge_p1(_p1r(0.02), _p1r(0.0))["determinate"]
+    assert not mt.judge_p1(_p1r(0.0199), _p1r(0.0))["determinate"]
+    # S1_none = 2*N1 exactly
+    assert mt.judge_p1(_p1r(0.5, 0.25), _p1r(0.0))["determinate"]
+    assert not mt.judge_p1(_p1r(0.5, 0.2501), _p1r(0.0))["determinate"]
+    # S1_a2 = 0.8 * S1_none: 0.8 * 0.5 = 0.4 exactly in the product used by the code
+    assert mt.judge_p1(_p1r(0.5), _p1r(0.8 * 0.5))["pass"] is True
+    assert mt.judge_p1(_p1r(0.5), _p1r(0.4001))["pass"] is False
+
+
+def test_p2_threshold_boundaries_inclusive():
+    assert mt.judge_p2(_p2r(0.05), _p2r(0.0))["determinate"]
+    assert not mt.judge_p2(_p2r(0.0499), _p2r(0.0))["determinate"]
+    assert mt.judge_p2(_p2r(0.75, 0.25), _p2r(0.0))["determinate"]  # G = 3*n2
+    assert not mt.judge_p2(_p2r(0.75, 0.2501), _p2r(0.0))["determinate"]
+    assert mt.judge_p2(_p2r(0.75, 0.25), _p2r(0.5))["pass"] is True  # G_a2 = 2*n2 = 0.5
+    assert mt.judge_p2(_p2r(0.75, 0.25), _p2r(0.5001))["pass"] is False
+    assert mt.judge_p2(_p2r(0.5, 0.0), _p2r(0.02))["pass"] is True  # floor 0.02
+    assert mt.judge_p2(_p2r(0.5, 0.0), _p2r(0.0201))["pass"] is False
