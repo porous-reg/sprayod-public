@@ -362,3 +362,237 @@ def test_share_flags_and_le1_use_tau_meas(corr):
     np.testing.assert_allclose(res["M_le1"]["none"][k], (0.9 * 2 + 0.5) * area, rtol=1e-4)
     # flags: the two tau_meas = 1.5 pixels exceed the trusted ceiling (1.0); none before SOI
     assert res["flag_count_a2_base"][k] == 2 and res["flag_count_a2_base"][0] == 0
+
+
+# ---------------------------------------------------------------- Task 4: metrics
+from training.po1_mass import metrics as mt  # noqa: E402,F401
+
+_N, _SOI, _W_US = 60, 10, 200.0  # EOI_rel = ceil(200/58.8235) = 4; X = 50 (no exit); W1 [3,49]; W2 [5,49]
+
+
+def _z(n=10):
+    z = np.arange(n) - (n - 1) / 2
+    return z / z.std(ddof=1)  # mean 0, std(ddof=1) 1
+
+
+def _cine(sig, soi=_SOI, n=_N, models=("none", "nunes:base", "a2:base", "a2:ha-2.5"), excluded=None):
+    """sig(t_aligned) -> signal; pre-SOI offset 3 is removed by the background subtraction."""
+    m = np.full(n, 3.0)
+    m[soi:] += np.array([sig(t - soi) for t in range(soi, n)])
+    return {"status": "ok", "soi": soi, "n_i0": 5, "tau_sum": np.ones(n), "band_sum": np.zeros(n),
+            "excluded": np.zeros(n, bool) if excluded is None else excluded,
+            "M_all": {k: m.copy() for k in models}}
+
+
+def _cond(amp_by_model, n_views=10, n_rep=5, sig=lambda t: 100.0, soi=_SOI):
+    """cond_data whose views scale the model signal by 1 + a_model * z_v."""
+    z = _z(n_views)
+    data = {}
+    for v in range(n_views):
+        cs = []
+        for _ in range(n_rep):
+            c = _cine(sig, soi)
+            for k in c["M_all"]:
+                a = amp_by_model.get(k.split(":")[0], 0.0)
+                c["M_all"][k] = 3.0 + (c["M_all"][k] - 3.0) * (1 + a * z[v])
+            cs.append(c)
+        data[v] = cs
+    return data
+
+
+def test_background_skips_excluded():
+    M = np.array([1.0, 1.0, 99.0, 1.0, 5.0, 5.0])
+    ex = np.array([0, 0, 1, 0, 0, 0], bool)
+    out = mt.background_subtract(M, 4, ex)
+    assert out[4] == pytest.approx(4.0) and out[0] == pytest.approx(0.0)
+    assert mt.background_subtract(M, 4)[0] == pytest.approx(1.0 - 25.5)
+
+
+def test_align_shifts_and_pads_nan():
+    a = mt.align([np.arange(6.0), np.arange(8.0)], [2, 3])
+    assert a.shape == (2, 5)
+    assert list(a[0, :4]) == [2, 3, 4, 5] and np.isnan(a[0, 4])
+    assert list(a[1]) == [3, 4, 5, 6, 7]
+
+
+def test_p1_identical_views_cv_zero_indeterminate():
+    d = _cond({})
+    n, a = mt.p1(d, "none"), mt.p1(d, "a2")
+    assert n["S1"] == pytest.approx(0.0, abs=1e-12)
+    j = mt.judge_p1(n, a)
+    assert not j["determinate"] and j["pass"] is None and "S1_none" in j["reason"]
+
+
+def test_p1_pass():
+    d = _cond({"none": 0.10, "a2": 0.05})
+    n, a = mt.p1(d, "none"), mt.p1(d, "a2_mlp")
+    assert n["S1"] == pytest.approx(0.10, abs=1e-9) and a["S1"] == pytest.approx(0.05, abs=1e-9)
+    assert n["W1"] == (3, 49) and n["X"] == 50 and n["n_views"] == 10 and n["n_shots"] == 50
+    assert mt.judge_p1(n, a) == {"determinate": True, "pass": True, "reason": ""}
+
+
+def test_p1_fail():
+    d = _cond({"none": 0.10, "a2": 0.09})
+    j = mt.judge_p1(mt.p1(d, "none"), mt.p1(d, "a2"))
+    assert j["determinate"] and j["pass"] is False
+
+
+def test_p1_noise_floor_makes_indeterminate():
+    rng = np.random.default_rng(1)
+    d = _cond({"none": 0.03})
+    for cs in d.values():  # large shot-to-shot noise: N1 = CV_rep / sqrt(5) >> 0.5 * S1
+        for c in cs:
+            for k in c["M_all"]:
+                c["M_all"][k] = 3.0 + (c["M_all"][k] - 3.0) * (1 + 0.5 * rng.standard_normal())
+    n, a = mt.p1(d, "none"), mt.p1(d, "a2")
+    assert n["N1"] > 0.1 and n["n_rep"] == 5
+    j = mt.judge_p1(n, a)
+    assert not j["determinate"] and "2*N1" in j["reason"]
+
+
+def _rise(t):  # 10 % rise after EOI_rel = 4
+    return 100.0 * (1 + 0.10 * min(1.0, max(0.0, (t - 4) / 5)))
+
+
+def test_p2_gain_detected():
+    d_n = _cond({}, sig=_rise)
+    d_a = _cond({}, sig=lambda t: 100.0)
+    n = mt.p2(d_n, "none", width_us=_W_US)
+    a = mt.p2(d_a, "a2", width_us=_W_US)
+    assert n["W2"] == (5, 49) and n["eoi_rel"] == 4
+    assert n["G"] == pytest.approx(1.10 / 1.02 - 1.0, abs=1e-9)  # t0 = frame 5 is already 2 % up
+    assert a["G"] == pytest.approx(0.0, abs=1e-12)
+    assert mt.judge_p2(n, a) == {"determinate": True, "pass": True, "reason": ""}
+
+
+def test_p2_short_window_indeterminate():
+    d = _cond({}, sig=_rise)
+    for cs in d.values():  # shorten every cine so that X = 7 and W2 = [5, 6]
+        for c in cs:
+            for k in ("tau_sum", "band_sum", "excluded"):
+                c[k] = c[k][: _SOI + 7]
+            c["M_all"] = {k: v[: _SOI + 7] for k, v in c["M_all"].items()}
+    n = mt.p2(d, "none", width_us=_W_US)
+    assert n["status"] == "indeterminate" and n["reason"] == "W2 < 3 frames" and n["W2"] == (5, 6)
+    j = mt.judge_p2(n, mt.p2(d, "a2", width_us=_W_US))
+    assert not j["determinate"] and j["reason"] == "W2 < 3 frames"
+
+
+def _noisy(seed=5):
+    rng = np.random.default_rng(seed)
+    d = _cond({}, sig=_rise)
+    for cs in d.values():
+        for c in cs:
+            eps = 1 + 0.05 * rng.standard_normal(_N)  # same noise for every model
+            for k in c["M_all"]:
+                c["M_all"][k] = c["M_all"][k] * eps
+    return d
+
+
+def test_p2_bootstrap_seed_reproducible():
+    d = _noisy()
+    a = mt.p2(d, "none", width_us=_W_US, seed=0)
+    b = mt.p2(d, "none", width_us=_W_US, seed=0)
+    c = mt.p2(d, "none", width_us=_W_US, seed=1)
+    assert a["n2"] == b["n2"] and a["G"] == b["G"]
+    assert a["n2"] > 0 and a["n2"] != c["n2"]
+
+
+def test_p2_uses_same_resamples_for_models():
+    d = _noisy()
+    assert mt.p2(d, "none", width_us=_W_US)["n2"] == pytest.approx(
+        mt.p2(d, "a2", width_us=_W_US)["n2"], rel=1e-12)
+
+
+def test_missing_views_indeterminate():
+    d = _cond({"none": 0.1}, n_views=9)
+    r = mt.p1(d, "none")
+    assert r["status"] == "indeterminate" and r["reason"] == "fewer than 10 views" and r["n_views"] == 9
+    r2 = mt.p2(d, "none", width_us=_W_US)
+    assert r2["reason"] == "fewer than 10 views"
+    assert not mt.judge_p1(r, mt.p1(d, "a2"))["determinate"]
+
+
+def test_excluded_cines_counted():
+    d = _cond({"none": 0.1})
+    d[0][0] = {"status": "no SOI", "soi": -1, "n_i0": 0}
+    d[1][0] = {"status": "no SOI", "soi": -1, "n_i0": 0}
+    d[2][0] = {"status": "fewer than 3 I0 frames", "soi": 12, "n_i0": 1}
+    r = mt.p1(d, "none")
+    assert r["n_excluded"] == 3 and r["n_shots"] == 47 and r["n_views"] == 10
+    assert r["excluded_reasons"] == {"no SOI": 2, "fewer than 3 I0 frames": 1}
+    # a view with only failed cines drops out of the view count
+    d[3] = [{"status": "no SOI", "soi": -1, "n_i0": 0}]
+    assert mt.p1(d, "none")["n_views"] == 9
+
+
+def test_soi_shift_moves_window():
+    d = _cond({"none": 0.1})
+    r0, r1 = mt.p1(d, "none"), mt.p1(d, "none", soi_shift=1)
+    assert r0["X"] == r1["X"] == 50  # X is relative to the unshifted SOI
+    assert r0["W1"] == (3, 49) and r1["W1"] == (3, 48)
+    p0 = mt.p2(d, "none", width_us=_W_US)
+    p1_ = mt.p2(d, "none", width_us=_W_US, soi_shift=-1)
+    assert p0["W2"] == (5, 49) and p1_["W2"] == (5, 50)
+
+
+def test_out_of_domain_variant():
+    d = _cond({"none": 0.1})
+    r = mt.p1(d, "a2", variant="ha-2.5")  # present: control
+    assert r["status"] == "ok"
+    for cs in d.values():
+        for c in cs:
+            del c["M_all"]["a2:ha-2.5"]
+    r = mt.p1(d, "a2", variant="ha-2.5")
+    assert r["status"] == "out of domain"
+    assert mt.p2(d, "a2", variant="ha-2.5", width_us=_W_US)["status"] == "out of domain"
+    assert mt.p1(d, "none", variant="ha-2.5")["status"] == "ok"  # none has no variant
+    assert not mt.judge_p1(mt.p1(d, "none"), r)["determinate"]
+
+
+def _res(s1n, s1a, gn, ga, n2=0.0, s1nu=None, gnu=None, n1=0.0):
+    ok = {"status": "ok", "reason": ""}
+    return {"p1": {"none": {"S1": s1n, "N1": n1, **ok}, "a2": {"S1": s1a, "N1": n1, **ok},
+                   "nunes": {"S1": s1nu if s1nu is not None else s1n, "N1": n1, **ok}},
+            "p2": {"none": {"G": gn, "n2": n2, **ok}, "a2": {"G": ga, "n2": n2, **ok},
+                   "nunes": {"G": gnu if gnu is not None else gn, "n2": n2, **ok}}}
+
+
+def _passing(): return _res(0.10, 0.05, 0.10, 0.0)
+
+
+def test_decide_needs_two_each():
+    r = {(2, 100): _passing(), (2, 200): _passing(), (2, 300): _res(0.10, 0.05, 0.01, 0.0)}
+    assert mt.decide(r)["verdict"] == "pass"  # P2 determinate in two of three
+    r[(2, 200)] = _res(0.10, 0.05, 0.01, 0.0)  # now only one determinate P2
+    d = mt.decide(r)
+    assert d["verdict"] == "indeterminate" and d["n_det_p1"] == 3 and d["n_det_p2"] == 1
+    assert mt.decide({(2, 100): _passing()})["verdict"] == "indeterminate"
+
+
+def test_decide_any_fail_fails():
+    r = {(2, 100): _passing(), (2, 200): _passing(), (2, 300): _res(0.10, 0.09, 0.10, 0.0)}
+    d = mt.decide(r)
+    assert d["verdict"] == "fail" and d["p1"][(2, 300)]["pass"] is False
+    r = {(2, 100): _passing(), (2, 200): _passing(), (2, 300): _res(0.10, 0.05, 0.10, 0.5)}
+    assert mt.decide(r)["verdict"] == "fail"
+    # a failing condition fails even when fewer than two are determinate overall
+    assert mt.decide({(2, 100): _res(0.10, 0.09, 0.0, 0.0)})["verdict"] == "fail"
+
+
+def test_p2_pass_limit_uses_noise():
+    assert mt.judge_p2(*[_res(0, 0, 0.10, 0.03, n2=0.02)["p2"][k] for k in ("none", "a2")])["pass"]
+    assert not mt.judge_p2(*[_res(0, 0, 0.10, 0.03, n2=0.005)["p2"][k] for k in ("none", "a2")])["pass"]
+    j = mt.judge_p2(*[_res(0, 0, 0.10, 0.0, n2=0.04)["p2"][k] for k in ("none", "a2")])
+    assert not j["determinate"] and "3*n2" in j["reason"]
+
+
+def test_a2_vs_nunes_counts_and_majority():
+    r = {(2, 100): _res(0.10, 0.05, 0.10, 0.0, s1nu=0.09, gnu=0.08),
+         (2, 200): _res(0.10, 0.05, 0.10, 0.0, s1nu=0.09, gnu=0.08),
+         (2, 300): _res(0.10, 0.05, 0.10, 0.0, s1nu=0.01, gnu=0.08)}
+    o = mt.a2_vs_nunes(r)
+    assert (o["s1_smaller"], o["g_smaller"], o["n_det_p1"], o["n_det_p2"]) == (2, 3, 3, 3)
+    assert o["majority"] is True
+    r[(2, 200)] = _res(0.10, 0.05, 0.10, 0.0, s1nu=0.01, gnu=0.08)
+    assert mt.a2_vs_nunes(r)["majority"] is False
