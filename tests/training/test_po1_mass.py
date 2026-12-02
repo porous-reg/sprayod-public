@@ -208,3 +208,126 @@ def test_exit_mass_floor_after_peak():
 
 def test_exit_none_reached():
     assert fr.exit_frame(np.zeros(4), np.full(4, 10.0), soi=0) == 4
+
+
+# ---- Task 3: per-cine pass ----
+from training.po1_mass import PIXEL_AREA_MM2  # noqa: E402
+from training.po1_mass import cine_pass as cp  # noqa: E402
+
+SAT = 4095.0 - 64.0
+
+
+def _toy(n=30, blob_from=10, flat=False):
+    """30 frames 32x32, I0 = 1000; from blob_from an 8x8 blob with transmission 0.5."""
+    stack = np.full((n, 32, 32), 1000.0, np.float32)
+    if not flat:
+        stack[blob_from:, 10:18, 10:18] = 500.0
+    return stack, np.arange(-5, n - 5), SAT
+
+
+def _loader(**kw):
+    return lambda path: _toy(**kw)
+
+
+@pytest.fixture(scope="module")
+def corr():
+    from sprayod.engine import Corrector
+    return Corrector()
+
+
+def test_process_none_mass(corr):
+    r = cp.process_cine("x", 12.0, corr, loader=_loader())
+    assert r["status"] == "ok" and r["soi"] == 10
+    m = r["M_all"]["none"]
+    assert m.shape == (30,)
+    np.testing.assert_allclose(m[10:], 64 * np.log(2) * PIXEL_AREA_MM2, rtol=1e-5)
+    np.testing.assert_allclose(m[:10], 0.0, atol=1e-9)
+    np.testing.assert_allclose(r["M_le1"]["none"][10:], 64 * np.log(2) * PIXEL_AREA_MM2, rtol=1e-5)
+    np.testing.assert_allclose(r["tau_sum"][10:], 64 * np.log(2), rtol=1e-5)
+    assert r["band_sum"].shape == (30,) and r["nan_count"].sum() == 0
+    assert r["n_i0"] == 5 and r["excluded"].sum() == 3 and r["image_nos"][0] == -5
+
+
+def test_process_nunes_scales(corr):
+    from sprayod.nunes.ratio import nunes_ratio
+    r = cp.process_cine("x", 12.0, corr, loader=_loader())
+    R = nunes_ratio(2.3, 4.8, 12.0)
+    np.testing.assert_allclose(r["M_all"]["nunes:base"], r["M_all"]["none"] / R, rtol=1e-6)
+    R2 = nunes_ratio(2.3, 4.8, 12.0 * 1.2)
+    np.testing.assert_allclose(r["M_all"]["nunes:d1.2"], r["M_all"]["none"] / R2, rtol=1e-6)
+
+
+def test_process_a2_matches_corrector(corr):
+    from sprayod.domain import Condition
+    r = cp.process_cine("x", 12.0, corr, loader=_loader())
+    tau = np.zeros((30, 32, 32), np.float32)
+    tau[10:, 10:18, 10:18] = np.log(2)
+    for name, cond in cp.variants(12.0, corr).items():
+        if cond is None:
+            assert f"a2:{name}" not in r["M_all"]
+            continue
+        want = np.nansum(corr.correct(tau, cond, chunk_frames=16).tau_true, axis=(1, 2)) * PIXEL_AREA_MM2
+        np.testing.assert_allclose(r["M_all"][f"a2:{name}"], want, rtol=1e-4, atol=1e-9)
+    assert r["M_all"]["a2:base"][15] > 0
+    assert r["M_gt1_share_a2_base"].shape == (30,) and r["nozzle_share_a2_base"].shape == (30,)
+    assert r["flag_count_a2_base"].shape == (30,)
+
+
+def test_process_excludes_no_soi(corr):
+    r = cp.process_cine("x", 12.0, corr, loader=_loader(flat=True))
+    assert r["status"] == "no SOI"
+
+
+def test_process_excludes_no_pretrigger_base(corr):
+    ld = lambda p: (_toy()[0], np.arange(0, 30), SAT)  # noqa: E731
+    assert cp.process_cine("x", 12.0, corr, loader=ld)["status"] == "no pre-trigger base"
+
+
+def test_process_excludes_few_i0(corr):
+    ld = lambda p: (_toy(blob_from=4)[0], np.r_[-5, -4, -3, np.arange(1, 28)], SAT)  # noqa: E731
+    assert cp.process_cine("x", 12.0, corr, loader=ld)["status"] == "fewer than 3 I0 frames"
+
+
+def test_process_no_reference_pixels(corr):
+    stack = _toy()[0] * np.random.default_rng(0).uniform(0.2, 1.8, (30, 32, 32)).astype(np.float32)  # no clear pixel
+    ld = lambda p: (stack, np.arange(-5, 25), SAT)  # noqa: E731
+    assert cp.process_cine("x", 12.0, corr, loader=ld)["status"] == "no reference pixels"
+
+
+def test_variants_ha_minus_out_of_domain(corr):
+    v = cp.variants(12.0, corr)
+    assert set(v) == {"base", "d0.8", "d1.2", "ha-2.5", "ha+2.5", "neq0.8", "neq1.25"}
+    assert v["ha-2.5"] is None  # 2.3 - 2.5 < 0
+    assert v["base"].half_angle_deg == 2.3 and v["base"].n_eq == 4.8 and v["base"].diameter_um == 12.0
+    assert v["ha+2.5"].half_angle_deg == pytest.approx(4.8)
+    assert v["neq0.8"].n_eq == pytest.approx(3.84) and v["neq1.25"].n_eq == pytest.approx(6.0)
+    assert v["d1.2"].diameter_um == pytest.approx(14.4)
+
+
+def test_saturation_in_black_subtracted_units(monkeypatch):
+    seen = {}
+    info = {"white_level": 4095, "black_level": 64, "image_count": 30, "first_image_no": -5}
+    monkeypatch.setattr("sprayod.io.cine.cine_info", lambda p: info)
+    monkeypatch.setattr(cp, "cine_info", lambda p: info)
+
+    def fake_load(p, frames=None):
+        seen["frames"] = frames
+        return np.zeros((30, 4, 4), np.float32), 30
+
+    monkeypatch.setattr(cp, "load_cine", fake_load)
+    monkeypatch.setattr(cp, "image_numbers", lambda p, frames: np.arange(-5, 25))
+    stack, nos, sat = cp._load_real("x")
+    assert sat == 4095 - 64  # load_cine returns raw - BlackLevel, so is sat
+    assert (seen["frames"].start, seen["frames"].stop, seen["frames"].step) == (0, 30, 1)
+    assert nos[0] == -5 and stack.shape == (30, 4, 4)
+
+
+def test_save_load_pass_roundtrip(corr, tmp_path):
+    r = cp.process_cine("x", 12.0, corr, loader=_loader())
+    cp.save_pass(tmp_path / "a.npz", r)
+    b = cp.load_pass(tmp_path / "a.npz")
+    assert b["status"] == "ok" and b["soi"] == r["soi"]
+    np.testing.assert_array_equal(b["M_all"]["a2:base"], r["M_all"]["a2:base"])
+    np.testing.assert_array_equal(b["excluded"], r["excluded"])
+    cp.save_pass(tmp_path / "b.npz", cp.process_cine("x", 12.0, corr, loader=_loader(flat=True)))
+    assert cp.load_pass(tmp_path / "b.npz")["status"] == "no SOI"
