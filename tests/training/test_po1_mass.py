@@ -675,3 +675,240 @@ def test_p2_threshold_boundaries_inclusive():
     assert mt.judge_p2(_p2r(0.75, 0.25), _p2r(0.5001))["pass"] is False
     assert mt.judge_p2(_p2r(0.5, 0.0), _p2r(0.02))["pass"] is True  # floor 0.02
     assert mt.judge_p2(_p2r(0.5, 0.0), _p2r(0.0201))["pass"] is False
+
+
+# ---------------------------------------------------------------- Task 5: roi cumulative helper
+def test_cumulative_roi_rect(tmp_path):
+    p = _write_lvm(tmp_path / "a.lvm", width_us=500)
+    t, cum = roi417.cumulative_roi([p])
+    f = lambda us: float(np.interp(us * 1e-6, t, cum, left=0.0, right=1.0))  # noqa: E731
+    assert f(-50) == 0.0
+    assert f(250) == pytest.approx(0.5, abs=0.01)
+    assert f(900) == pytest.approx(1.0, abs=1e-6)
+
+
+def test_cumulative_at_100_interpolates(monkeypatch):
+    t = np.array([0.0, 1e-3])
+    curves = {750: (t, np.array([0.0, 1.0])), 800: (t, np.array([0.0, 0.5]))}
+    monkeypatch.setattr(roi417, "_folder_cumulative", lambda p, d: curves[d])
+    # 780 us is 0.6 of the way from 750 to 800: 0.4 * 1.0 + 0.6 * 0.5 = 0.7 at t = 1 ms
+    assert roi417.cumulative_at(100, np.array([1e-3]))[0] == pytest.approx(0.7)
+
+
+def test_cumulative_at_200_uses_folder(monkeypatch):
+    t = np.array([0.0, 1e-3])
+    monkeypatch.setattr(roi417, "_folder_cumulative", lambda p, d: (t, np.array([0.0, float(d)])))
+    assert roi417.cumulative_at(200, np.array([1e-3]))[0] == pytest.approx(500.0)
+    assert roi417.cumulative_at(200, np.array([-1.0]))[0] == 0.0
+
+
+# ---------------------------------------------------------------- Task 5: run module
+import json  # noqa: E402
+
+from training.po1_mass import run  # noqa: E402
+
+_PRIMARY_KEYS = {(2, 100), (2, 200), (2, 300)}
+
+
+def _tree(root, spec):
+    """spec: {(case, pressure): (n_views, n_reps)} -> empty .cine files with the real names."""
+    for (case, p), (nv, nr) in spec.items():
+        d = root / f"case{case}" / f"{p}bar"
+        d.mkdir(parents=True, exist_ok=True)
+        for v in range(nv):
+            for r in range(1, nr + 1):
+                (d / f"case{case}_{p}bar_DEG{v * 10:03d}({r}).cine").write_bytes(b"")
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    calls = []
+
+    def loader(path):
+        calls.append(str(path))
+        return _toy()
+
+    monkeypatch.setattr(run, "LOADER", loader)
+    monkeypatch.setattr(run.roi417, "width_for", lambda p: 300.0)
+    monkeypatch.setattr(run.roi417, "cumulative_at", lambda p, t: np.clip(np.asarray(t) / 3e-4, 0.0, 1.0))
+    monkeypatch.setattr(run, "free_gb", lambda: 64.0)
+    return calls
+
+
+def test_discovery_pattern_underscore(tmp_path):
+    _tree(tmp_path, {(2, 200): (2, 2), (3, 100): (1, 1)})
+    (tmp_path / "case2" / "200bar" / "case2_200barDEG000(1).cine").write_bytes(b"")  # old name: ignored
+    (tmp_path / "case2" / "200bar" / "notes.txt").write_text("x")
+    refs = run.discover(tmp_path)
+    assert len(refs) == 5
+    r = [x for x in refs if (x.case, x.pressure, x.view, x.rep) == (2, 200, 10, 2)]
+    assert len(r) == 1 and r[0].path.name == "case2_200bar_DEG010(2).cine"
+    assert [x.case for x in run.discover(tmp_path, cases=[3])] == [3]
+    assert run.npz_path(tmp_path / "res", r[0]).name == "case2_200bar_DEG010_2.npz"
+
+
+def test_resume_skips_existing(tmp_path, fake, corr):
+    _tree(tmp_path / "in", {(2, 200): (2, 2)})
+    refs = run.discover(tmp_path / "in")
+    res = tmp_path / "res"
+    (res / "cines").mkdir(parents=True)
+    np.savez(run.npz_path(res, refs[0]), status=np.array("no SOI"))
+    done, skipped = run.process_missing(refs, res, corr)
+    assert (done, skipped) == (3, 1)
+    assert len(fake) == 3 and str(refs[0].path) not in fake
+    assert all(run.npz_path(res, r).exists() for r in refs)
+
+
+def test_free_ram_guard_aborts(tmp_path, fake, corr, monkeypatch):
+    _tree(tmp_path / "in", {(2, 200): (1, 2)})
+    monkeypatch.setattr(run, "free_gb", lambda: 5.0)
+    with pytest.raises(run.LowMemory, match="12"):
+        run.process_missing(run.discover(tmp_path / "in"), tmp_path / "res", corr)
+    assert fake == []
+    assert not list((tmp_path / "res").glob("cines/*.npz"))
+    with pytest.raises(run.LowMemory):
+        run.run_full([2], tmp_path / "in", tmp_path / "res", corr=corr)
+    assert not (tmp_path / "res" / "po1_result.json").exists()
+
+
+_FULL = {(2, 100): (2, 2), (2, 200): (2, 2), (2, 300): (2, 2), (3, 200): (2, 1)}
+
+
+def test_run_full_on_fake_tree(tmp_path, fake, corr):
+    _tree(tmp_path / "in", _FULL)
+    res = tmp_path / "res"
+    out = run.run_full([2, 3], tmp_path / "in", res, corr=corr, plv_path=tmp_path / "missing.mat")
+    j = json.loads(out.read_text())
+    assert out == res / "po1_result.json"
+    assert {"decision", "sensitivity", "report_only", "hashes"} <= set(j)
+    h = j["hashes"]
+    assert h["spec_commit"] == "b8db9e4" and h["spec_change_commit"] == "6f1a136"
+    assert h["model_sha256"] == corr.model_sha256 and h["card_sha256"] == corr.card_sha256
+    assert len(h["sprayod_head"]) == 40
+    assert j["decision"]["verdict"] == "indeterminate"  # 2 views only
+    assert set(j["decision"]["conditions"]) == {"case2_100bar", "case2_200bar", "case2_300bar"}
+    assert "case3_200bar" in j["report_only"]["conditions"]
+    assert "case3_200bar" not in j["decision"]["conditions"]
+    ro = j["report_only"]
+    assert ro["s3_absolute"] == "no input (fuel unknown)"
+    assert {"s1_pressure_ratio", "s2_shape", "tau_gt1_share", "nozzle_share", "avg_plv_check"} <= set(ro)
+    assert ro["avg_plv_check"]["status"].startswith("not determinable")
+    assert j["n_cines"]["ok"] == 14 and j["excluded"] == []
+    assert "a2_vs_nunes" in j["decision"]
+    assert "n2_a2" in j["decision"]["conditions"]["case2_200bar"]["p2"]["a2"]
+    sens = j["sensitivity"]
+    names = {s["name"] for s in sens["scenarios"]}
+    assert {"d0.8", "d1.2", "ha+2.5", "neq0.8", "neq1.25", "soi_shift-1", "soi_shift+1",
+            "exit_thr0.0025", "exit_thr0.01"} <= names
+    assert sens["out_of_domain"] == ["ha-2.5"]
+    assert all("conclusion_flips" in s and "conditions" in s for s in sens["scenarios"])
+    figs = res / "figures"
+    for c in ("case2_100bar", "case2_200bar", "case2_300bar"):
+        for stem in ("p1_cv_vs_time", "p2_mass_vs_time", "views_mass"):
+            assert (figs / f"{stem}_{c}.png").stat().st_size > 0
+    assert len(list((res / "cines").glob("*.npz"))) == 14
+
+
+def test_run_full_records_excluded_cines(tmp_path, fake, corr, monkeypatch):
+    _tree(tmp_path / "in", {(2, 200): (2, 1)})
+    flat = lambda path: _toy(flat=True)  # noqa: E731
+    monkeypatch.setattr(run, "LOADER", flat)
+    j = json.loads(run.run_full([2], tmp_path / "in", tmp_path / "res", corr=corr,
+                                plv_path=tmp_path / "x.mat").read_text())
+    assert len(j["excluded"]) == 2 and j["excluded"][0]["status"] == "no SOI"
+    assert j["n_cines"] == {"ok": 0, "excluded": 2, "total": 2}
+
+
+def test_decide_gets_primary_only(tmp_path, fake, corr, monkeypatch):
+    _tree(tmp_path / "in", _FULL)
+    seen = {}
+    orig_d, orig_v = run.mt.decide, run.mt.a2_vs_nunes
+    monkeypatch.setattr(run.mt, "decide", lambda r: seen.setdefault("decide", set(r)) and orig_d(r))
+    monkeypatch.setattr(run.mt, "a2_vs_nunes", lambda r: seen.setdefault("vs", set(r)) and orig_v(r))
+    run.run_full([2, 3], tmp_path / "in", tmp_path / "res", corr=corr, plv_path=tmp_path / "x.mat")
+    assert seen["decide"] == _PRIMARY_KEYS and seen["vs"] == _PRIMARY_KEYS
+
+
+def test_full_refuses_limit(tmp_path, fake, corr):
+    with pytest.raises(ValueError, match="limit"):
+        run.run_full([2], tmp_path / "in", tmp_path / "res", corr=corr, limit=2)
+
+
+def test_dev_stage_never_writes_decision(tmp_path, fake, capsys):
+    _tree(tmp_path / "in", {(3, 100): (2, 2), (3, 200): (2, 2), (2, 200): (2, 2)})
+    res = tmp_path / "res"
+    lines = run.run_dev(tmp_path / "in", res, limit=3)
+    text = capsys.readouterr().out + "\n".join(lines)
+    assert not (res / "po1_result.json").exists()
+    assert not (res / "cines").exists() and not list(res.glob("**/*.npz"))
+    assert len(fake) == 3 and all("case3" in c for c in fake)  # case 3 only, limit applied
+    assert "nunes" not in text.lower() and "a2" not in text.lower()
+    assert "soi" in text and "EOI" in text and "nan" in text.lower()
+
+
+def test_dev_none_pass_matches_process_cine(corr):
+    a = run.none_pass("x", loader=_loader())
+    b = cp.process_cine("x", 12.0, corr, loader=_loader())
+    assert a["status"] == "ok" and a["soi"] == b["soi"]
+    np.testing.assert_allclose(a["M_all"]["none"], b["M_all"]["none"])
+    np.testing.assert_allclose(a["tau_sum"], b["tau_sum"])
+    assert set(a["M_all"]) == {"none"}
+    assert run.none_pass("x", loader=_loader(flat=True))["status"] == "no SOI"
+
+
+def test_dev_rejects_other_cases(tmp_path, fake):
+    _tree(tmp_path / "in", {(2, 200): (1, 1)})
+    run.run_dev(tmp_path / "in", tmp_path / "res", limit=None)
+    assert fake == []  # case 2 is never read in dev
+
+
+def test_pressure_ratio_normalised():
+    data = {(2, 100): _cond({}, sig=lambda t: 1.0), (2, 200): _cond({}, sig=lambda t: 2.0),
+            (2, 300): _cond({}, sig=lambda t: 3.0)}
+    r = run.pressure_ratio(data, {100: _W_US, 200: _W_US, 300: _W_US})
+    assert r["m_a2_t0"] == pytest.approx([1.0, 2.0, 3.0])
+    assert r["m_a2_normalised"] == pytest.approx([0.5, 1.0, 1.5])
+    assert r["roi_normalised"] == pytest.approx(np.array([5.51, 5.41, 5.46]) / 5.46, rel=1e-9)
+    assert r["ratio"] == pytest.approx(np.array(r["m_a2_normalised"]) / np.array(r["roi_normalised"]))
+    assert run.pressure_ratio({(2, 200): data[(2, 200)]}, {200: _W_US})["status"].startswith("not computable")
+
+
+def test_shape_corr_perfect_and_shifts():
+    cum = lambda p, t: np.clip(np.asarray(t) / 4e-4, 0.0, 1.0)  # noqa: E731
+    data = _cond({}, sig=lambda t: min(max(t, 0), 4) / 4.0 * 10.0 + 1e-9)
+    r = run.shape_corr(data, 200, _W_US, cum)  # eoi_rel = 4
+    assert set(r["corr"]) == {"-1", "0", "1"} and r["corr"]["0"] == pytest.approx(1.0, abs=1e-6)
+    assert "tau > 1" in r["note"]
+
+
+def test_json_clean_handles_numpy_nan():
+    out = run.json_clean({"a": np.float32(1.5), "b": np.nan, (2, 100): np.arange(2), "c": (1, 2),
+                          "d": np.bool_(True)})
+    assert json.loads(json.dumps(out)) == {"a": 1.5, "b": None, "(2, 100)": [0, 1], "c": [1, 2], "d": True}
+
+
+def test_avg_plv_check(tmp_path, fake, corr):
+    import scipy.io as sio
+    # lab file: 70 frames, inj_start = 8 (1-based) -> SOI at index 7; toy SOI is frame 10, W1 starts at k = 3
+    lab = np.zeros((1, 70), dtype=object)
+    for j in range(70):
+        lab[0, j] = np.zeros((32, 32), np.float32)
+    mat = tmp_path / "000Avg.mat"
+    sio.savemat(mat, {"avg_plv": lab, "inj_start": 8.0, "fps": 17000.0, "scale": 0.18787879, "analysis_range": 70.0})
+    _tree(tmp_path / "in", {(2, 200): (1, 2)})
+    refs = run.discover(tmp_path / "in")
+    res = tmp_path / "res"
+    run.process_missing(refs, res, corr)
+    cond_data, _ = run.load_conditions(refs, res)
+    # blob lab map at the matching index: k = 4 -> index 7 + 4 = 11
+    blob = np.zeros((32, 32), np.float32)
+    blob[10:18, 10:18] = 0.007
+    lab[0, 11] = blob
+    sio.savemat(mat, {"avg_plv": lab, "inj_start": 8.0, "fps": 17000.0, "scale": 0.18787879, "analysis_range": 70.0})
+    out = run.avg_plv_check(cond_data[(2, 200)][0], k_frame=4, mat_path=mat)
+    assert out["status"] == "ok" and out["lab_frame_index"] == 11
+    assert out["pearson_r"] == pytest.approx(1.0, abs=1e-6)
+    assert out["ratio_of_sums"] == pytest.approx(64 * np.log(2.0) / (64 * 0.007), rel=1e-3)
+    assert "not determinable" in out["ratio_note"]
+    bad = run.avg_plv_check(cond_data[(2, 200)][0], k_frame=200, mat_path=mat)
+    assert bad["status"].startswith("not determinable")
