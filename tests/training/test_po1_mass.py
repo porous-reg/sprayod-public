@@ -331,3 +331,34 @@ def test_save_load_pass_roundtrip(corr, tmp_path):
     np.testing.assert_array_equal(b["excluded"], r["excluded"])
     cp.save_pass(tmp_path / "b.npz", cp.process_cine("x", 12.0, corr, loader=_loader(flat=True)))
     assert cp.load_pass(tmp_path / "b.npz")["status"] == "no SOI"
+
+
+def test_share_flags_and_le1_use_tau_meas(corr):
+    """Tall toy (100 rows): blob straddles the nozzle boundary (row 64); M_le1 is defined on tau_meas."""
+    from sprayod.domain import Condition
+    taus = {(62, 10): 0.9, (64, 10): 0.9, (63, 10): 1.5, (65, 10): 1.5, (70, 10): 0.5}
+    stack = np.full((30, 100, 32), 1000.0, np.float32)
+    for (r_, c_), t in taus.items():
+        stack[10:, r_, c_] = 1000.0 * np.exp(-t)
+    res = cp.process_cine("x", 12.0, corr, loader=lambda p: (stack, np.arange(-5, 25), SAT))
+    assert res["status"] == "ok" and res["soi"] == 10
+    cond = Condition(2.3, 4.8, 12.0)
+    tt = lambda t: float(corr.correct(np.array([[[t]]], np.float32), cond).tau_true.ravel()[0])  # noqa: E731
+    a09, a15, a05 = tt(0.9), tt(1.5), tt(0.5)
+    assert a09 > 1.0 > 0.9  # tau_true > 1 while tau_meas <= 1: the two definitions of M_le1 differ
+    area = PIXEL_AREA_MM2
+    m_all = (2 * a09 + 2 * a15 + a05) * area
+    m_le1 = (2 * a09 + a05) * area  # tau_meas <= 1 only; a tau_true-based M_le1 would be just a05*area
+    m_noz = (a09 + a15) * area  # rows 62, 63
+    k = 15
+    np.testing.assert_allclose(res["M_all"]["a2:base"][k], m_all, rtol=1e-4)
+    np.testing.assert_allclose(res["M_le1"]["a2:base"][k], m_le1, rtol=1e-4)
+    assert res["M_le1"]["a2:base"][k] < res["M_all"]["a2:base"][k]
+    np.testing.assert_allclose(res["nozzle_share_a2_base"][k], m_noz / m_all, rtol=1e-4)
+    assert 0 < res["nozzle_share_a2_base"][k] < 1
+    np.testing.assert_allclose(res["M_gt1_share_a2_base"][k], 2 * a15 / (2 * a09 + 2 * a15 + a05), rtol=1e-4)
+    assert res["M_gt1_share_a2_base"][k] > 0
+    # none model: tau_meas sums; le1 excludes the two tau=1.5 pixels
+    np.testing.assert_allclose(res["M_le1"]["none"][k], (0.9 * 2 + 0.5) * area, rtol=1e-4)
+    # flags: the two tau_meas = 1.5 pixels exceed the trusted ceiling (1.0); none before SOI
+    assert res["flag_count_a2_base"][k] == 2 and res["flag_count_a2_base"][0] == 0
