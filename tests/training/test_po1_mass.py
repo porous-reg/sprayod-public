@@ -704,6 +704,7 @@ def test_cumulative_at_200_uses_folder(monkeypatch):
 
 # ---------------------------------------------------------------- Task 5: run module
 import json  # noqa: E402
+import re  # noqa: E402
 
 from training.po1_mass import run  # noqa: E402
 
@@ -732,7 +733,12 @@ def fake(monkeypatch):
     monkeypatch.setattr(run.roi417, "width_for", lambda p: 300.0)
     monkeypatch.setattr(run.roi417, "cumulative_at", lambda p, t: np.clip(np.asarray(t) / 3e-4, 0.0, 1.0))
     monkeypatch.setattr(run, "free_gb", lambda: 64.0)
+    monkeypatch.setattr(run, "HEADER", lambda p: dict(_HDR))
+    monkeypatch.setattr(run, "check_clean_tree", lambda: None)
     return calls
+
+
+_HDR = {"image_count": 30, "first_image_no": -5, "black_level": 64, "white_level": 4095}
 
 
 def test_discovery_pattern_underscore(tmp_path):
@@ -767,7 +773,7 @@ def test_free_ram_guard_aborts(tmp_path, fake, corr, monkeypatch):
     assert fake == []
     assert not list((tmp_path / "res").glob("cines/*.npz"))
     with pytest.raises(run.LowMemory):
-        run.run_full([2], tmp_path / "in", tmp_path / "res", corr=corr)
+        run.run_full(None, tmp_path / "in", tmp_path / "res", corr=corr)
     assert not (tmp_path / "res" / "po1_result.json").exists()
 
 
@@ -777,7 +783,7 @@ _FULL = {(2, 100): (2, 2), (2, 200): (2, 2), (2, 300): (2, 2), (3, 200): (2, 1)}
 def test_run_full_on_fake_tree(tmp_path, fake, corr):
     _tree(tmp_path / "in", _FULL)
     res = tmp_path / "res"
-    out = run.run_full([2, 3], tmp_path / "in", res, corr=corr, plv_path=tmp_path / "missing.mat")
+    out = run.run_full(None, tmp_path / "in", res, corr=corr, plv_path=tmp_path / "missing.mat")
     j = json.loads(out.read_text())
     assert out == res / "po1_result.json"
     assert {"decision", "sensitivity", "report_only", "hashes"} <= set(j)
@@ -813,7 +819,7 @@ def test_run_full_records_excluded_cines(tmp_path, fake, corr, monkeypatch):
     _tree(tmp_path / "in", {(2, 100): (1, 1), (2, 200): (1, 1), (2, 300): (1, 1)})
     flat = lambda path: _toy(flat=True)  # noqa: E731
     monkeypatch.setattr(run, "LOADER", flat)
-    j = json.loads(run.run_full([2], tmp_path / "in", tmp_path / "res", corr=corr,
+    j = json.loads(run.run_full(None, tmp_path / "in", tmp_path / "res", corr=corr,
                                 plv_path=tmp_path / "x.mat").read_text())
     assert len(j["excluded"]) == 3 and j["excluded"][0]["status"] == "no SOI"
     assert j["n_cines"] == {"ok": 0, "excluded": 3, "total": 3}
@@ -825,7 +831,7 @@ def test_decide_gets_primary_only(tmp_path, fake, corr, monkeypatch):
     orig_d, orig_v = run.mt.decide, run.mt.a2_vs_nunes
     monkeypatch.setattr(run.mt, "decide", lambda r: seen.setdefault("decide", set(r)) and orig_d(r))
     monkeypatch.setattr(run.mt, "a2_vs_nunes", lambda r: seen.setdefault("vs", set(r)) and orig_v(r))
-    run.run_full([2, 3], tmp_path / "in", tmp_path / "res", corr=corr, plv_path=tmp_path / "x.mat")
+    run.run_full(None, tmp_path / "in", tmp_path / "res", corr=corr, plv_path=tmp_path / "x.mat")
     assert seen["decide"] == _PRIMARY_KEYS and seen["vs"] == _PRIMARY_KEYS
 
 
@@ -952,23 +958,28 @@ def test_provenance_tracks_code_and_model(corr, monkeypatch):
 def test_full_refuses_without_case2_or_primary_conditions(tmp_path, fake, corr):
     _tree(tmp_path / "in", {(3, 200): (1, 1), (2, 100): (1, 1), (2, 200): (1, 1)})
     res = tmp_path / "res"
-    with pytest.raises(ValueError, match="case 2"):
+    with pytest.raises(ValueError, match="all cases"):
         run.run_full([3], tmp_path / "in", res, corr=corr)
     with pytest.raises(ValueError, match="primary"):  # case 2 has no 300 bar cines
-        run.run_full([2, 3], tmp_path / "in", res, corr=corr)
+        run.run_full(None, tmp_path / "in", res, corr=corr)
     assert not (res / "po1_result.json").exists() and fake == []
 
 
 def test_full_refuses_existing_result_unless_overwrite(tmp_path, fake, corr):
     _tree(tmp_path / "in", {(2, 100): (1, 1), (2, 200): (1, 1), (2, 300): (1, 1)})
     res = tmp_path / "res"
-    out = run.run_full([2], tmp_path / "in", res, corr=corr, plv_path=tmp_path / "x.mat")
+    out = run.run_full(None, tmp_path / "in", res, corr=corr, plv_path=tmp_path / "x.mat")
     out.write_text("{\"marker\": 1}")
     with pytest.raises(FileExistsError, match="overwrite"):
-        run.run_full([2], tmp_path / "in", res, corr=corr, plv_path=tmp_path / "x.mat")
+        run.run_full(None, tmp_path / "in", res, corr=corr, plv_path=tmp_path / "x.mat")
     assert json.loads(out.read_text()) == {"marker": 1}
-    run.run_full([2], tmp_path / "in", res, corr=corr, plv_path=tmp_path / "x.mat", overwrite=True)
+    run.run_full(None, tmp_path / "in", res, corr=corr, plv_path=tmp_path / "x.mat", overwrite=True)
     assert "decision" in json.loads(out.read_text())
+    # I4: the old result is moved aside under a UTC timestamp, never deleted
+    moved = [p for p in res.glob("po1_result.*.json")]
+    assert len(moved) == 1 and json.loads(moved[0].read_text()) == {"marker": 1}
+    assert re.fullmatch(r"po1_result\.\d{8}T\d{6}Z(-\d+)?\.json", moved[0].name)
+    assert not list(res.glob("*.tmp"))  # M3: no temporary file left behind
 
 
 def test_report_only_errors_do_not_block_decision(tmp_path, fake, corr, monkeypatch):
@@ -979,9 +990,340 @@ def test_report_only_errors_do_not_block_decision(tmp_path, fake, corr, monkeypa
 
     monkeypatch.setattr(run, "pressure_ratio", boom)
     monkeypatch.setattr(run, "make_figures", boom)
-    j = json.loads(run.run_full([2], tmp_path / "in", tmp_path / "res", corr=corr,
+    j = json.loads(run.run_full(None, tmp_path / "in", tmp_path / "res", corr=corr,
                                 plv_path=tmp_path / "x.mat").read_text())
     assert j["decision"]["verdict"] == "indeterminate" and "hashes" in j
     assert j["report_only"]["s1_pressure_ratio"] == {"error": "RuntimeError: boom"}
     assert j["figures"] == {"error": "RuntimeError: boom"}
     assert j["report_only"]["tau_gt1_share"]  # other items still computed
+
+
+# ---------------------------------------------------------------- final-review fix wave
+# I1: negative-tau diagnostic in the per-cine pass
+def test_neg_sum_counts_negative_tau_of_lit_pixels(corr):
+    stack, nos, sat = _toy()
+    stack[12:, 0, 0] = 1100.0  # brighter than I0: tau = -ln(1.1) < 0
+    stack[12:, 0, 1] = 0.0  # I <= 0: NaN, not counted
+    r = cp.process_cine("x", 12.0, corr, loader=lambda p: (stack, nos, sat))
+    assert r["status"] == "ok" and r["neg_sum"].shape == (30,)
+    np.testing.assert_allclose(r["neg_sum"][15], np.log(1.1), rtol=1e-4)  # raw tau units, before any model
+    np.testing.assert_allclose(r["neg_sum"][:10], 0.0, atol=1e-9)
+    assert (r["neg_sum"] >= 0).all()
+
+
+def _cond_neg(neg, n_views=10, n_rep=5):
+    d = _cond({"none": 0.10, "a2": 0.05})
+    for cs in d.values():
+        for c in cs:
+            c["neg_sum"] = np.where(np.arange(_N) >= _SOI, neg, 0.0)
+            c["M_le1"] = {k: v * 0.5 for k, v in c["M_all"].items()}
+    return d
+
+
+def test_clamp_bias_fraction_and_a2_sym():
+    from sprayod.nunes.ratio import nunes_ratio
+    d = _cond_neg(neg=20.0)
+    out = run.clamp_bias({(2, 200): d}, {200: _W_US})
+    c = out["case2_200bar"]
+    assert "report-only" in c["label"] and "not part of the decision" in c["label"]
+    R = nunes_ratio(2.3, 4.8, 11.35)
+    assert c["R_base"] == pytest.approx(R)
+    frac = 20.0 * PIXEL_AREA_MM2 / 100.0  # none mass after background = 100
+    assert c["neg_frac"]["raw"]["W1"] == pytest.approx(frac, rel=1e-6)
+    assert c["neg_frac"]["raw"]["W2"] == pytest.approx(frac, rel=1e-6)
+    assert c["neg_frac"]["bg_subtracted"]["W1"] == pytest.approx(frac, rel=1e-6)  # neg is 0 before SOI
+    # a2_sym = a2 - neg / R: a constant offset shrinks the mean, so the view CV of a2_sym grows
+    a2, sym = c["models"]["a2"], c["models"]["a2_sym"]
+    off = 20.0 * PIXEL_AREA_MM2 / R
+    assert sym["p1"]["S1"] == pytest.approx(0.05 * 100.0 / (100.0 - off), rel=1e-6)
+    assert a2["p1"]["S1"] == pytest.approx(0.05, rel=1e-6)
+    assert {"determinate", "pass", "reason"} <= set(sym["judge_p1"]) and "judge_p2" in sym
+    assert "G" in sym["p2"] and "S1" in c["models"]["none"]["p1"]
+
+
+def test_clamp_bias_does_not_touch_the_unknown_model_guard():
+    d = _cond_neg(neg=1.0)
+    with pytest.raises(ValueError):
+        mt.p1(d, "a2_sym")
+    run.clamp_bias({(2, 200): d}, {200: _W_US})  # works without metrics knowing "a2_sym"
+    assert all("a2_sym" not in c["M_all"] for cs in d.values() for c in cs)  # input not modified
+
+
+def test_le1_report_only_uses_m_le1():
+    d = _cond_neg(neg=0.0)
+    out = run.le1_items({(2, 200): d}, {200: _W_US})
+    c = out["case2_200bar"]
+    assert "report-only" in c["label"]
+    assert set(c["p1"]) == {"none", "nunes", "a2"} and set(c["p2"]) == {"none", "nunes", "a2"}
+    # M_le1 = M_all / 2 here and the background is subtracted per cine: same CVs as M_all
+    assert c["p1"]["none"]["S1"] == pytest.approx(0.10, rel=1e-6)
+    assert c["judge_p1"] == {"determinate": True, "pass": True, "reason": ""}
+    for cs in d.values():
+        for c_ in cs:
+            c_["M_le1"]["none"] = c_["M_all"]["none"] * 0.0 + 3.0  # le1 none mass flat: S1 = nan or 0
+    assert run.le1_items({(2, 200): d}, {200: _W_US})["case2_200bar"]["p1"]["none"]["S1"] != pytest.approx(0.10)
+
+
+# I2: unreadable cines and header preflight
+def test_unreadable_cine_saved_with_status(tmp_path, fake, corr, monkeypatch):
+    _tree(tmp_path / "in", {(2, 200): (1, 3)})
+    refs = run.discover(tmp_path / "in")
+    bad = {refs[0].path.name: OSError("disk read error"),
+           refs[1].path.name: ValueError("x.cine: not a readable Phantom cine file (truncated file?)")}
+
+    def loader(path):
+        if path.name in bad:
+            raise bad[path.name]
+        return _toy()
+
+    monkeypatch.setattr(run, "LOADER", loader)
+    res = tmp_path / "res"
+    assert run.process_missing(refs, res, corr, log=lambda *_: None) == (3, 0)
+    s0 = cp.load_pass(run.npz_path(res, refs[0]))["status"]
+    s1 = cp.load_pass(run.npz_path(res, refs[1]))["status"]
+    assert s0.startswith("unreadable: ") and "disk read error" in s0
+    assert s1.startswith("unreadable: ") and "truncated" in s1
+    assert cp.load_pass(run.npz_path(res, refs[2]))["status"] == "ok"
+    logs = []
+    assert run.process_missing(refs, res, corr, log=logs.append) == (2, 1)  # unreadable ones retried on resume
+    assert sum("trying again" in x for x in logs) == 2
+    data, excl = run.load_conditions(refs, res, prov=run.provenance(corr))
+    assert len(excl) == 2 and all(e["status"].startswith("unreadable") for e in excl)
+    monkeypatch.setattr(run, "LOADER", lambda p: _toy())  # the read error was transient
+    assert run.process_missing(refs, res, corr, log=lambda *_: None) == (2, 1)
+    assert run.load_conditions(refs, res)[1] == []
+
+
+def test_other_loader_errors_still_raise(tmp_path, fake, corr, monkeypatch):
+    _tree(tmp_path / "in", {(2, 200): (1, 1)})
+
+    def loader(path):
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(run, "LOADER", loader)
+    with pytest.raises(RuntimeError, match="bug"):
+        run.process_missing(run.discover(tmp_path / "in"), tmp_path / "res", corr)
+
+
+def test_preflight_records_anomalies(tmp_path, monkeypatch):
+    _tree(tmp_path, {(2, 200): (1, 4)})
+    refs = run.discover(tmp_path)
+    hdr = {r.path.name: dict(_HDR) for r in refs}
+    hdr[refs[1].path.name]["first_image_no"] = -3
+    hdr[refs[2].path.name]["image_count"] = 25
+
+    def header(p):
+        if p.name == refs[3].path.name:
+            raise ValueError("x: not a readable Phantom cine file (no cine file header)")
+        return hdr[p.name]
+
+    monkeypatch.setattr(run, "HEADER", header)
+    pf = run.preflight(refs)
+    issues = {a["cine"]: a["issue"] for a in pf["anomalies"]}
+    assert set(issues) == {refs[1].path.name, refs[2].path.name, refs[3].path.name}
+    assert "first_image_no" in issues[refs[1].path.name]
+    assert "image_count" in issues[refs[2].path.name]
+    assert "header unreadable" in issues[refs[3].path.name]
+    assert pf["n_cines"] == 4 and pf["n_read"] == 3
+    assert pf["distinct"]["image_count"] == {"30": 2, "25": 1}
+
+    def boom(p):
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(run, "HEADER", boom)
+    with pytest.raises(RuntimeError):
+        run.preflight(refs)
+
+
+def test_run_full_writes_preflight_and_does_not_abort(tmp_path, fake, corr, monkeypatch):
+    _tree(tmp_path / "in", {(2, 100): (1, 1), (2, 200): (1, 1), (2, 300): (1, 1)})
+    monkeypatch.setattr(run, "HEADER", lambda p: {**_HDR, "first_image_no": -2})
+    j = json.loads(run.run_full(None, tmp_path / "in", tmp_path / "res", corr=corr,
+                                plv_path=tmp_path / "x.mat").read_text())
+    assert len(j["preflight"]["anomalies"]) == 3 and "decision" in j
+
+
+# I3: traceability
+def test_check_clean_tree(monkeypatch):
+    import subprocess
+
+    def fake_run(out):
+        return lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
+
+    seen = {}
+
+    def spy(cmd, **kw):
+        seen["cmd"] = cmd
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(run.subprocess, "run", spy)
+    run.check_clean_tree()
+    assert seen["cmd"][:3] == ["git", "status", "--porcelain"]
+    assert "training/po1_mass" in seen["cmd"] and "src/sprayod" in seen["cmd"]
+    monkeypatch.setattr(run.subprocess, "run", fake_run(" M training/po1_mass/run.py\n"))
+    with pytest.raises(ValueError, match="uncommitted"):
+        run.check_clean_tree()
+
+    def no_git(cmd, **kw):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(run.subprocess, "run", no_git)
+    with pytest.raises(ValueError, match="git"):
+        run.check_clean_tree()
+
+
+def test_run_full_refuses_dirty_tree_before_any_work(tmp_path, fake, corr, monkeypatch):
+    _tree(tmp_path / "in", {(2, 100): (1, 1), (2, 200): (1, 1), (2, 300): (1, 1)})
+
+    def dirty():
+        raise ValueError("uncommitted changes")
+
+    monkeypatch.setattr(run, "check_clean_tree", dirty)
+    with pytest.raises(ValueError, match="uncommitted"):
+        run.run_full(None, tmp_path / "in", tmp_path / "res", corr=corr)
+    assert fake == [] and not (tmp_path / "res" / "po1_result.json").exists()
+
+
+def test_run_full_refuses_when_sources_change_during_the_run(tmp_path, fake, corr, monkeypatch):
+    _tree(tmp_path / "in", {(2, 100): (1, 1), (2, 200): (1, 1), (2, 300): (1, 1)})
+    calls = {"n": 0}
+    orig = run.get_hashes
+
+    def drifting(c):
+        calls["n"] += 1
+        h = orig(c)
+        return {**h, "sprayod_head": h["sprayod_head"] + ("x" if calls["n"] > 1 else "")}
+
+    monkeypatch.setattr(run, "get_hashes", drifting)
+    with pytest.raises(ValueError, match="changed during the run"):
+        run.run_full(None, tmp_path / "in", tmp_path / "res", corr=corr, plv_path=tmp_path / "x.mat")
+    assert not (tmp_path / "res" / "po1_result.json").exists()
+
+
+def test_hashes_record_sources_and_model_files(corr):
+    import hashlib
+    from pathlib import Path
+    h = run.get_hashes(corr)
+    files = h["files"]
+    pkg = Path(run.__file__).resolve().parent
+    for f in pkg.glob("*.py"):
+        assert f"training/po1_mass/{f.name}" in files
+    assert any(k.endswith("sprayod/engine.py") for k in files)
+    assert any(k.endswith("sprayod/nunes/ratio.py") for k in files)
+    card = [k for k in files if k.endswith("model_card.json")]
+    assert len(card) == 1 and files[card[0]] == corr.card_sha256  # model files: raw bytes
+    assert any(k.endswith(".npz") and v == corr.model_sha256 for k, v in files.items())
+    want = hashlib.sha256((pkg / "run.py").read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    assert files["training/po1_mass/run.py"] == want
+    assert "CRLF" in h["normalisation"]
+
+
+def test_text_hash_normalises_crlf():
+    assert run.text_sha256(b"a\r\nb\r\n") == run.text_sha256(b"a\nb\n")
+    assert run.text_sha256(b"a\nb") != run.text_sha256(b"a\nc")
+
+
+def test_code_sha256_uses_lf_bytes(tmp_path):
+    for sub, eol in (("lf", b"\n"), ("crlf", b"\r\n")):
+        (tmp_path / sub).mkdir()
+        for f in run._CODE_FILES:
+            (tmp_path / sub / f).write_bytes(eol.join([b"x = 1", f.encode(), b""]))
+    assert run.code_sha256(tmp_path / "lf") == run.code_sha256(tmp_path / "crlf")
+    (tmp_path / "lf" / run._CODE_FILES[0]).write_bytes(b"x = 2\n")
+    assert run.code_sha256(tmp_path / "lf") != run.code_sha256(tmp_path / "crlf")
+
+
+# I4: full needs all cases
+def test_full_refuses_partial_cases(tmp_path, fake, corr):
+    _tree(tmp_path / "in", {(2, 100): (1, 1), (2, 200): (1, 1), (2, 300): (1, 1)})
+    for cases in ([2], [1, 2, 3, 4], [2, 3]):
+        with pytest.raises(ValueError, match="all cases"):
+            run.run_full(cases, tmp_path / "in", tmp_path / "res", corr=corr)
+    assert fake == []
+    run.run_full([5, 4, 3, 2, 1], tmp_path / "in", tmp_path / "res", corr=corr, plv_path=tmp_path / "x.mat")
+    assert run.main(["--stage", "full", "--cases", "2"]) == 2  # refused before any discovery or git check
+
+
+# M1: widths before any cine
+def test_widths_checked_before_processing(tmp_path, fake, corr, monkeypatch):
+    _tree(tmp_path / "in", {(2, 100): (1, 1), (2, 200): (1, 1), (2, 300): (1, 1)})
+
+    def no_e(p):
+        raise FileNotFoundError("E: missing")
+
+    monkeypatch.setattr(run.roi417, "width_for", no_e)
+    with pytest.raises(FileNotFoundError):
+        run.run_full(None, tmp_path / "in", tmp_path / "res", corr=corr)
+    assert fake == []
+
+
+# M2: non-finite a2 / nunes
+def test_judge_nonfinite_a2_is_indeterminate():
+    for bad in (np.nan, np.inf):
+        assert mt.judge_p1(_p1r(0.5), _p1r(bad)) == {"determinate": False, "pass": None,
+                                                    "reason": "a2 value not finite"}
+        assert mt.judge_p2(_p2r(0.5), _p2r(bad)) == {"determinate": False, "pass": None,
+                                                    "reason": "a2 value not finite"}
+
+
+def test_a2_vs_nunes_skips_nonfinite_nunes():
+    r = {(2, 100): _res(0.10, 0.05, 0.10, 0.0, s1nu=0.09, gnu=0.08),
+         (2, 200): _res(0.10, 0.05, 0.10, 0.0, s1nu=np.nan, gnu=np.nan),
+         (2, 300): _res(0.10, 0.05, 0.10, 0.0, s1nu=0.09, gnu=0.08)}
+    o = mt.a2_vs_nunes(r)
+    assert o["n_det_p1"] == 3 and o["n_comparable_p1"] == 2 and o["s1_smaller"] == 2
+    assert o["n_comparable_p2"] == 2 and o["g_smaller"] == 2 and o["majority"] is True
+    assert o["nunes_not_finite"] == {"p1": 1, "p2": 1}
+
+
+# M3: atomic JSON write
+def test_write_json_atomic(tmp_path, monkeypatch):
+    out = tmp_path / "po1_result.json"
+    out.write_text("{\"old\": 1}")
+    run.write_json_atomic(out, {"a": np.float32(1.5)})
+    assert json.loads(out.read_text()) == {"a": 1.5} and not list(tmp_path.glob("*.tmp"))
+
+    def bad_replace(a, b):
+        raise OSError("replace failed")
+
+    monkeypatch.setattr(run.os, "replace", bad_replace)
+    with pytest.raises(OSError):
+        run.write_json_atomic(out, {"a": 2})
+    assert json.loads(out.read_text()) == {"a": 1.5}  # the old file is intact
+
+
+# end-to-end: 10 views x 5 repeats, determinate verdict
+def _e2e_loader(path):
+    """View-dependent blob width (P1 signal), darker blob after EOI (P2 rise), 1 % pixel noise."""
+    m = run._NAME.match(path.name)
+    case, p, deg, rep = (int(x) for x in m.groups())
+    rng = np.random.default_rng(1000 * p + 10 * deg + rep)
+    n = 30
+    stack = np.full((n, 32, 32), 1000.0, np.float32)
+    w = 6 + deg // 10  # 6..15 columns
+    stack[10:, 10:18, 8: 8 + w] = 500.0
+    stack[20:, 10:18, 8: 8 + w] = 420.0  # EOI_rel = 6 (300 us), W2 = [7, 19]: the mass rises inside W2
+    stack *= (1.0 + 0.01 * rng.standard_normal(stack.shape)).astype(np.float32)
+    return stack, np.arange(-5, n - 5), SAT
+
+
+@pytest.mark.slow
+def test_e2e_ten_views_five_repeats(tmp_path, fake, corr, monkeypatch):
+    monkeypatch.setattr(run, "LOADER", _e2e_loader)
+    _tree(tmp_path / "in", {(2, 100): (10, 5), (2, 200): (10, 5), (2, 300): (10, 5)})
+    out = run.run_full(None, tmp_path / "in", tmp_path / "res", corr=corr, plv_path=tmp_path / "x.mat",
+                       log=lambda *_: None)
+    j = json.loads(out.read_text())
+    d = j["decision"]
+    assert d["verdict"] in ("pass", "fail"), d
+    assert d["n_det_p1"] >= 2 and d["n_det_p2"] >= 2
+    assert {"decision", "sensitivity", "preflight", "hashes"} <= set(j)
+    ro = j["report_only"]
+    assert {"clamp_bias", "le1"} <= set(ro)
+    for c in ("case2_100bar", "case2_200bar", "case2_300bar"):
+        cb = ro["clamp_bias"][c]
+        assert "error" not in cb and cb["neg_frac"]["raw"]["W1"] > 0
+        assert {"none", "a2", "a2_sym"} == set(cb["models"])
+        assert "judge_p1" in ro["le1"][c]
+    print("E2E", d["verdict"], d["n_det_p1"], d["n_det_p2"],
+          {c: (v["judge_p1"], v["judge_p2"]) for c, v in d["conditions"].items()})

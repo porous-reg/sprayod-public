@@ -178,10 +178,15 @@ def _bad(*rs):
     return None
 
 
+_NOT_FINITE = {"determinate": False, "pass": None, "reason": "a2 value not finite"}
+
+
 def judge_p1(none_res, a2_res) -> dict:
     why = _bad(none_res, a2_res)
     if why:
         return {"determinate": False, "pass": None, "reason": why}
+    if not np.isfinite(a2_res["S1"]):
+        return dict(_NOT_FINITE)
     s, n1 = none_res["S1"], none_res["N1"]
     if not np.isfinite(n1):
         return {"determinate": False, "pass": None, "reason": "N1 not computable"}
@@ -198,6 +203,8 @@ def judge_p2(none_res, a2_res) -> dict:
     why = _bad(none_res, a2_res)
     if why:
         return {"determinate": False, "pass": None, "reason": why}
+    if not np.isfinite(a2_res["G"]):
+        return dict(_NOT_FINITE)
     g, n2 = none_res["G"], none_res["n2"]
     if not g >= G_MIN:
         return {"determinate": False, "pass": None, "reason": f"G_none < {G_MIN}"}
@@ -224,12 +231,20 @@ def decide(results_by_cond) -> dict:
 
 
 def a2_vs_nunes(results_by_cond) -> dict:
-    """Report-only: determinate primary conditions where a2 beats Nunes (S1 and G smaller)."""
+    """Report-only: determinate primary conditions where a2 beats Nunes (S1 and G smaller).
+
+    A determinate condition whose Nunes value is not finite is not comparable: it is counted in
+    ``nunes_not_finite`` and left out of the counts and of the majority.
+    """
     d = decide(results_by_cond)
     det1 = [c for c, j in d["p1"].items() if j["determinate"]]
     det2 = [c for c, j in d["p2"].items() if j["determinate"]]
-    n1 = sum(results_by_cond[c]["p1"]["a2"]["S1"] < results_by_cond[c]["p1"]["nunes"]["S1"] for c in det1)
-    n2 = sum(results_by_cond[c]["p2"]["a2"]["G"] < results_by_cond[c]["p2"]["nunes"]["G"] for c in det2)
-    majority = bool(det1 and det2 and n1 > len(det1) / 2 and n2 > len(det2) / 2)
-    return {"s1_smaller": int(n1), "n_det_p1": len(det1), "g_smaller": int(n2),
-            "n_det_p2": len(det2), "majority": majority}
+    cmp1 = [c for c in det1 if np.isfinite(results_by_cond[c]["p1"]["nunes"]["S1"])]
+    cmp2 = [c for c in det2 if np.isfinite(results_by_cond[c]["p2"]["nunes"]["G"])]
+    n1 = sum(results_by_cond[c]["p1"]["a2"]["S1"] < results_by_cond[c]["p1"]["nunes"]["S1"] for c in cmp1)
+    n2 = sum(results_by_cond[c]["p2"]["a2"]["G"] < results_by_cond[c]["p2"]["nunes"]["G"] for c in cmp2)
+    majority = bool(cmp1 and cmp2 and n1 > len(cmp1) / 2 and n2 > len(cmp2) / 2)
+    return {"s1_smaller": int(n1), "n_det_p1": len(det1), "n_comparable_p1": len(cmp1),
+            "g_smaller": int(n2), "n_det_p2": len(det2), "n_comparable_p2": len(cmp2),
+            "nunes_not_finite": {"p1": len(det1) - len(cmp1), "p2": len(det2) - len(cmp2)},
+            "majority": majority}

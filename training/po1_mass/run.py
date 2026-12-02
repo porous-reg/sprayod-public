@@ -1,11 +1,14 @@
 """PO1 mass validation: run module (cine pass, pre-registered decision, report-only items, figures).
 
     python -m training.po1_mass.run --stage dev  [--limit N]        # case 3, uncorrected tau only
-    python -m training.po1_mass.run --stage full [--cases 1 2 ...]  # all cines, resumable
+    python -m training.po1_mass.run --stage full [--overwrite]      # all cases 1-5, resumable
 
 ``dev`` prints none-only numbers for case 3 and writes nothing (spec section 8).
-``full`` checks free RAM, processes every cine without a ``cines/*.npz`` (one cine in memory at a
-time), then writes ``po1_result.json`` and the figures under ``training/results/po1_mass/``.
+``full`` refuses other --cases than 1-5, a dirty git tree (training/po1_mass, src/sprayod) or a missing
+git, reads every cine header (preflight, recorded), checks free RAM, processes every cine without a
+``cines/*.npz`` (one cine in memory at a time; unreadable cines get an "unreadable: ..." status), then
+writes ``po1_result.json`` (atomic; --overwrite moves the old one to po1_result.<UTC>.json) and the
+figures under ``training/results/po1_mass/``.
 Spec: docs/preregistration/ (redacted copy) (sections 4-6).
 """
 from __future__ import annotations
@@ -20,7 +23,8 @@ import re
 import subprocess
 import sys
 import time
-from collections import namedtuple
+from collections import Counter, namedtuple
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -28,8 +32,10 @@ import scipy.io as sio
 
 from training.g3_mass.run import free_gb
 
-from . import (CINE_ROOT, DT_S, PRIMARY, RESULTS_DIR, SMD_UM, SPEC_COMMIT, VIEWS, cine_pass as cp,
-               metrics as mt, roi417)
+from sprayod.nunes.ratio import nunes_ratio
+
+from . import (CINE_ROOT, DT_S, HA_DEG, N_EQ, PIXEL_AREA_MM2, PRIMARY, RESULTS_DIR, SMD_UM, SPEC_COMMIT,
+               VIEWS, cine_pass as cp, metrics as mt, roi417)
 from .frames import (band_mask, drift_scale, eoi_frame, exit_frame, i0_image, lit_mask, soi_frame,
                      tau_stack, trigger_excluded)
 
@@ -46,6 +52,11 @@ OUT_OF_DOMAIN = ("ha-2.5",)
 SENS_SHIFTS = (-1, 1)
 SENS_EXIT = (0.0025, 0.01)
 LOADER = cp._load_real  # replaced in tests; looked up at call time
+HEADER = cp.cine_info  # header-only read for the preflight; replaced in tests
+LOADER_ERRORS = (OSError, ValueError)  # I/O errors and sprayod.io.cine format errors (it raises ValueError)
+REPO_ROOT = Path(__file__).resolve().parents[2]
+GIT_PATHS = ("training/po1_mass", "src/sprayod")
+REPORT_ONLY_LABEL = "report-only; not part of the decision"
 
 CineRef = namedtuple("CineRef", "case pressure view rep path")
 _NAME = re.compile(r"case(\d+)_(\d+)bar_DEG(\d{3})\((\d+)\)\.cine$")
@@ -62,13 +73,22 @@ class StaleCache(RuntimeError):
 _CODE_FILES = ("cine_pass.py", "frames.py", "__init__.py")
 
 
-def code_sha256() -> str:
+def _lf(data: bytes) -> bytes:
+    """CRLF -> LF, so that a Windows checkout (core.autocrlf) and a Linux one hash the same."""
+    return data.replace(b"\r\n", b"\n")
+
+
+def text_sha256(data: bytes) -> str:
+    return hashlib.sha256(_lf(data)).hexdigest()
+
+
+def code_sha256(here=None) -> str:
     """Hash of the sources that decide the per-cine numbers (not git HEAD: unrelated commits keep the cache)."""
     h = hashlib.sha256()
-    here = Path(__file__).resolve().parent
+    here = Path(__file__).resolve().parent if here is None else Path(here)
     for f in _CODE_FILES:
         h.update(f.encode())
-        h.update((here / f).read_bytes())
+        h.update(_lf((here / f).read_bytes()))
     return h.hexdigest()
 
 
@@ -84,6 +104,14 @@ def _stored_provenance(path):
             return str(z["provenance"]) if "provenance" in z.files else None
     except Exception:  # unreadable or partial file: treat as stale
         return None
+
+
+def _stored_status(path) -> str:
+    try:
+        with np.load(path, allow_pickle=False) as z:
+            return str(z["status"]) if "status" in z.files else ""
+    except Exception:
+        return ""
 
 
 # ---------------------------------------------------------------- discovery and the per-cine pass
@@ -106,6 +134,31 @@ def npz_path(results_dir, ref: CineRef) -> Path:
     return Path(results_dir) / "cines" / f"case{ref.case}_{ref.pressure}bar_DEG{ref.view:03d}_{ref.rep}.npz"
 
 
+def preflight(refs) -> dict:
+    """Header-only check of every cine (no frames). Anomalies are recorded, never fatal: the frame
+    rules already exclude such cines with a status."""
+    rows, anomalies = [], []
+    for ref in refs:
+        try:
+            h = HEADER(ref.path)
+        except LOADER_ERRORS as e:
+            anomalies.append({"cine": ref.path.name, "issue": f"header unreadable: {type(e).__name__}: {e}"})
+            continue
+        rows.append((ref, h))
+    counts = Counter(int(h["image_count"]) for _, h in rows)
+    mode = counts.most_common(1)[0][0] if counts else None
+    for ref, h in rows:
+        if int(h["first_image_no"]) > -4:
+            anomalies.append({"cine": ref.path.name, "issue": f"first_image_no {h['first_image_no']} > -4"})
+        if int(h["image_count"]) != mode:
+            anomalies.append({"cine": ref.path.name,
+                              "issue": f"image_count {h['image_count']} != most common {mode}"})
+    distinct = {k: dict(Counter(str(h.get(k)) for _, h in rows))
+                for k in ("image_count", "first_image_no", "black_level", "white_level")}
+    return {"n_cines": len(refs), "n_read": len(rows), "image_count_mode": mode, "distinct": distinct,
+            "anomalies": anomalies, "note": "header-only; anomalies do not abort the run"}
+
+
 def process_missing(refs, results_dir, corr, min_free_gb=MIN_FREE_GB, log=print) -> tuple[int, int]:
     """Run the pass for every cine without an npz. Returns (processed, skipped). Raises LowMemory."""
     out_dir = Path(results_dir) / "cines"
@@ -116,15 +169,25 @@ def process_missing(refs, results_dir, corr, min_free_gb=MIN_FREE_GB, log=print)
     for ref in refs:
         out = npz_path(results_dir, ref)
         if out.exists():
-            if _stored_provenance(out) == prov:
+            if _stored_provenance(out) != prov:
+                log(f"{out.name}: provenance differs from the current code/model; reprocessing")
+            elif _stored_status(out).startswith("unreadable"):
+                log(f"{out.name}: was unreadable; trying again (a read error may have been transient)")
+            else:
                 skipped += 1
                 continue
-            log(f"{out.name}: provenance differs from the current code/model; reprocessing")
         free = free_gb()
         if free < min_free_gb:
             raise LowMemory(f"free RAM {free:.1f} GB < {min_free_gb:g} GB: aborting before "
                             f"{ref.path.name} ({done} cines done; re-run to resume)")
-        res = cp.process_cine(ref.path, SMD_UM[ref.pressure], corr, loader=LOADER)
+        try:
+            loaded = LOADER(ref.path)
+        except LOADER_ERRORS as e:  # unreadable file: record it and go on; other errors still raise
+            res = {"status": f"unreadable: {type(e).__name__}: {e}", "soi": -1, "n_i0": 0}
+        else:
+            box = [loaded]
+            del loaded  # process_cine pops the only reference, so it can free the stack early
+            res = cp.process_cine(ref.path, SMD_UM[ref.pressure], corr, loader=lambda _p: box.pop())
         res["provenance"] = prov
         tmp = out.with_name(out.stem + ".part.npz")
         cp.save_pass(tmp, res)
@@ -458,6 +521,85 @@ def avg_plv_check(cines, k_frame, mat_path=PLV_MAT, loader=None) -> dict:
                           "in the file; ratio_of_sums = sum(tau_meas) / sum(avg_plv) over lit pixels"}
 
 
+def _with_mass(cond_data, fn):
+    """Shallow copy of cond_data whose ok cines carry ``M_all = fn(cine)``; the input is not modified.
+
+    Report-only models (a2_sym, the tau_meas <= 1 masses) go through the unchanged metrics under the
+    existing model keys, so metrics' unknown-model guard stays as strict as before.
+    """
+    return {v: [c if c.get("status") != "ok" else {**c, "M_all": fn(c)} for c in cs]
+            for v, cs in cond_data.items()}
+
+
+def _win_median(a, w):
+    """Median over the frames w[0]..w[1] (finite values only); None if the window is empty."""
+    if w is None or w[1] < w[0]:
+        return None
+    seg = np.asarray(a, float)[w[0]: w[1] + 1]
+    seg = seg[np.isfinite(seg)]
+    return float(np.median(seg)) if seg.size else None
+
+
+def _p12(cd, model, width_us) -> dict:
+    return {"p1": mt.p1(cd, model), "p2": mt.p2(cd, model, width_us=width_us)}
+
+
+def clamp_bias(cond_data_by_cond, widths) -> dict:
+    """I1, report-only: bias of the a2 clamp (tau_meas <= 0 -> 0; none and Nunes keep negatives).
+
+    (a) neg_frac: shot-mean of neg_sum x pixel area over the shot-mean of the background-subtracted none
+        mass, median over W1 and over W2 (windows of windows(), shift 0); ``raw`` uses neg_sum as is,
+        ``bg_subtracted`` subtracts its pre-SOI mean like every mass.
+    (b) a2_sym = M_a2 - neg_sum x area / R_base (odd extension of a2 below zero; R_base = nunes_ratio(HA,
+        N_eq, SMD)) through p1 / p2 / judge with the same windows, next to the base a2.
+    """
+    out = {}
+    for key, cd in cond_data_by_cond.items():
+        p = key[1]
+        R = float(nunes_ratio(HA_DEG, N_EQ, SMD_UM[p]))
+        w = windows(cd, widths[p])
+        none = np.nanmean(_rows(aligned_mass(cd, "none")), axis=0)
+        neg = {"raw": _arrays(cd, lambda c: np.asarray(c["neg_sum"], float) * PIXEL_AREA_MM2),
+               "bg_subtracted": _arrays(cd, lambda c: mt.background_subtract(
+                   np.asarray(c["neg_sum"], float) * PIXEL_AREA_MM2, c["soi"], c["excluded"]))}
+        frac = {}
+        for name, arrs in neg.items():
+            with np.errstate(divide="ignore", invalid="ignore"):
+                f = np.nanmean(_rows(arrs), axis=0) / none
+            frac[name] = {"W1": _win_median(f, w["W1"]), "W2": _win_median(f, w["W2"])}
+        sym = _with_mass(cd, lambda c: {
+            "none": c["M_all"]["none"],
+            "a2:base": np.asarray(c["M_all"]["a2:base"], float)
+            - np.asarray(c["neg_sum"], float) * PIXEL_AREA_MM2 / R})
+        res = {"none": _p12(cd, "none", widths[p]), "a2": _p12(cd, "a2", widths[p]),
+               "a2_sym": _p12(sym, "a2", widths[p])}  # a2_sym under the a2 key of the copy
+        models = {}
+        for m in ("none", "a2", "a2_sym"):
+            r = res[m]
+            models[m] = {"p1": r["p1"], "p2": r["p2"]}
+            if m != "none":
+                models[m]["judge_p1"] = mt.judge_p1(res["none"]["p1"], r["p1"])
+                models[m]["judge_p2"] = mt.judge_p2(res["none"]["p2"], r["p2"])
+        out[cond_name(key)] = {"label": REPORT_ONLY_LABEL, "primary": _is_primary(key), "R_base": R,
+                               "windows": w, "neg_frac": frac, "models": models,
+                               "neg_sum_units": "sum of max(-tau_meas, 0) over lit pixels x pixel area (mm^2)"}
+    return out
+
+
+def le1_items(primary_data, widths) -> dict:
+    """I5, report-only (spec 3.7 option b): p1 / p2 / judge on M_le1 (tau_meas <= 1 pixels), same windows."""
+    out = {}
+    for key, cd in primary_data.items():
+        le1 = _with_mass(cd, lambda c: c["M_le1"])
+        r = {m: _p12(le1, m, widths[key[1]]) for m in MODELS}
+        out[cond_name(key)] = {
+            "label": REPORT_ONLY_LABEL, "mass": "M_le1: pixels with tau_meas <= 1",
+            "p1": {m: r[m]["p1"] for m in MODELS}, "p2": {m: r[m]["p2"] for m in MODELS},
+            "judge_p1": mt.judge_p1(r["none"]["p1"], r["a2"]["p1"]),
+            "judge_p2": mt.judge_p2(r["none"]["p2"], r["a2"]["p2"])}
+    return out
+
+
 def _safe(fn):
     """Report-only items must never block the decision: record the error text instead."""
     try:
@@ -472,7 +614,9 @@ def report_only_items(cond_data, widths, per_cond, plv_path, loader=None) -> dic
     if "error" in wins:
         err = wins
         return {k: err for k in ("windows", "s1_pressure_ratio", "s2_shape", "tau_gt1_share", "nozzle_share",
-                                 "avg_plv_check")} | {"conditions": per_cond, "s3_absolute": "no input (fuel unknown)"}
+                                 "avg_plv_check")} | {"conditions": per_cond, "s3_absolute": "no input (fuel unknown)",
+                                                      "clamp_bias": _safe(lambda: clamp_bias(cond_data, widths)),
+                                                      "le1": _safe(lambda: le1_items(primary, widths))}
     tau = _safe(lambda: _tau_share(cond_data, wins))
     noz = _safe(lambda: _nozzle_share(cond_data, wins))
     s2 = _safe(lambda: {cond_name(k): shape_corr(cd, k[1], widths[k[1]]) for k, cd in primary.items()})
@@ -480,7 +624,8 @@ def report_only_items(cond_data, widths, per_cond, plv_path, loader=None) -> dic
     return {"conditions": per_cond, "windows": {cond_name(k): w for k, w in wins.items()},
             "s1_pressure_ratio": _safe(lambda: pressure_ratio(primary, widths)), "s2_shape": s2,
             "s3_absolute": "no input (fuel unknown)", "tau_gt1_share": tau, "nozzle_share": noz,
-            "avg_plv_check": plv}
+            "avg_plv_check": plv, "clamp_bias": _safe(lambda: clamp_bias(cond_data, widths)),
+            "le1": _safe(lambda: le1_items(primary, widths))}
 
 
 def _tau_share(cond_data, wins):
@@ -590,15 +735,81 @@ def _save(fig, path, plt, dpi) -> str:
 
 
 # ---------------------------------------------------------------- full stage
-def get_hashes(corr) -> dict:
-    root = Path(__file__).resolve().parents[2]
+def check_clean_tree() -> None:
+    """Refuse the full run unless git works and training/po1_mass and src/sprayod have no changes."""
     try:
-        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True,
+        r = subprocess.run(["git", "status", "--porcelain", "--", *GIT_PATHS], cwd=REPO_ROOT,
+                           capture_output=True, text=True, check=True)
+    except (OSError, subprocess.CalledProcessError) as e:
+        raise ValueError(f"git is unavailable ({type(e).__name__}: {e}); the full run must name a commit") from None
+    if r.stdout.strip():
+        raise ValueError("uncommitted changes under " + " / ".join(GIT_PATHS)
+                         + "; commit them before the full run:\n" + r.stdout.rstrip())
+
+
+def _rel(p: Path) -> str:
+    p = Path(p).resolve()
+    try:
+        return p.relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        return p.as_posix()
+
+
+def source_hashes() -> dict:
+    """sha256 of the code and model files the run uses. .py files with CRLF -> LF; model files raw bytes
+    (as Corrector.model_sha256 / card_sha256)."""
+    import sprayod.engine
+    import sprayod.models
+    import sprayod.nunes.ratio
+    out = {}
+    pkg = Path(__file__).resolve().parent
+    for f in sorted(pkg.glob("*.py")):
+        out[f"training/po1_mass/{f.name}"] = text_sha256(f.read_bytes())
+    for mod in (sprayod.engine, sprayod.nunes.ratio):
+        f = Path(mod.__file__)
+        out[_rel(f)] = text_sha256(f.read_bytes())
+    mdir = Path(sprayod.models.__file__).resolve().parent
+    for f in sorted(mdir.iterdir()):
+        if f.is_file() and (f.name == "model_card.json" or f.suffix == ".npz"):
+            out[_rel(f)] = hashlib.sha256(f.read_bytes()).hexdigest()
+    return out
+
+
+def get_hashes(corr) -> dict:
+    try:
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True,
                               check=True).stdout.strip()
-    except Exception as e:  # git missing: the record says so instead of failing the run
+    except Exception as e:  # check_clean_tree() refuses the full run without git; kept for direct calls
         head = f"unavailable ({type(e).__name__})"
     return {"spec_commit": SPEC_COMMIT, "spec_change_commit": SPEC_CHANGE_COMMIT,
-            "model_sha256": corr.model_sha256, "card_sha256": corr.card_sha256, "sprayod_head": head}
+            "model_sha256": corr.model_sha256, "card_sha256": corr.card_sha256, "sprayod_head": head,
+            "files": source_hashes(),
+            "normalisation": "CRLF -> LF before hashing .py files (also in the npz code_sha256); "
+                             "model and card files: raw bytes"}
+
+
+def write_json_atomic(path, obj) -> None:
+    """Write JSON to a temporary file next to ``path``, then os.replace (no half-written result)."""
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        tmp.write_text(json.dumps(json_clean(obj), indent=2), encoding="utf-8")
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
+
+def _move_aside(out: Path) -> Path:
+    """po1_result.json -> po1_result.<UTC timestamp>.json (never deleted)."""
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    dest = out.with_name(f"{out.stem}.{stamp}{out.suffix}")
+    i = 1
+    while dest.exists():
+        dest = out.with_name(f"{out.stem}.{stamp}-{i}{out.suffix}")
+        i += 1
+    os.replace(out, dest)
+    return dest
 
 
 PRIMARY_KEYS = tuple((PRIMARY["case"], p) for p in PRIMARY["pressures"])
@@ -608,27 +819,32 @@ def run_full(cases=None, root=None, results_dir=None, corr=None, plv_path=None, 
              min_free_gb=MIN_FREE_GB, log=print, overwrite=False) -> Path:
     if limit is not None:
         raise ValueError("--limit is only allowed with --stage dev: a limited run must not write the decision")
+    cases = list(ALL_CASES if cases is None else cases)
+    if sorted(cases) != list(ALL_CASES):
+        raise ValueError(f"--stage full needs all cases {list(ALL_CASES)} (got {cases}); "
+                         "a partial run must not write the decision")
     results_dir = Path(RESULTS_DIR if results_dir is None else results_dir)
     out = results_dir / "po1_result.json"
     if out.exists() and not overwrite:
         raise FileExistsError(f"{out} already exists; pass --overwrite to replace the pre-registered result")
-    cases = list(ALL_CASES if cases is None else cases)
-    if PRIMARY["case"] not in cases:
-        raise ValueError(f"the decision needs case {PRIMARY['case']} in --cases (got {cases})")
+    check_clean_tree()
     refs = discover(root, cases=cases)
     found = {(r.case, r.pressure) for r in refs}
     missing = [k for k in PRIMARY_KEYS if k not in found]
     if missing:
         raise ValueError(f"no cines found for primary conditions {missing}; refusing to write the decision")
+    widths = {p: roi417.width_for(p) for p in sorted({r.pressure for r in refs})}  # fail fast without E:
     if corr is None:
         from sprayod.engine import Corrector
         corr = Corrector()
+    hashes = get_hashes(corr)  # at the start; compared again before the decision is written
+    pre = preflight(refs)
+    log(f"preflight: {pre['n_read']}/{pre['n_cines']} headers read, {len(pre['anomalies'])} anomalies")
     process_missing(refs, results_dir, corr, min_free_gb=min_free_gb, log=log)
     cond_data, excluded = load_conditions(refs, results_dir, prov=provenance(corr))
     missing = [k for k in PRIMARY_KEYS if k not in cond_data]
     if missing:
         raise ValueError(f"no processed cines for primary conditions {missing}; refusing to write the decision")
-    widths = {p: roi417.width_for(p) for p in sorted({k[1] for k in cond_data})}
     primary_data = {k: v for k, v in cond_data.items() if _is_primary(k)}
     other_data = {k: v for k, v in cond_data.items() if not _is_primary(k)}
 
@@ -640,15 +856,20 @@ def run_full(cases=None, root=None, results_dir=None, corr=None, plv_path=None, 
     n_by_cond = {cond_name(k): {str(v): sum(1 for c in cs if c.get("status") == "ok") for v, cs in sorted(cd.items())}
                  for k, cd in sorted(cond_data.items())}
     result = {"spec": "docs/preregistration/ (redacted copy)",
-              "hashes": get_hashes(corr), "cases": cases, "views": list(VIEWS),
+              "hashes": hashes, "cases": cases, "views": list(VIEWS),
               "widths_us": {str(p): w for p, w in widths.items()},
               "n_cines": {"ok": n_ok, "excluded": n_tot - n_ok, "total": n_tot},
-              "n_ok_by_condition_view": n_by_cond, "excluded": excluded,
+              "n_ok_by_condition_view": n_by_cond, "excluded": excluded, "preflight": pre,
               "decision": decision, "sensitivity": sens, "report_only": {"status": "pending"}}
+    check_clean_tree()
+    if get_hashes(corr) != hashes:
+        raise ValueError("code, model files or git HEAD changed during the run; refusing to write the decision")
     results_dir.mkdir(parents=True, exist_ok=True)
+    if out.exists():  # only reachable with overwrite=True
+        log(f"moved the previous result to {_move_aside(out).name}")
 
     def write():
-        out.write_text(json.dumps(json_clean(result), indent=2), encoding="utf-8")
+        write_json_atomic(out, result)
 
     write()  # decision and hashes are on disk before any report-only item can fail
     plv = PLV_MAT if plv_path is None else plv_path

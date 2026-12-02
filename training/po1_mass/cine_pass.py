@@ -6,6 +6,8 @@ provisional I0 (frames 0-2) -> SOI -> final I0 -> drift-corrected tau -> sums.
 
 Result keys (per-frame arrays have length n_frames):
   tau_sum, band_sum, nan_count, excluded, scale, image_nos
+  neg_sum: per frame, sum over lit finite pixels of max(-tau_meas, 0) in raw tau units (not x pixel
+           area), before any model. Report-only diagnostic of the a2 clamp (tau <= 0 -> 0).
   M_all, M_le1: dicts "none", "nunes:<variant>", "a2:<variant>" -> mass [mm^2 * tau]
   M_gt1_share_a2_base, nozzle_share_a2_base, flag_count_a2_base
   scalars soi, n_i0, n_lit, n_ref, status ("ok" or the reason for exclusion)
@@ -70,6 +72,15 @@ def _frame_sums(arr, mask=None):
     return out
 
 
+def _neg_sums(tau, lit):
+    """Per frame: sum over lit, finite pixels of max(-tau, 0) (NaN pixels drop out of nansum)."""
+    out = np.empty(tau.shape[0], np.float64)
+    for t in range(tau.shape[0]):
+        a = tau[t][lit]
+        out[t] = np.nansum(np.maximum(-a, 0.0), dtype=np.float64)
+    return out
+
+
 def _masses(model_tau, le1, nozzle=False):
     """(M_all, M_le1[, nozzle mass]) per frame, NaN pixels excluded."""
     n = model_tau.shape[0]
@@ -128,7 +139,7 @@ def process_cine(path, d_um: float, corr, loader=_load_real) -> dict:
     res: dict = {
         "status": "ok", "soi": soi, "n_i0": n_i0, "n_lit": int(lit.sum()), "n_ref": int(ref.sum()),
         "image_nos": nos, "excluded": excl, "scale": scale, "nan_count": nan_count,
-        "tau_sum": _frame_sums(tau), "band_sum": _frame_sums(tau, band),
+        "tau_sum": _frame_sums(tau), "band_sum": _frame_sums(tau, band), "neg_sum": _neg_sums(tau, lit),
     }
     le1 = tau <= 1.0  # NaN -> False; 1 byte/pixel
     m_all, m_le1 = {}, {}
