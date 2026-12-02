@@ -752,7 +752,7 @@ def test_resume_skips_existing(tmp_path, fake, corr):
     refs = run.discover(tmp_path / "in")
     res = tmp_path / "res"
     (res / "cines").mkdir(parents=True)
-    np.savez(run.npz_path(res, refs[0]), status=np.array("no SOI"))
+    np.savez(run.npz_path(res, refs[0]), status=np.array("no SOI"), provenance=np.array(run.provenance(corr)))
     done, skipped = run.process_missing(refs, res, corr)
     assert (done, skipped) == (3, 1)
     assert len(fake) == 3 and str(refs[0].path) not in fake
@@ -760,7 +760,7 @@ def test_resume_skips_existing(tmp_path, fake, corr):
 
 
 def test_free_ram_guard_aborts(tmp_path, fake, corr, monkeypatch):
-    _tree(tmp_path / "in", {(2, 200): (1, 2)})
+    _tree(tmp_path / "in", {(2, 100): (1, 1), (2, 200): (1, 2), (2, 300): (1, 1)})
     monkeypatch.setattr(run, "free_gb", lambda: 5.0)
     with pytest.raises(run.LowMemory, match="12"):
         run.process_missing(run.discover(tmp_path / "in"), tmp_path / "res", corr)
@@ -810,13 +810,13 @@ def test_run_full_on_fake_tree(tmp_path, fake, corr):
 
 
 def test_run_full_records_excluded_cines(tmp_path, fake, corr, monkeypatch):
-    _tree(tmp_path / "in", {(2, 200): (2, 1)})
+    _tree(tmp_path / "in", {(2, 100): (1, 1), (2, 200): (1, 1), (2, 300): (1, 1)})
     flat = lambda path: _toy(flat=True)  # noqa: E731
     monkeypatch.setattr(run, "LOADER", flat)
     j = json.loads(run.run_full([2], tmp_path / "in", tmp_path / "res", corr=corr,
                                 plv_path=tmp_path / "x.mat").read_text())
-    assert len(j["excluded"]) == 2 and j["excluded"][0]["status"] == "no SOI"
-    assert j["n_cines"] == {"ok": 0, "excluded": 2, "total": 2}
+    assert len(j["excluded"]) == 3 and j["excluded"][0]["status"] == "no SOI"
+    assert j["n_cines"] == {"ok": 0, "excluded": 3, "total": 3}
 
 
 def test_decide_gets_primary_only(tmp_path, fake, corr, monkeypatch):
@@ -912,3 +912,76 @@ def test_avg_plv_check(tmp_path, fake, corr):
     assert "not determinable" in out["ratio_note"]
     bad = run.avg_plv_check(cond_data[(2, 200)][0], k_frame=200, mat_path=mat)
     assert bad["status"].startswith("not determinable")
+
+
+# ---------------------------------------------------------------- Task 5 fix round 1
+def test_matching_provenance_skipped_mismatch_reprocessed(tmp_path, fake, corr):
+    _tree(tmp_path / "in", {(2, 200): (1, 2)})
+    refs = run.discover(tmp_path / "in")
+    res = tmp_path / "res"
+    assert run.process_missing(refs, res, corr) == (2, 0)
+    assert run.process_missing(refs, res, corr) == (0, 2)  # same code and model: skipped
+    with np.load(run.npz_path(res, refs[0])) as old:  # close the file: Windows cannot replace an open one
+        data = {k: old[k] for k in old.files}
+    data["provenance"] = np.array(run.provenance(corr).replace("model_sha256", "model_sha256_x"))
+    np.savez(run.npz_path(res, refs[0]), **data)  # stale: other code/model
+    logs = []
+    assert run.process_missing(refs, res, corr, log=logs.append) == (1, 1)
+    assert any("reprocessing" in x for x in logs)
+    np.savez(run.npz_path(res, refs[1]), status=np.array("ok"))  # no provenance at all
+    assert run.process_missing(refs, res, corr, log=lambda *_: None) == (1, 1)
+
+
+def test_load_conditions_refuses_stale(tmp_path, fake, corr):
+    _tree(tmp_path / "in", {(2, 200): (1, 1)})
+    refs = run.discover(tmp_path / "in")
+    run.process_missing(refs, tmp_path / "res", corr)
+    run.load_conditions(refs, tmp_path / "res", prov=run.provenance(corr))
+    with pytest.raises(run.StaleCache):
+        run.load_conditions(refs, tmp_path / "res", prov="other")
+
+
+def test_provenance_tracks_code_and_model(corr, monkeypatch):
+    p = json.loads(run.provenance(corr))
+    assert set(p) == {"spec_change_commit", "model_sha256", "card_sha256", "code_sha256"}
+    assert p["spec_change_commit"] == "6f1a136" and p["model_sha256"] == corr.model_sha256
+    monkeypatch.setattr(run, "_CODE_FILES", ("frames.py", "__init__.py"))
+    assert json.loads(run.provenance(corr))["code_sha256"] != p["code_sha256"]
+
+
+def test_full_refuses_without_case2_or_primary_conditions(tmp_path, fake, corr):
+    _tree(tmp_path / "in", {(3, 200): (1, 1), (2, 100): (1, 1), (2, 200): (1, 1)})
+    res = tmp_path / "res"
+    with pytest.raises(ValueError, match="case 2"):
+        run.run_full([3], tmp_path / "in", res, corr=corr)
+    with pytest.raises(ValueError, match="primary"):  # case 2 has no 300 bar cines
+        run.run_full([2, 3], tmp_path / "in", res, corr=corr)
+    assert not (res / "po1_result.json").exists() and fake == []
+
+
+def test_full_refuses_existing_result_unless_overwrite(tmp_path, fake, corr):
+    _tree(tmp_path / "in", {(2, 100): (1, 1), (2, 200): (1, 1), (2, 300): (1, 1)})
+    res = tmp_path / "res"
+    out = run.run_full([2], tmp_path / "in", res, corr=corr, plv_path=tmp_path / "x.mat")
+    out.write_text("{\"marker\": 1}")
+    with pytest.raises(FileExistsError, match="overwrite"):
+        run.run_full([2], tmp_path / "in", res, corr=corr, plv_path=tmp_path / "x.mat")
+    assert json.loads(out.read_text()) == {"marker": 1}
+    run.run_full([2], tmp_path / "in", res, corr=corr, plv_path=tmp_path / "x.mat", overwrite=True)
+    assert "decision" in json.loads(out.read_text())
+
+
+def test_report_only_errors_do_not_block_decision(tmp_path, fake, corr, monkeypatch):
+    _tree(tmp_path / "in", {(2, 100): (1, 1), (2, 200): (1, 1), (2, 300): (1, 1)})
+
+    def boom(*a, **k):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(run, "pressure_ratio", boom)
+    monkeypatch.setattr(run, "make_figures", boom)
+    j = json.loads(run.run_full([2], tmp_path / "in", tmp_path / "res", corr=corr,
+                                plv_path=tmp_path / "x.mat").read_text())
+    assert j["decision"]["verdict"] == "indeterminate" and "hashes" in j
+    assert j["report_only"]["s1_pressure_ratio"] == {"error": "RuntimeError: boom"}
+    assert j["figures"] == {"error": "RuntimeError: boom"}
+    assert j["report_only"]["tau_gt1_share"]  # other items still computed

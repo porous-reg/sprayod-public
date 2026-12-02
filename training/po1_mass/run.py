@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import gc
+import hashlib
 import json
 import math
 import os
@@ -54,6 +55,37 @@ class LowMemory(RuntimeError):
     pass
 
 
+class StaleCache(RuntimeError):
+    pass
+
+
+_CODE_FILES = ("cine_pass.py", "frames.py", "__init__.py")
+
+
+def code_sha256() -> str:
+    """Hash of the sources that decide the per-cine numbers (not git HEAD: unrelated commits keep the cache)."""
+    h = hashlib.sha256()
+    here = Path(__file__).resolve().parent
+    for f in _CODE_FILES:
+        h.update(f.encode())
+        h.update((here / f).read_bytes())
+    return h.hexdigest()
+
+
+def provenance(corr) -> str:
+    """JSON string stored in every npz and compared on resume."""
+    return json.dumps({"spec_change_commit": SPEC_CHANGE_COMMIT, "model_sha256": corr.model_sha256,
+                       "card_sha256": corr.card_sha256, "code_sha256": code_sha256()}, sort_keys=True)
+
+
+def _stored_provenance(path):
+    try:
+        with np.load(path, allow_pickle=False) as z:
+            return str(z["provenance"]) if "provenance" in z.files else None
+    except Exception:  # unreadable or partial file: treat as stale
+        return None
+
+
 # ---------------------------------------------------------------- discovery and the per-cine pass
 def discover(root=None, cases=None) -> list[CineRef]:
     """CINE_ROOT/case{N}/{P}bar/case{N}_{P}bar_DEG{xxx}({r}).cine, sorted by (case, pressure, view, rep)."""
@@ -80,16 +112,20 @@ def process_missing(refs, results_dir, corr, min_free_gb=MIN_FREE_GB, log=print)
     out_dir.mkdir(parents=True, exist_ok=True)
     done = skipped = 0
     t0 = time.time()
+    prov = provenance(corr)
     for ref in refs:
         out = npz_path(results_dir, ref)
         if out.exists():
-            skipped += 1
-            continue
+            if _stored_provenance(out) == prov:
+                skipped += 1
+                continue
+            log(f"{out.name}: provenance differs from the current code/model; reprocessing")
         free = free_gb()
         if free < min_free_gb:
             raise LowMemory(f"free RAM {free:.1f} GB < {min_free_gb:g} GB: aborting before "
                             f"{ref.path.name} ({done} cines done; re-run to resume)")
         res = cp.process_cine(ref.path, SMD_UM[ref.pressure], corr, loader=LOADER)
+        res["provenance"] = prov
         tmp = out.with_name(out.stem + ".part.npz")
         cp.save_pass(tmp, res)
         os.replace(tmp, out)
@@ -100,8 +136,11 @@ def process_missing(refs, results_dir, corr, min_free_gb=MIN_FREE_GB, log=print)
     return done, skipped
 
 
-def load_conditions(refs, results_dir):
-    """({(case, pressure): {view: [cine dict]}}, excluded list). Cines without an npz are absent."""
+def load_conditions(refs, results_dir, prov=None):
+    """({(case, pressure): {view: [cine dict]}}, excluded list). Cines without an npz are absent.
+
+    With ``prov`` (see provenance()) an npz made by other code or another model raises StaleCache.
+    """
     data: dict = {}
     excluded = []
     for ref in refs:
@@ -109,6 +148,8 @@ def load_conditions(refs, results_dir):
         if not p.exists():
             continue
         c = cp.load_pass(p)
+        if prov is not None and c.get("provenance") != prov:
+            raise StaleCache(f"{p.name} was made by different code or model; re-run to reprocess it")
         c["_ref"] = ref
         data.setdefault((ref.case, ref.pressure), {}).setdefault(ref.view, []).append(c)
         if c.get("status") != "ok":
@@ -417,10 +458,33 @@ def avg_plv_check(cines, k_frame, mat_path=PLV_MAT, loader=None) -> dict:
                           "in the file; ratio_of_sums = sum(tau_meas) / sum(avg_plv) over lit pixels"}
 
 
+def _safe(fn):
+    """Report-only items must never block the decision: record the error text instead."""
+    try:
+        return fn()
+    except Exception as e:
+        return {"error": f"{type(e).__name__}: {e}"}
+
+
 def report_only_items(cond_data, widths, per_cond, plv_path, loader=None) -> dict:
     primary = {k: v for k, v in cond_data.items() if _is_primary(k)}
-    wins = {k: windows(cd, widths[k[1]]) for k, cd in cond_data.items()}
-    tau, noz = {}, {}
+    wins = _safe(lambda: {k: windows(cd, widths[k[1]]) for k, cd in cond_data.items()})
+    if "error" in wins:
+        err = wins
+        return {k: err for k in ("windows", "s1_pressure_ratio", "s2_shape", "tau_gt1_share", "nozzle_share",
+                                 "avg_plv_check")} | {"conditions": per_cond, "s3_absolute": "no input (fuel unknown)"}
+    tau = _safe(lambda: _tau_share(cond_data, wins))
+    noz = _safe(lambda: _nozzle_share(cond_data, wins))
+    s2 = _safe(lambda: {cond_name(k): shape_corr(cd, k[1], widths[k[1]]) for k, cd in primary.items()})
+    plv = _safe(lambda: _plv(cond_data, wins, plv_path, loader))
+    return {"conditions": per_cond, "windows": {cond_name(k): w for k, w in wins.items()},
+            "s1_pressure_ratio": _safe(lambda: pressure_ratio(primary, widths)), "s2_shape": s2,
+            "s3_absolute": "no input (fuel unknown)", "tau_gt1_share": tau, "nozzle_share": noz,
+            "avg_plv_check": plv}
+
+
+def _tau_share(cond_data, wins):
+    tau = {}
     for k, cd in cond_data.items():
         w1 = wins[k]["W1"]
         a = _arrays(cd, lambda c: c["M_gt1_share_a2_base"])
@@ -429,9 +493,19 @@ def report_only_items(cond_data, widths, per_cond, plv_path, loader=None) -> dic
             tau[cond_name(k)] = {"share": share, "flag_gt_50pct": bool(share is not None and share > GT1_FLAG),
                                  "note": "large contribution from outside the trusted range"
                                  if share is not None and share > GT1_FLAG else ""}
+    return tau
+
+
+def _nozzle_share(cond_data, wins):
+    noz = {}
+    for k, cd in cond_data.items():
+        w1 = wins[k]["W1"]
         nz = _arrays(cd, lambda c: c["nozzle_share_a2_base"])
         noz[cond_name(k)] = {str(v): _w1_mean(np.nanmean(arr, axis=0), w1) for v, arr in sorted(nz.items())}
-    s2 = {cond_name(k): shape_corr(cd, k[1], widths[k[1]]) for k, cd in primary.items()}
+    return noz
+
+
+def _plv(cond_data, wins, plv_path, loader):
     plv = {"status": "not determinable: no case 2 / 200 bar / DEG000 data"}
     key = (PRIMARY["case"], 200)
     if key in cond_data and 0 in cond_data[key]:
@@ -441,10 +515,7 @@ def report_only_items(cond_data, widths, per_cond, plv_path, loader=None) -> dic
         else:
             plv = avg_plv_check(cond_data[key][0], int(round((w1[0] + w1[1]) / 2)), plv_path, loader)
             plv["w1"] = list(w1)
-    return {"conditions": per_cond, "windows": {cond_name(k): w for k, w in wins.items()},
-            "s1_pressure_ratio": pressure_ratio(primary, widths), "s2_shape": s2,
-            "s3_absolute": "no input (fuel unknown)", "tau_gt1_share": tau, "nozzle_share": noz,
-            "avg_plv_check": plv}
+    return plv
 
 
 def _is_primary(key) -> bool:
@@ -530,18 +601,33 @@ def get_hashes(corr) -> dict:
             "model_sha256": corr.model_sha256, "card_sha256": corr.card_sha256, "sprayod_head": head}
 
 
+PRIMARY_KEYS = tuple((PRIMARY["case"], p) for p in PRIMARY["pressures"])
+
+
 def run_full(cases=None, root=None, results_dir=None, corr=None, plv_path=None, limit=None,
-             min_free_gb=MIN_FREE_GB, log=print) -> Path:
+             min_free_gb=MIN_FREE_GB, log=print, overwrite=False) -> Path:
     if limit is not None:
         raise ValueError("--limit is only allowed with --stage dev: a limited run must not write the decision")
     results_dir = Path(RESULTS_DIR if results_dir is None else results_dir)
+    out = results_dir / "po1_result.json"
+    if out.exists() and not overwrite:
+        raise FileExistsError(f"{out} already exists; pass --overwrite to replace the pre-registered result")
     cases = list(ALL_CASES if cases is None else cases)
+    if PRIMARY["case"] not in cases:
+        raise ValueError(f"the decision needs case {PRIMARY['case']} in --cases (got {cases})")
+    refs = discover(root, cases=cases)
+    found = {(r.case, r.pressure) for r in refs}
+    missing = [k for k in PRIMARY_KEYS if k not in found]
+    if missing:
+        raise ValueError(f"no cines found for primary conditions {missing}; refusing to write the decision")
     if corr is None:
         from sprayod.engine import Corrector
         corr = Corrector()
-    refs = discover(root, cases=cases)
     process_missing(refs, results_dir, corr, min_free_gb=min_free_gb, log=log)
-    cond_data, excluded = load_conditions(refs, results_dir)
+    cond_data, excluded = load_conditions(refs, results_dir, prov=provenance(corr))
+    missing = [k for k in PRIMARY_KEYS if k not in cond_data]
+    if missing:
+        raise ValueError(f"no processed cines for primary conditions {missing}; refusing to write the decision")
     widths = {p: roi417.width_for(p) for p in sorted({k[1] for k in cond_data})}
     primary_data = {k: v for k, v in cond_data.items() if _is_primary(k)}
     other_data = {k: v for k, v in cond_data.items() if not _is_primary(k)}
@@ -549,16 +635,8 @@ def run_full(cases=None, root=None, results_dir=None, corr=None, plv_path=None, 
     res = evaluate(primary_data, widths)
     decision = _decision_block(res, res)  # decide() and a2_vs_nunes() see the primary conditions only
     sens = sensitivity(primary_data, widths, decision["verdict"])
-    per_cond = {}
-    for key, r in evaluate(other_data, widths).items():
-        per_cond[cond_name(key)] = {
-            "p1": r["p1"], "p2": r["p2"],
-            "judge_p1": mt.judge_p1(r["p1"]["none"], r["p1"]["a2"]),
-            "judge_p2": mt.judge_p2(r["p2"]["none"], r["p2"]["a2"])}
-    report = report_only_items(cond_data, widths, per_cond, PLV_MAT if plv_path is None else plv_path)
-    n_ok = sum(1 for cines in (c for cd in cond_data.values() for c in cd.values()) for c in cines
-               if c.get("status") == "ok")
-    n_tot = sum(len(c) for cd in cond_data.values() for c in cd.values())
+    n_ok = sum(1 for cd in cond_data.values() for cs in cd.values() for c in cs if c.get("status") == "ok")
+    n_tot = sum(len(cs) for cd in cond_data.values() for cs in cd.values())
     n_by_cond = {cond_name(k): {str(v): sum(1 for c in cs if c.get("status") == "ok") for v, cs in sorted(cd.items())}
                  for k, cd in sorted(cond_data.items())}
     result = {"spec": "docs/preregistration/ (redacted copy)",
@@ -566,12 +644,28 @@ def run_full(cases=None, root=None, results_dir=None, corr=None, plv_path=None, 
               "widths_us": {str(p): w for p, w in widths.items()},
               "n_cines": {"ok": n_ok, "excluded": n_tot - n_ok, "total": n_tot},
               "n_ok_by_condition_view": n_by_cond, "excluded": excluded,
-              "decision": decision, "sensitivity": sens, "report_only": report}
+              "decision": decision, "sensitivity": sens, "report_only": {"status": "pending"}}
     results_dir.mkdir(parents=True, exist_ok=True)
-    figs = make_figures(primary_data, widths, results_dir / "figures")
-    result["figures"] = [Path(f).name for f in figs]
-    out = results_dir / "po1_result.json"
-    out.write_text(json.dumps(json_clean(result), indent=2), encoding="utf-8")
+
+    def write():
+        out.write_text(json.dumps(json_clean(result), indent=2), encoding="utf-8")
+
+    write()  # decision and hashes are on disk before any report-only item can fail
+    plv = PLV_MAT if plv_path is None else plv_path
+
+    def per_cond_items():
+        per_cond = {}
+        for key, r in evaluate(other_data, widths).items():
+            per_cond[cond_name(key)] = {
+                "p1": r["p1"], "p2": r["p2"],
+                "judge_p1": mt.judge_p1(r["p1"]["none"], r["p1"]["a2"]),
+                "judge_p2": mt.judge_p2(r["p2"]["none"], r["p2"]["a2"])}
+        return per_cond
+
+    result["report_only"] = report_only_items(cond_data, widths, _safe(per_cond_items), plv)
+    figs = _safe(lambda: [Path(f).name for f in make_figures(primary_data, widths, results_dir / "figures")])
+    result["figures"] = figs
+    write()
     log(f"verdict={decision['verdict']}  wrote {out}")
     return out
 
@@ -581,6 +675,7 @@ def main(argv=None) -> int:
     ap.add_argument("--stage", choices=("dev", "full"), required=True)
     ap.add_argument("--cases", type=int, nargs="+", default=None)
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--overwrite", action="store_true", help="replace an existing po1_result.json")
     a = ap.parse_args(argv)
     try:
         if a.stage == "dev":
@@ -588,8 +683,8 @@ def main(argv=None) -> int:
                 print("dev stage uses case 3 only; --cases ignored")
             run_dev(limit=a.limit)
         else:
-            run_full(a.cases, limit=a.limit)
-    except LowMemory as e:
+            run_full(a.cases, limit=a.limit, overwrite=a.overwrite)
+    except (LowMemory, StaleCache, FileExistsError, ValueError) as e:
         print(f"ABORT: {e}")
         return 2
     return 0
