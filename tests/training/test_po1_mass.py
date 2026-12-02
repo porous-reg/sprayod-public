@@ -61,26 +61,54 @@ def test_width_for_200_300_use_folders(monkeypatch):
     assert roi417.width_for(300) == 750.0
 
 
-# ---- Task 2: frame rules ----
+# ---- Task 2: frame rules (amended 2026-12-02) ----
 from training.po1_mass import frames as fr  # noqa: E402
 
-
-def test_soi_step():
-    assert fr.soi_frame([1, 1.01, 0.99, 1, 5, 6]) == 4
+NOS = np.arange(-4, 12)  # image numbers of a toy cine: frames 0-3 pre-trigger (-4..-1), frame 4 = image 0
 
 
-def test_soi_none_raises():
-    with pytest.raises(ValueError, match="no SOI"):
-        fr.soi_frame([1, 1.01, 0.99, 1, 1.0, 1.01])
+def test_trigger_excluded():
+    ex = fr.trigger_excluded(np.array([-3, -2, -1, 0, 1, 2]))
+    assert ex.tolist() == [False, False, True, True, True, False]
 
 
-def test_i0_needs_three():
-    stack = np.stack([np.full((2, 2), float(i), np.float32) for i in range(8)])
-    with pytest.raises(ValueError, match="fewer than 3 I0 frames"):
-        fr.i0_image(stack, 4)
-    i0 = fr.i0_image(stack, 5)
-    assert i0.shape == (2, 2)
-    assert np.allclose(i0, 1.0)  # mean of frames 0-2
+def test_lit_mask_threshold():
+    i0 = np.full((10, 10), 1000.0)
+    i0[0, 0] = 299.0   # below 0.3 * P99
+    i0[0, 1] = 301.0   # above
+    i0[0, 2] = 0.0
+    m = fr.lit_mask(i0)
+    assert m.dtype == bool and not m[0, 0] and m[0, 1] and not m[0, 2] and m[5, 5]
+
+
+def _gain_stack(n=20):
+    rng = np.random.default_rng(0)
+    i0 = (1000 + 200 * rng.random((16, 16))).astype(np.float32)
+    g = np.linspace(0.96, 1.04, n)
+    st = i0[None] * g[:, None, None].astype(np.float32)
+    st[5:15, 4:8, 4:8] *= 0.5  # absorbing blob in half of the frames
+    return st.astype(np.float32), i0, g
+
+
+def test_drift_scale_recovers_global_gain():
+    st, i0, g = _gain_stack()
+    scale, ref = fr.drift_scale(st, i0, np.ones(i0.shape, bool), np.ones(len(st), bool))
+    assert np.allclose(scale, g, atol=1e-3)
+    assert not ref[4:8, 4:8].any() and ref[10:, 10:].all()
+
+
+def test_drift_scale_no_ref_raises():
+    rng = np.random.default_rng(1)
+    i0 = np.full((16, 16), 1000.0, np.float32)
+    st = (i0[None] * np.where(rng.random((20, 16, 16)) < 0.3, 0.3, 1.0)).astype(np.float32)
+    with pytest.raises(ValueError, match="no reference pixels"):
+        fr.drift_scale(st, i0, np.ones(i0.shape, bool), np.ones(20, bool))
+
+
+def test_tau_scale_applied():
+    i0 = np.full((2, 2), 100.0, np.float32)
+    tau, n_nan = fr.tau_stack(np.full((1, 2, 2), 110.0, np.float32), i0, sat=1e9, scale=np.array([1.1]))
+    assert n_nan == 0 and np.allclose(tau, 0.0, atol=1e-6)
 
 
 def test_tau_nan_count():
@@ -93,30 +121,90 @@ def test_tau_nan_count():
     assert np.isnan(tau[0, 0, 1]) and np.isnan(tau[0, 1, 1])
 
 
-def test_tau_nan_when_i0_nonpositive():
-    tau, n_nan = fr.tau_stack(np.full((1, 1, 2), 10.0, np.float32), np.array([[0.0, 10.0]], np.float32), sat=1e9)
-    assert n_nan == 1 and np.isnan(tau[0, 0, 0]) and tau[0, 0, 1] == pytest.approx(0.0)
+def test_tau_unlit_nan_not_counted():
+    lit = np.array([[True, False], [True, True]])
+    tau, n_nan = fr.tau_stack(np.full((1, 2, 2), 10.0, np.float32), np.full((2, 2), 10.0, np.float32), 1e9, lit=lit)
+    assert n_nan == 0 and np.isnan(tau[0, 0, 1]) and tau[0, 0, 0] == pytest.approx(0.0)
+
+
+def _totals(spike=None, rise_at=8, rise=10.0):
+    t = np.zeros(len(NOS))
+    t[1], t[2] = 0.01, -0.01
+    t[rise_at:] = rise
+    if spike is not None:
+        t[spike[0]] = spike[1]
+    return t
+
+
+def test_soi_step():
+    assert fr.soi_frame(_totals(), NOS) == 8
+
+
+def test_soi_skips_trigger_frames():
+    # frame 4 is image no 0: the spike there (and at frames 3, 5) is ignored
+    assert fr.soi_frame(_totals(spike=(4, 100.0)), NOS) == 8
+
+
+def test_soi_floor():
+    t = _totals(rise_at=10, rise=10.0)
+    t[6:10] = 0.1  # 1 % of the max: below the 2 % floor, ignored
+    assert fr.soi_frame(t, NOS) == 10
+
+
+def test_soi_none_raises():
+    with pytest.raises(ValueError, match="no SOI"):
+        fr.soi_frame(np.zeros(len(NOS)), NOS)
+
+
+def test_soi_needs_pretrigger_base():
+    with pytest.raises(ValueError, match="no pre-trigger base"):
+        fr.soi_frame(_totals(), np.arange(-2, 14))
+
+
+def test_i0_skips_excluded():
+    stack = np.stack([np.full((2, 2), float(i), np.float32) for i in range(10)])
+    ex = np.zeros(10, bool)
+    ex[2] = True
+    assert np.allclose(fr.i0_image(stack, 8, ex), np.mean([0, 1, 3, 4, 5]))  # frames 0..5 minus 2
+
+
+def test_i0_needs_three():
+    stack = np.stack([np.full((2, 2), float(i), np.float32) for i in range(8)])
+    ex = np.zeros(8, bool)
+    with pytest.raises(ValueError, match="fewer than 3 I0 frames"):
+        fr.i0_image(stack, 4, ex)
+    assert np.allclose(fr.i0_image(stack, 5, ex), 1.0)  # frames 0-2
+    ex[1] = True
+    with pytest.raises(ValueError, match="fewer than 3 I0 frames"):
+        fr.i0_image(stack, 5, ex)
 
 
 def test_eoi():
     assert fr.eoi_frame(10, 500) == 19
 
 
+def test_band_mask_inside_lit_and_excludes_top():
+    lit = np.zeros((200, 100), bool)
+    lit[10:190, 10:90] = True
+    b = fr.band_mask(lit)
+    assert b.dtype == bool and not (b & ~lit).any()
+    assert not b[:64].any()
+    assert b[100, 10] and b[100, 89] and b[189, 50]  # edge pixels of the lit region
+    assert not b[100, 50]  # interior
+
+
+def test_exit_band():
+    totals = np.array([0.0, 10, 10, 10, 10, 10])
+    band = np.array([0.0, 0.0, 0.0, 0.1, 0.0, 0.0])  # ratio 0.01 at frame 3
+    assert fr.exit_frame(band, totals, soi=1) == 3
+    assert fr.exit_frame(band, totals, soi=4) == 6
+    assert fr.exit_frame(band, totals, soi=1, thr=0.02) == 6
+
+
+def test_exit_mass_floor_after_peak():
+    totals = np.array([0.0, 5, 10, 8, 6, 0.1, 0.1])  # floor 0.2
+    assert fr.exit_frame(np.zeros(7), totals, soi=0) == 5  # frame 0 is below the floor but before the peak
+
+
 def test_exit_none_reached():
-    assert fr.exit_frame([0, 0, 0], [1.0, 1.0, 1.0]) == 3
-
-
-def test_exit_threshold():
-    border = [0.0, 0.004, 0.006, 0.5]
-    total = [1.0, 1.0, 1.0, 1.0]
-    assert fr.exit_frame(border, total) == 2
-    assert fr.exit_frame(border, total, start=3) == 3
-    assert fr.exit_frame(border, total, thr=0.7) == 4
-
-
-def test_border_mask_excludes_top():
-    m = fr.border_mask((20, 30), band=5)
-    assert m.dtype == bool and m.shape == (20, 30)
-    assert not m[:5, 5:-5].any()  # no top band: the top is the nozzle side
-    assert m[:, :5].all() and m[:, -5:].all() and m[-5:].all()
-    assert not m[:-5, 5:-5].any()
+    assert fr.exit_frame(np.zeros(4), np.full(4, 10.0), soi=0) == 4
