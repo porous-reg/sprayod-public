@@ -3,7 +3,10 @@ import numpy as np
 import pytest
 
 from training.data import FEATURES, load_dataset
-from training.nunes.compare import evaluate, nunes_ratios
+from training.nunes.compare import LUT_NPZ, evaluate, nunes_ratios
+
+needs_lut_table = pytest.mark.skipif(not LUT_NPZ.exists(),
+                                     reason="git-ignored training/results/lut_v1_eval_table.npz is missing")
 
 COLS = ["diffuser_half_angle_deg", "f_stop", "droplet_diameter_um", "omega_c_deg", "g", "h", "ratio"]
 
@@ -33,6 +36,7 @@ def test_ratios_small_subset_all_illuminations():
         nunes_ratios(cond, "disc")
 
 
+@needs_lut_table
 def test_evaluate_dry_run():
     r = evaluate(dry_run=True, max_conditions=6)
     assert set(r) >= {"holdout", "all_conditions", "low_od_consistency", "invalid_ratio_count",
@@ -48,6 +52,7 @@ def test_evaluate_dry_run():
         assert set(ho["nunes"][ill]["by_half_angle_true_od_le2"]) <= set(ho["nunes"][ill]["by_half_angle"])
 
 
+@needs_lut_table
 def test_drop_conditions_and_excl_blocks():
     from training.nunes.compare import ANOMALOUS_CONDITIONS, drop_conditions
     df = load_dataset()

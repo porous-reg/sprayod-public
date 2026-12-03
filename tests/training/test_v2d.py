@@ -10,6 +10,10 @@ from training.v2d import record as rec
 from training.v2d import sample as v2d
 
 
+needs_v2_runs = pytest.mark.skipif(not v2d.V2_RUNS.exists(),
+                                   reason="git-ignored training/results/v2/v2_runs.json is missing")
+
+
 def _rows(path):
     with open(path, newline="", encoding="utf-8") as fh:
         return list(csv.DictReader(fh))
@@ -20,6 +24,7 @@ def _far_from(r, old):
                or abs(r["diameter_um"] - d) / d >= v2.D_GAP_REL for h, f, d in old)
 
 
+@needs_v2_runs
 def test_design_distinct_from_all_sets():
     rows = v2d.design()
     assert len(rows) == 24 and rows[0]["cond"] == "D01" and rows[-1]["cond"] == "D24"
@@ -33,6 +38,7 @@ def test_design_distinct_from_all_sets():
                                  for x in _rows(src)]) for r in rows)
 
 
+@needs_v2_runs
 def test_inside_domain_and_grid():
     for r in v2d.design():
         assert 0 <= r["half_angle_deg"] <= 30 and 1 <= r["f_stop"] <= 8 and 2.5 <= r["diameter_um"] <= 21.5
@@ -43,6 +49,7 @@ def test_inside_domain_and_grid():
         assert r["name_range1"] == f"VAL2D_HA{r['half_angle_deg']:.1f}_f{r['f_stop']}_D{r['diameter_um']}um_Range1"
 
 
+@needs_v2_runs
 def test_design_deterministic_and_csv():
     assert v2d.design() == v2d.design()
     on_disk = _rows(v2d.OUT)

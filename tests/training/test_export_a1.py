@@ -12,7 +12,12 @@ pytestmark = pytest.mark.slow
 @pytest.fixture(scope="module")
 def out_dir(tmp_path_factory):
     d = tmp_path_factory.mktemp("a1_models")
-    main(["--out-models", str(d)])
+    try:
+        main(["--out-models", str(d)])
+    except FileNotFoundError as e:
+        if "inputs missing" in str(e):
+            pytest.skip(f"git-ignored export inputs are missing: {e}")
+        raise
     return d
 
 

@@ -37,6 +37,7 @@ def test_refuses_v2c_path(tmp_path):
     p.write_text("[]", encoding="utf-8")
     with pytest.raises(ValueError):
         sel.score_selection(V1, runs_v2=p)
+    _need_runs()  # the next call also loads the git-ignored default V2 runs file
     with pytest.raises(ValueError):
         sel.score_selection(V1, runs_v2b=ROOT / "training" / "results" / "v2c" / "v2c_runs.json")
 
@@ -58,6 +59,7 @@ def test_refuses_v2d_path(tmp_path):
     p.write_text("[]", encoding="utf-8")
     with pytest.raises(ValueError, match="V2d"):
         sel.score_selection(V1, runs_v2=p)
+    _need_runs()  # the next call also loads the git-ignored default V2 runs file
     with pytest.raises(ValueError, match="V2d"):
         sel.score_selection(V1, runs_v2b=ROOT / "training" / "results" / "v2d" / "v2d_runs.json")
 

@@ -790,6 +790,8 @@ def test_run_full_on_fake_tree(tmp_path, fake, corr):
     h = j["hashes"]
     assert h["spec_commit"] == "b8db9e4" and h["spec_change_commit"] == "6f1a136"
     assert h["model_sha256"] == corr.model_sha256 and h["card_sha256"] == corr.card_sha256
+    if h["sprayod_head"].startswith("unavailable"):
+        pytest.skip("not inside a git work tree: the run cannot record its commit")
     assert len(h["sprayod_head"]) == 40
     assert j["decision"]["verdict"] == "indeterminate"  # 2 views only
     assert set(j["decision"]["conditions"]) == {"case2_100bar", "case2_200bar", "case2_300bar"}

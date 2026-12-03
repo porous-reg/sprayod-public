@@ -2,6 +2,7 @@ import csv
 import json
 
 import numpy as np
+import pytest
 
 from training.v2 import design as v2
 from training.v2b import design as v2b
@@ -51,6 +52,8 @@ def test_names_and_lens():
 
 
 def test_criteria_preregistered():
+    if not (v2b.ROOT / "training/results/v2/v2_eval.json").exists():
+        pytest.skip("git-ignored training/results/v2/v2_eval.json is missing")
     c = json.loads(v2b.CRITERIA.read_text(encoding="utf-8"))
     v2_thr = json.loads((v2b.ROOT / "training/results/v2/v2_eval.json").read_text(encoding="utf-8"))["threshold"]
     assert c["primary_rmse_max"] == 0.13185121558963528 == v2_thr

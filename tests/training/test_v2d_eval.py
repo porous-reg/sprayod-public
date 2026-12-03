@@ -1,5 +1,6 @@
 """V2d evaluation script tests; synthetic runs only (V2b runs relabelled), never real V2d data."""
 import json
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -78,6 +79,12 @@ def test_bootstrap_deterministic():
     assert ev.bootstrap_diff(e, e * 1.2, c, 100) == ev.bootstrap_diff(e, e * 1.2, c, 100)
 
 
+def _has_commit(c: str) -> bool:
+    r = subprocess.run(["git", "cat-file", "-e", f"{c}^{{commit}}"], cwd=ROOT, capture_output=True)
+    return r.returncode == 0
+
+
+@pytest.mark.skipif(not _has_commit("90662e0"), reason="git history with commit 90662e0 is not available")
 def test_materialise_s1_sha(tmp_path):
     d = ev.materialise_s1(tmp_path / "s1")
     assert ev._sha(d / "lut.npz") == ev.S1_LUT_SHA and (d / "model_card.json").is_file()
