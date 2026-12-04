@@ -1,0 +1,36 @@
+{
+  "set": "V2d",
+  "spec": "docs/superpowers/specs/2026-11-20-a2-mlp-addendum.md section 3",
+  "written_before_runs": true,
+  "date": "2026-11-20",
+  "seed": 20261120,
+  "n_conditions": 24,
+  "n_simulations": 48,
+  "ranges": [1, 2],
+  "domain": {"half_angle_deg": [0, 30], "f_stop": [1, 8], "diameter_um": [2.5, 21.5], "diameter_sampling": "log-uniform"},
+  "design": "LHS as V2/V2b/V2c (training/v2d/sample.py); distinct (V2b gaps: HA 1.0 deg, F 0.1, d 4 %) from grid, V2, V2b, V2c and AL (al_batch1-3.csv) conditions",
+  "names": "VAL2D_HA{ha:.1f}_f{f}_D{d}um_Range{1,2}",
+  "extraction_primary": "measured_od_roi1mm",
+  "extraction_secondary": "measured_od (60 % ROI), reported",
+  "methods": [
+    {"id": "a", "name": "shipped MLP", "engine": "a2_mlp", "ref": "shipped at evaluation time"},
+    {"id": "b", "name": "post-AL ET table", "ref": "git ac565e1 src/sprayod/models"},
+    {"id": "c", "name": "S1 ET table", "ref": "git 90662e0 src/sprayod/models"},
+    {"id": "d", "name": "v1 model", "ref": "tests/data/v1_model"},
+    {"id": "e", "name": "physics only", "ref": "tau_meas/R + a1.assemble_curve"}
+  ],
+  "each_method_scored_once": true,
+  "primary_metric": "overall RMSE",
+  "reported_metrics": [
+    "RMSE by tau_true bin",
+    "RMSE by tau_meas bin",
+    "relative RMSE (tau_true >= 1)",
+    "bias",
+    "by range",
+    "per condition"
+  ],
+  "sota_rule": "SOTA claim = (a) has the lowest overall RMSE AND the paired condition-bootstrap 95 % CI of RMSE(a) - RMSE(best other) is below 0. Otherwise report 'not SOTA' with the numbers.",
+  "bootstrap": {"n": 2000, "unit": "condition (24 conditions resampled)", "ci": 0.95, "seed": 20261120, "paired": true},
+  "no_tuning_after_v2d_seen": true,
+  "sealed": ["V2c", "G data"]
+}

@@ -1,0 +1,6067 @@
+{
+ "engine": "a2_mlp",
+ "r_method": "nunes_pyramid_tan",
+ "theta_max_rad": 0.6847192040022829,
+ "trusted_tau_meas_max": 1.0,
+ "trusted_range_source": "V2d (training/v2d/protocol.json, protocol commit 2759bdc; shipped a2_mlp model d954f90; 48 fresh simulation runs, 384 points, 1 mm ROI; docs/results/2026-11-20-v2d-sota.md): by the V2c tau_meas bin rule (highest contiguous measured-OD bin from 0 with RMSE <= 0.1319) the ceiling is tau_meas <= 1. a2_mlp RMSE by true-OD bin 0-1 0.047, 1-2 0.059, 2-4 0.073, 4-6 0.190, 6-8 0.216; overall RMSE 0.160 (60 % ROI 0.134), the lowest of the 5 methods, but the verdict is not SOTA under the frozen paired-bootstrap rule (95 % CI includes 0). Earlier, for other models: V2c (training/v2c/criteria.json; 48 fresh simulation runs, 1 mm ROI): highest contiguous measured-OD bin from 0 with S1 (shipped table) RMSE <= 0.1319; bins 0-1 0.077, 1-2 0.163, 2-4 0.172, 4-6 0.264, 6-8 no points; overall RMSE 0.154 (fail). Same ceiling as V2b (A1: 0.055, 0.156, 0.207, 0.290, 0.472). The table was refit after active learning (CSV + V2 + V2b + 144 AL runs, 16192 rows); the trusted range is re-scored at Gate 2.",
+ "origin_rule": "if c(0) > 0: line c(m_c)*tau/m_c on [0, m_c), m_c = first tau > 0 with c >= 0.5; c(tau<0) = 0; isotonic; clip [0, 8]",
+ "features": [
+  "diffuser_half_angle_deg",
+  "f_stop",
+  "droplet_diameter_um",
+  "measured_od"
+ ],
+ "feature_ranges": {
+  "diffuser_half_angle_deg": [
+   0,
+   30
+  ],
+  "f_stop": [
+   1,
+   8
+  ],
+  "droplet_diameter_um": [
+   2.5,
+   21.5
+  ],
+  "measured_od": [
+   0,
+   7.8568
+  ]
+ },
+ "support": [
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 1,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 5.691
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 1,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 5.4524
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 1,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 5.3626
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 1,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.7403
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 1,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.8481
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 1,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.3393
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 1,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.2795
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 1,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.3009
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.3629
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.1439
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.0267
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 5.4133
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 5.4303
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.8208
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.6478
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.6276
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 2,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.7974
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 2,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.6001
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 2,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.4775
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 2,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 5.8922
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 2,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 5.8718
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 2,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 5.2427
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 2,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.9774
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 2,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.8967
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.0879
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.9052
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.7977
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.2509
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.2164
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 5.5915
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 5.2757
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 5.1434
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 3,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.2696
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 3,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.1156
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 3,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.0377
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 3,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.5297
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 3,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.4895
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 3,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 5.885
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 3,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 5.546
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 3,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 5.3669
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.435
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.2998
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.2172
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.7632
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.7207
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.1326
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 5.778
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 5.5774
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 4,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.5344
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 4,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.4305
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 4,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.3616
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 4,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.951
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 4,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.902
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 4,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.3237
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 4,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 5.982
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 4,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 5.765
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.641
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.5484
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.4691
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.0792
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.0515
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.5069
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.1606
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 5.9383
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.679
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.5846
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.5538
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.2115
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.1579
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.6657
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.3296
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.097
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.7353
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.6647
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.5958
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.3037
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.2706
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.7925
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.4723
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.233
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 6,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.7547
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 6,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.6779
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 6,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.6796
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 6,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.3936
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 6,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.3424
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 6,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.9096
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 6,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.6023
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 6,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.3619
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.811
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.7481
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.6951
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.4591
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.4293
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.0094
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.7033
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.4816
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 7,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.8427
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 7,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.7532
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 7,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.7356
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 7,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.5267
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 7,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.4689
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 7,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.0986
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 7,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.8131
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 7,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.5782
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.8443
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.8021
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.7551
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.5657
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.5473
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.1841
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.903
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.6723
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 8,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.8568
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 8,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.8129
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 8,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.8013
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 8,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.6256
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 8,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.5669
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 8,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 7.254
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 8,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.9929
+  },
+  {
+   "diffuser_half_angle_deg": 0,
+   "f_stop": 8,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 6.7646
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 1,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.6495
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 1,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4512
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 1,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4741
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 1,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.9565
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 1,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.1463
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 1,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8185
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 1,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8354
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 1,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.893
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.6566
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4286
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4415
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.9182
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.1054
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.7837
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.821
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8778
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 2,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.6272
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 2,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4168
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 2,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4244
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 2,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.9119
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 2,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.1032
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 2,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.7809
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 2,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8148
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 2,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8582
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.6291
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4266
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.423
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8919
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.1123
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.7864
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.786
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8622
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 3,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.6428
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 3,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4129
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 3,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4294
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 3,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8885
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 3,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.1013
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 3,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.7716
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 3,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8018
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 3,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8605
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.6297
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4201
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4339
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8925
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.1071
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.7591
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.7879
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8704
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 4,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.6234
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 4,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4086
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 4,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4277
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 4,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.9013
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 4,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.0997
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 4,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.786
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 4,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8091
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 4,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8658
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.6394
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4222
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4246
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.9019
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.1295
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.7959
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.7775
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8797
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.5909
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4064
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4358
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.9067
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.1119
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.7793
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8189
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8785
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.6615
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4482
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4026
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8889
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.0964
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.7512
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8309
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8786
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 6,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.6116
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 6,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.416
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 6,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.3717
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 6,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.9111
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 6,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.1077
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 6,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.7697
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 6,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.7798
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 6,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8824
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.6356
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4456
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4081
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8817
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.1333
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.7868
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8149
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8344
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 7,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.5815
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 7,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4396
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 7,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.3808
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 7,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8873
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 7,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.0662
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 7,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.7895
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 7,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.7932
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 7,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8636
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.6189
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.3938
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4388
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.912
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.0685
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.7568
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.7816
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8407
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 8,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.6158
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 8,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.3998
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 8,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.4566
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 8,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.9085
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 8,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 4.0783
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 8,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.7869
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 8,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8227
+  },
+  {
+   "diffuser_half_angle_deg": 5,
+   "f_stop": 8,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.8772
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 1,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4437
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 1,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.3062
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 1,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4144
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 1,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0276
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 1,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1754
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 1,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.9924
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 1,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0651
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 1,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.134
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4317
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.2896
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4009
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0183
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1615
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.974
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0597
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1259
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 2,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4209
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 2,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.2928
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 2,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.3943
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 2,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0141
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 2,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.174
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 2,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.9604
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 2,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0662
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 2,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1046
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4325
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.2946
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4077
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0127
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1386
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.9707
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.053
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1123
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 3,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4202
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 3,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.286
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 3,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.3899
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 3,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0114
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 3,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1603
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 3,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.9722
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 3,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0633
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 3,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1288
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.418
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.3042
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4094
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0281
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1685
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.9795
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0712
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0999
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 4,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4267
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 4,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.2951
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 4,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4039
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 4,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0052
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 4,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1297
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 4,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.9778
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 4,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0926
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 4,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1185
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4095
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.3001
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4069
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.9979
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.129
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.9569
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0692
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1237
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4106
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.2822
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4263
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0127
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1504
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.9784
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0281
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1111
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4392
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.323
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4013
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0378
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.19
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.9855
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0412
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1227
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 6,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4007
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 6,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.3342
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 6,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.404
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 6,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0186
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 6,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1735
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 6,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.9833
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 6,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0537
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 6,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1448
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.3859
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.327
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.3765
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.034
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1444
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.9536
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.052
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1025
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 7,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.3978
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 7,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.3334
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 7,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4046
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 7,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0015
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 7,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1536
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 7,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.9832
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 7,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0195
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 7,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0855
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4214
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.2593
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.3411
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.9735
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1427
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.9824
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0775
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1221
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 8,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4483
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 8,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.3024
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 8,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.4346
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 8,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0197
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 8,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.1467
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 8,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.9829
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 8,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0723
+  },
+  {
+   "diffuser_half_angle_deg": 10,
+   "f_stop": 8,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 3.0777
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 1,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7607
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 1,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.6812
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 1,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7713
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 1,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4182
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 1,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5456
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 1,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.412
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 1,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4977
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 1,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5484
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7533
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.6648
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.764
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4172
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5293
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4001
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.488
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.534
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 2,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7473
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 2,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.6794
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 2,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7638
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 2,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.415
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 2,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5378
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 2,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.3952
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 2,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4813
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 2,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5465
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7538
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.6793
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7658
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.42
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5152
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4049
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4871
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5176
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 3,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7495
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 3,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.6632
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 3,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7711
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 3,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4367
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 3,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4977
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 3,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4008
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 3,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4793
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 3,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5444
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7513
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.6543
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7691
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4103
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.523
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.3986
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4633
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5314
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 4,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7569
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 4,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.6475
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 4,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7769
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 4,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4267
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 4,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5009
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 4,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4081
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 4,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4526
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 4,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5424
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7431
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.6465
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7289
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4445
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5382
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4195
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4946
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5314
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7581
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.6661
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7364
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4229
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4999
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.3839
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4818
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4806
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7811
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.6732
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7805
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4406
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5841
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.3965
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4781
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.496
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 6,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7388
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 6,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.6268
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 6,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7501
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 6,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4417
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 6,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5486
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 6,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4252
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 6,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4791
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 6,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4832
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.732
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7012
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.786
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.3726
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5701
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.3557
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.511
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5283
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 7,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7311
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 7,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.6772
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 7,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7737
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 7,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4361
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 7,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5377
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 7,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4546
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 7,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4785
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 7,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4843
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.6598
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.6553
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7246
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4543
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5073
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4201
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5251
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5123
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 8,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.6846
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 8,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.6971
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 8,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.7469
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 8,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4388
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 8,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5812
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 8,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.3999
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 8,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.4921
+  },
+  {
+   "diffuser_half_angle_deg": 15,
+   "f_stop": 8,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.5411
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 1,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2742
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 1,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.1989
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 1,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2822
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 1,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9719
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 1,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0608
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 1,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9519
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 1,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0418
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 1,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0788
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2681
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.1943
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2577
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.958
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0414
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9408
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0247
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0649
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 2,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2712
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 2,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.1909
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 2,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2626
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 2,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9743
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 2,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0398
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 2,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9385
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 2,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0394
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 2,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0501
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2638
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2032
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2647
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9611
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0406
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9329
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0563
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0496
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 3,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2547
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 3,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.1934
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 3,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2674
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 3,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9508
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 3,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0388
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 3,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9355
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 3,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9862
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 3,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0545
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2571
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.1778
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2546
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9949
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0439
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9407
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0024
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0696
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 4,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2714
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 4,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.1821
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 4,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2849
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 4,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9961
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 4,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0367
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 4,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9583
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 4,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0237
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 4,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0564
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.284
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2348
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2289
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9288
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0748
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9476
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0044
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0332
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2596
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.1735
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2637
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9644
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0364
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9603
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0292
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.052
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2638
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.1837
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2781
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.948
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9945
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9158
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0289
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0648
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 6,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2617
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 6,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2444
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 6,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.3101
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 6,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9898
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 6,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0147
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 6,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9191
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 6,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9984
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 6,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0647
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2979
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2084
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.3071
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.991
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0057
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8531
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0443
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0768
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 7,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2998
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 7,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2373
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 7,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.1914
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 7,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9459
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 7,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.057
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 7,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9107
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 7,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9888
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 7,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.083
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.3328
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.152
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2757
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0113
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0022
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9602
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.034
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.039
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 8,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2935
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 8,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.2373
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 8,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.1652
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 8,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8649
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 8,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9852
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 8,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.919
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 8,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0037
+  },
+  {
+   "diffuser_half_angle_deg": 20,
+   "f_stop": 8,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 2.0523
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 1,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9009
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 1,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8018
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 1,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8951
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 1,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5933
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 1,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6604
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 1,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5769
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 1,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6587
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 1,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6913
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8849
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.7968
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8724
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5865
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6657
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5576
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6515
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6857
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 2,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8804
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 2,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.7904
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 2,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8532
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 2,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.589
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 2,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6495
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 2,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5706
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 2,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6544
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 2,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6816
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8535
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.7833
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.877
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5852
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6881
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5557
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6644
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6836
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 3,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9409
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 3,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8186
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 3,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8798
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 3,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5949
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 3,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6783
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 3,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.563
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 3,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6537
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 3,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6793
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8775
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.7712
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8649
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5676
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6773
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5745
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.63
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6494
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 4,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9102
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 4,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.7914
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 4,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8371
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 4,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6125
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 4,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6464
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 4,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5467
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 4,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6337
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 4,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.7
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.898
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.748
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8822
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6185
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6841
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5246
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6149
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.637
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9061
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.7939
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9103
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.606
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6534
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5416
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.608
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.7455
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8808
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.7978
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8882
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5865
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6699
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5632
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6781
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6943
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 6,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8917
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 6,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.7475
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 6,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9247
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 6,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5532
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 6,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6635
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 6,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.524
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 6,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6803
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 6,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.7408
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.885
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.7814
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.7685
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5727
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.7463
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5939
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6433
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6834
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 7,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8632
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 7,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.7989
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 7,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8559
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 7,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6447
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 7,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.622
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 7,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6498
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 7,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6704
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 7,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6927
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.8493
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.7796
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9459
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5381
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6301
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5666
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6872
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6916
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 8,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.9445
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 8,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.7792
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 8,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.843
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 8,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5626
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 8,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6519
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 8,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5224
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 8,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6441
+  },
+  {
+   "diffuser_half_angle_deg": 25,
+   "f_stop": 8,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5732
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 1,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5738
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 1,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.4518
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 1,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5423
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 1,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2645
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 1,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3277
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 1,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2542
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 1,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3393
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 1,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.367
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5727
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.4513
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5489
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2623
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3242
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2515
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3303
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 1.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3646
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 2,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5781
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 2,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.4458
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 2,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5448
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 2,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.268
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 2,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3324
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 2,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2379
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 2,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3176
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 2,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3494
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5914
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.4687
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5583
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.243
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3261
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2279
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3708
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 2.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3727
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 3,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6038
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 3,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.4446
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 3,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5287
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 3,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3029
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 3,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3073
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 3,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.26
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 3,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3034
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 3,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3673
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6038
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.4758
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5323
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2997
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3389
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2773
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3361
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 3.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3722
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 4,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5514
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 4,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.4415
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 4,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5587
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 4,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2376
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 4,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2946
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 4,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2385
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 4,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3347
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 4,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3662
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6236
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.4389
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.4877
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2677
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3268
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2482
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3159
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 4.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3561
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5954
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.4988
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5212
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2481
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3572
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2425
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3108
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3416
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5765
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.4549
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5897
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2673
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.325
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2163
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3411
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 5.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3395
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 6,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5663
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 6,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.524
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 6,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.4954
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 6,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2529
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 6,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3477
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 6,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2838
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 6,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2815
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 6,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3585
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5529
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.4407
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5437
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.296
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3202
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2751
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.349
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 6.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2955
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 7,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.5785
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 7,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.4913
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 7,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6057
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 7,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.254
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 7,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2912
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 7,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2699
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 7,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3661
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 7,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3335
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.4879
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.4516
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.4786
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3183
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3238
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2555
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3892
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 7.5,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3284
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 8,
+   "droplet_diameter_um": 2.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.6009
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 8,
+   "droplet_diameter_um": 3.4,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.417
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 8,
+   "droplet_diameter_um": 4.623,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.4802
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 8,
+   "droplet_diameter_um": 6.287,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2894
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 8,
+   "droplet_diameter_um": 8.549,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3304
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 8,
+   "droplet_diameter_um": 11.626,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.2443
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 8,
+   "droplet_diameter_um": 15.81,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3154
+  },
+  {
+   "diffuser_half_angle_deg": 30,
+   "f_stop": 8,
+   "droplet_diameter_um": 21.5,
+   "measured_od_min": 0.0,
+   "measured_od_max": 1.3524
+  }
+ ],
+ "previous_model": {
+  "engine": "a1_resid_nunes",
+  "card_sha256": "19b9a59fbe36e421ddd813449be88576a3cd3c9f3b74cf710435ad250d41fef1",
+  "model_sha256": "5c9181ac017a87bb3653e755230ebc8f4c78a1436945d1df19b8068f0a12b8a1",
+  "table": "S1",
+  "training_rows": 16192,
+  "location": "tests/data/a1_model (= git ac565e1 src/sprayod/models)"
+ },
+ "data_sha256": "258de11b43802a8a016fc0418467b3030ef736f5701396c3bb61bf729c0e7f2a",
+ "simulation": {
+  "f_sim_mm": 135,
+  "z_sim_mm": 1230,
+  "wavelength_nm": 525,
+  "n_particle": 1.395,
+  "n_medium": 1.000298
+ },
+ "training": {
+  "rows": 16192,
+  "seed": 20260913,
+  "conditions": 960,
+  "sources": {
+   "csv": 14272,
+   "AL": 1152,
+   "V2": 384,
+   "V2b": 384
+  },
+  "frame": "training.a2.refit.merged(include_selection=True): training CSV + V2 (1 mm ROI) + V2b + 144 AL runs; V2c and G data not used"
+ },
+ "software": {
+  "python": "3.12.10",
+  "numpy": "2.2.6",
+  "pandas": "2.3.2",
+  "scikit-learn": "1.8.0",
+  "torch (training only)": "2.10.0.dev20251020+cu128"
+ },
+ "training_rows": 16192,
+ "al_batches": 3,
+ "include_selection": true,
+ "previous_card_sha256": "19b9a59fbe36e421ddd813449be88576a3cd3c9f3b74cf710435ad250d41fef1",
+ "model_file": "mlp.npz",
+ "model_sha256": "73b91862fff40e5ce2240679a9d4bdb18e0e429dba3c2abbddff6170f0764823",
+ "support_source": "support, feature_ranges and data_sha256 describe the training CSV grid only (840 conditions); they do not cover the V2, V2b or AL rows that are also in the training frame",
+ "tau_axis": {
+  "min": -0.2,
+  "max": 8.0,
+  "step": 0.02,
+  "n": 411,
+  "source": "mlp.npz key tau_axis (training.lut.TABLE_AXES_S1['tau_meas'])"
+ },
+ "mlp": {
+  "variant": "MLP_a",
+  "width": 128,
+  "depth": 3,
+  "ensemble": 5,
+  "activation": "SiLU",
+  "inputs": "HA/30, (N_eq-1)/7, (ln d - ln 2.5)/(ln 21.5 - ln 2.5), tau_meas/8, R, (tau_meas/R)/8; target / std",
+  "target": "r = tau_true - tau_meas / R; trained on (r - mu) / sd, mu / sd of the early-stop training part",
+  "train": {
+   "ensemble": 5,
+   "act": "SiLU",
+   "opt": "AdamW",
+   "lr": 0.003,
+   "weight_decay": 0.0001,
+   "batch": 1024,
+   "max_epochs": 1500,
+   "patience": 150,
+   "schedule": "cosine to 2% over max_epochs",
+   "loss": "(weighted) MSE",
+   "inner_val": "1/7 of training-fold conditions (StratifiedGroupKFold on angle/5 deg), early stop per member"
+  },
+  "seed": 20260913,
+  "best_epochs": [
+   1440,
+   1372,
+   1157,
+   1021,
+   1010
+  ],
+  "mu": 0.3248840974573518,
+  "sd": 0.4739792167009964,
+  "device": "cuda",
+  "recipe": "spike D MLP_a (training/experiments/smooth_spike.py); training.a2.mlp --out",
+  "runtime": "sprayod.mlp_runtime.MlpResidual (numpy float64 forward of the float32 weights); curve = a1.assemble_curve(tau_axis, r, R)"
+ },
+ "cv_sanity": {
+  "rows": 16192,
+  "sources": {
+   "csv": 14272,
+   "AL": 1152,
+   "V2": 384,
+   "V2b": 384
+  },
+  "device": "cuda",
+  "folds": "refit.cv_splits(frame, 5, seed); fit seed = split seed + k",
+  "per_seed": {
+   "1": {
+    "raw": {
+     "overall": 0.10986671462502945,
+     "csv": 0.0995612654984689,
+     "offgrid": 0.16767135161027397
+    },
+    "assembled": {
+     "overall": 0.10986453868882896,
+     "csv": 0.09955564106919357,
+     "offgrid": 0.16768415168519957
+    },
+    "best_epochs": [
+     [
+      1297,
+      905,
+      761,
+      1020,
+      723
+     ],
+     [
+      807,
+      634,
+      684,
+      856,
+      515
+     ],
+     [
+      1291,
+      738,
+      406,
+      555,
+      983
+     ],
+     [
+      879,
+      1004,
+      816,
+      1048,
+      876
+     ],
+     [
+      731,
+      868,
+      768,
+      720,
+      768
+     ]
+    ],
+    "seconds": 84.77296139998361
+   }
+  },
+  "spike_reference": {
+   "offgrid_mean_seeds_1_3": 0.1705,
+   "offgrid_sd": 0.0047,
+   "offgrid_seed_1": 0.1677,
+   "source": "training/results/experiments/spike_d.json cv.models.MLP_a"
+  }
+ }
+}

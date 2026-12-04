@@ -1,0 +1,56 @@
+"""Training frame for A2 refits: training CSV + AL runs (+ V2, V2b selection runs).
+
+    training_frame(include_selection: bool) -> DataFrame
+
+Columns: the training CSV columns (diffuser_half_angle_deg, f_stop, droplet_diameter_um, true_od,
+measured_od), then "source" (csv / AL / V2 / V2b) and "extraction" (csv / roi1mm / 60pct). The
+CSV rows come first and are unchanged. AL and V2b rows use measured_od_roi1mm. V2 rows use
+v2_runs_roi1mm.json (V2 re-extracted with the 1 mm ROI) when it exists; otherwise v2_runs.json
+measured_od (60 % ROI), flagged extraction="60pct", with a warning. V2c and V2d (hold-out) data
+are never read: a runs file under training/results/v2c/ or training/results/v2d/, or any record
+with "set": "V2c" or "V2d", raises ValueError. The G data are never read. A missing AL runs file adds no rows.
+"""
+from __future__ import annotations
+
+import warnings
+from pathlib import Path
+
+import pandas as pd
+
+from training.a2.select import _load  # V2c / V2d guard (path and record "set")
+from training.data import load_dataset
+
+ROOT = Path(__file__).resolve().parents[2]
+RUNS_AL = ROOT / "training" / "results" / "a2" / "al_runs.json"
+RUNS_V2 = ROOT / "training" / "results" / "v2" / "v2_runs.json"
+RUNS_V2_ROI = ROOT / "training" / "results" / "v2" / "v2_runs_roi1mm.json"
+RUNS_V2B = ROOT / "training" / "results" / "v2b" / "v2b_runs.json"
+ROI, PCT60 = "measured_od_roi1mm", "measured_od"
+
+
+def _rows(runs: list[dict], key: str, source: str, extraction: str, columns: list[str]) -> pd.DataFrame:
+    recs = []
+    for r in runs:
+        if key not in r:
+            raise ValueError(f"{source} run {r.get('cond')} Range{r.get('range')} has no {key}")
+        for t, m in zip(r["true_od"], r[key]):
+            recs.append({columns[0]: r["half_angle_deg"], columns[1]: r["f_stop"], columns[2]: r["diameter_um"],
+                         columns[3]: t, columns[4]: m, "source": source, "extraction": extraction})
+    return pd.DataFrame(recs, columns=columns + ["source", "extraction"])
+
+
+def training_frame(include_selection: bool = False) -> pd.DataFrame:
+    base = load_dataset()
+    cols = list(base.columns)
+    parts = [base.assign(source="csv", extraction="csv")]
+    if Path(RUNS_AL).exists():
+        parts.append(_rows(_load(RUNS_AL), ROI, "AL", "roi1mm", cols))
+    if include_selection:
+        if Path(RUNS_V2_ROI).exists():
+            parts.append(_rows(_load(RUNS_V2_ROI), ROI, "V2", "roi1mm", cols))
+        else:
+            warnings.warn(f"{RUNS_V2_ROI} is missing: V2 rows use measured_od (60 % ROI, extraction='60pct'), "
+                          "not the 1 mm ROI of the other sets", UserWarning, stacklevel=2)
+            parts.append(_rows(_load(RUNS_V2), PCT60, "V2", "60pct", cols))
+        parts.append(_rows(_load(RUNS_V2B), ROI, "V2b", "roi1mm", cols))
+    return pd.concat(parts, ignore_index=True)

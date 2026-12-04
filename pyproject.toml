@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sprayod"
+version = "0.1.0"
+description = "Correct multiple-scattering bias in spray optical depth"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "KAIST CNP^2" }]
+dependencies = [
+    "numpy", "scipy", "miepython>=3,<4",  # tested 3.0.2-3.3.0
+    "tifffile", "h5py", "matplotlib", "Pillow", "imageio",
+    "pycine>=0.3,<0.4",  # Phantom .cine reading (LGPL-3.0); tested 0.3.2
+]
+
+[project.optional-dependencies]
+train = ["pandas", "lightgbm", "scikit-learn", "torch", "joblib"]
+gui = ["PySide6>=6.6"]
+dev = ["pytest", "pytest-qt"]
+build = ["pyinstaller>=6"]  # Windows exe: packaging/build_exe.ps1
+
+[project.scripts]
+sprayod = "sprayod.cli:main"
+
+[project.gui-scripts]
+sprayod-gui = "sprayod.gui.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = ["slow: long-running tests"]
+
+[tool.setuptools.package-data]
+"sprayod.models" = ["mlp.npz", "model_card.json"]

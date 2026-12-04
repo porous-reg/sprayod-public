@@ -1,0 +1,39 @@
+# Build environment pins for packaging/build_exe.ps1 (pip freeze of the build venv, 2026-10-15).
+# Python 3.12.10, Windows x64. Update on purpose, then rebuild and check the self-test.
+# 2026-10-16: added pycine 0.3.2 and its dependencies (click, colorama, docopt, opencv-python;
+# opencv-python 4.13 because 4.12 needs numpy<2.3). cv2 is excluded from the exe.
+altgraph==0.17.5
+click==8.2.1
+colorama==0.4.6
+contourpy==1.4.0
+cycler==0.12.1
+docopt==0.6.2
+fonttools==4.67.0
+h5py==3.16.0
+ImageIO==2.38.1
+kiwisolver==1.5.1
+llvmlite==0.50.0
+matplotlib==3.11.2
+miepython==3.3.0
+numba==0.68.0
+numpy==2.5.4
+opencv-python==4.13.0.92
+packaging==26.3
+pefile==2024.8.26
+pillow==12.3.0
+pycine==0.3.2
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.8
+pyparsing==3.3.3
+PySide6==6.12.0
+PySide6_Addons==6.12.0
+PySide6_Essentials==6.12.0
+PySide6_Pdf==6.12.0.140
+PySide6_WebEngine==6.12.0.140
+python-dateutil==2.9.0.post0
+pywin32-ctypes==0.2.3
+scipy==1.18.1
+setuptools==84.0.0
+shiboken6==6.12.0
+six==1.17.0
+tifffile==2026.9.20

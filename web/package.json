@@ -1,0 +1,11 @@
+{
+  "name": "sprayod-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/equivalence.mjs"
+  },
+  "devDependencies": {
+    "pyodide": "314.0.7"
+  }
+}

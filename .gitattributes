@@ -1,0 +1,6 @@
+# Model cards are hashed (card_sha256) over their exact bytes. Keep the checkout
+# bytes equal to the committed blob on every OS (no CRLF conversion).
+src/sprayod/models/*.json -text
+tests/data/*_model/*.json -text
+# Model tables, weights and example stacks are binary.
+*.npz binary

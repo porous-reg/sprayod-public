@@ -1,0 +1,9 @@
+training/results/
+examples/private/
+*.pt
+__pycache__/
+.superpowers/
+docs/refs/*.pdf
+*.egg-info/
+build/
+dist/
