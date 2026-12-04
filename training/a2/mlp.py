@@ -288,11 +288,11 @@ def mlp_card(base: dict, base_sha256: str, model_sha256: str, fit: FitResult, n_
 
 
 def export(out: Path, seed: int = SEED, device: str | None = None, base_card: Path = A1_BASE_CARD,
-           cv_json: Path = CV_JSON) -> dict:
+           cv_json: Path = CV_JSON, csv_fixes: bool = False) -> dict:
     import torch
 
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-    frame, source = merged(include_selection=True)
+    frame, source = merged(include_selection=True, csv_fixes=csv_fixes)
     frame = frame.reset_index(drop=True)
     ratios = ratios_for_frame(frame)
     t0 = time.perf_counter()
@@ -314,6 +314,9 @@ def export(out: Path, seed: int = SEED, device: str | None = None, base_card: Pa
     card = mlp_card(base, hashlib.sha256(base_bytes).hexdigest(), sha, fit, len(frame),
                     int(frame[COND].drop_duplicates().shape[0]), pd.Series(source).value_counts().to_dict(),
                     seed, tau_axis, cv)
+    if csv_fixes:
+        card["csv_fixes"] = ("ID 470 (HA 0 / N 5.0 / d 15.81 um / Range1): 8 tau_meas values replaced by the 1 mm ROI "
+                             "re-extraction of sim 470 (training/results/check_20261204/runs.json, cond F470)")
     tmp = out / "model_card.tmp.json"
     tmp.write_text(json.dumps(card, indent=1), encoding="utf-8", newline="\n")
     os.replace(tmp, out / "model_card.json")
@@ -392,11 +395,12 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--seeds", nargs="*", type=int, default=[1], help="CV split seeds (default 1)")
     ap.add_argument("--seed", type=int, default=SEED, help="final-fit seed")
     ap.add_argument("--device", default=None)
+    ap.add_argument("--csv-fixes", action="store_true", help="apply merge.apply_csv_fixes (ID 470, 2026-12-04)")
     a = ap.parse_args(argv)
     if a.cv:
         run_cv(a.seeds, a.device)
         return
-    export(a.out or DEFAULT_OUT, a.seed, a.device)
+    export(a.out or DEFAULT_OUT, a.seed, a.device, csv_fixes=a.csv_fixes)
 
 
 if __name__ == "__main__":

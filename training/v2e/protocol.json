@@ -1,0 +1,88 @@
+{
+ "set": "V2e",
+ "written_before_runs": true,
+ "date": "2026-12-04",
+ "seed": 20261204,
+ "n_conditions": 24,
+ "n_simulations": 48,
+ "ranges": [
+  1,
+  2
+ ],
+ "purpose": "hold-out test of the a2_mlp model refit with the ID 470 data fix; V2d cannot be reused",
+ "domain": {
+  "half_angle_deg": [
+   0,
+   30
+  ],
+  "f_stop": [
+   1,
+   8
+  ],
+  "diameter_um": [
+   2.5,
+   21.5
+  ],
+  "diameter_sampling": "log-uniform"
+ },
+ "design": "LHS as V2d (training/v2e/sample.py); distinct (HA 1.0 deg, F 0.1, d 4 %) from grid, V2, V2b, V2c, V2d, AL and check_20261204 conditions",
+ "names": "VAL2E_HA{ha:.1f}_f{f}_D{d}um_Range{1,2}",
+ "templates": {
+  "1": 710,
+  "2": 1824
+ },
+ "photons_million": 10000,
+ "extraction_primary": "measured_od_roi1mm",
+ "extraction_secondary": "measured_od (60 % ROI), reported",
+ "methods": [
+  {
+   "id": "a",
+   "name": "a2_mlp refit with ID 470 fix",
+   "file": "training/results/a2/mlp_fix470_export/mlp.npz",
+   "sha256": "fcf60738cf58be11c0cb68a5eefedbedef01ba7f856e7dd8011fa4fa67343655",
+   "cmd": "python -m training.a2.mlp --csv-fixes --out training/results/a2/mlp_fix470_export"
+  },
+  {
+   "id": "b",
+   "name": "shipped a2_mlp (with the ID 470 error)",
+   "file": "src/sprayod/models/mlp.npz",
+   "sha256": "73b91862fff40e5ce2240679a9d4bdb18e0e429dba3c2abbddff6170f0764823"
+  },
+  {
+   "id": "e",
+   "name": "physics only",
+   "ref": "tau_meas/R + a1.assemble_curve"
+  },
+  {
+   "id": "none",
+   "name": "no correction (tau_meas)",
+   "ref": "reported only"
+  }
+ ],
+ "each_method_scored_once": true,
+ "primary_metric": "overall RMSE of tau_true (1 mm ROI)",
+ "reported_metrics": [
+  "RMSE by tau_true bin",
+  "RMSE by tau_meas bin",
+  "MAE",
+  "bias",
+  "by range",
+  "per condition",
+  "trusted range of (a) by the V2c tau_meas bin rule (RMSE <= 0.1319)"
+ ],
+ "decision_rule": "Ship (a) unless the paired condition-bootstrap 95 % CI of RMSE(a) - RMSE(b) lies entirely above 0. No claim of 'better' unless the CI lies entirely below 0.",
+ "bootstrap": {
+  "n": 2000,
+  "unit": "condition (24 resampled)",
+  "ci": 0.95,
+  "seed": 20261204,
+  "paired": true
+ },
+ "no_tuning_after_v2e_seen": true,
+ "sealed": [
+  "V2c",
+  "V2d",
+  "G data"
+ ],
+ "web_window": "outside the Danish night window, allowed by the user for this work on 2026-12-04"
+}
