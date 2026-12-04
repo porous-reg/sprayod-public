@@ -21,3 +21,10 @@ The original files are available to reviewers on request.
 ```
 
 Commit dates are set by the authors' computer. They are not an independent registration.
+
+## Erratum (2026-12-04)
+
+The design and the run used an illumination half-angle of 2.3°, from a diffuser angle of 4.6° read as the
+full angle. The diffuser half-angle is 4.6° (full angle 9.2°). The run was not repeated (one-run rule).
+The closest computed case is the sensitivity case 2.3° + 2.5° = 4.8°, with the same verdict (fail).
+`training/po1_mass/__init__.py` keeps `HA_DEG = 2.3` so that the code matches the run.
