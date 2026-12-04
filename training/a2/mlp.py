@@ -238,12 +238,26 @@ SUPPORT_SOURCE = ("support, feature_ranges and data_sha256 describe the training
                   "they do not cover the V2, V2b or AL rows that are also in the training frame")
 
 
-def trusted_range_source(base_text: str) -> str:
-    """V2d text + the base card text, joined with '. ' (the base text has no final period)."""
+V2E_TRUSTED_RANGE = (
+    "V2e (training/v2e/protocol.json, protocol commit 554f6ab; ID 470-corrected a2_mlp, --csv-fixes; 48 fresh "
+    "simulation runs, sims 2803-2850, 384 points, 1 mm ROI; training/results/v2e/v2e_eval.json, commit 198a6cd): "
+    "by the V2c tau_meas bin rule (highest contiguous measured-OD bin from 0 with RMSE <= 0.1319) the ceiling is "
+    "tau_meas <= 1 (bin RMSE 0-1 0.072, 1-2 0.182). Overall RMSE 0.1475 against 0.1490 for the model it replaces; "
+    "paired condition-bootstrap 95 % CI of the difference [-0.0039, +0.0007]: shipped by the protocol rule, "
+    "no claim of better. Earlier, for the model it replaces:")
+REPLACES_MODEL = {
+    "engine": "a2_mlp", "model_sha256": "73b91862fff40e5ce2240679a9d4bdb18e0e429dba3c2abbddff6170f0764823",
+    "card_sha256": "e38b5bded8648cde7f3aefd6e502cbbc869d77de667e1e2c69ad293ce8643224", "git": "d954f90",
+    "reason": "trained with the ID 470 data error (8 tau_meas values about half the true value)"}
+
+
+def trusted_range_source(base_text: str, csv_fixes: bool = False) -> str:
+    """V2d text (with csv_fixes: V2e text + V2d text) + the base card text (the base text has no final period)."""
     base_text = base_text.strip()
     if not base_text.endswith("."):
         base_text += "."
-    return f"{V2D_TRUSTED_RANGE} {base_text}"
+    head = f"{V2E_TRUSTED_RANGE} {V2D_TRUSTED_RANGE}" if csv_fixes else V2D_TRUSTED_RANGE
+    return f"{head} {base_text}"
 
 
 _TABLE_KEYS = ("et", "table", "table_axes_shape", "table_axis_sizes", "table_axes", "tau_step")
@@ -317,6 +331,8 @@ def export(out: Path, seed: int = SEED, device: str | None = None, base_card: Pa
     if csv_fixes:
         card["csv_fixes"] = ("ID 470 (HA 0 / N 5.0 / d 15.81 um / Range1): 8 tau_meas values replaced by the 1 mm ROI "
                              "re-extraction of sim 470 (training/results/check_20261204/runs.json, cond F470)")
+        card["trusted_range_source"] = trusted_range_source(base["trusted_range_source"], csv_fixes=True)
+        card["replaces_model"] = REPLACES_MODEL
     tmp = out / "model_card.tmp.json"
     tmp.write_text(json.dumps(card, indent=1), encoding="utf-8", newline="\n")
     os.replace(tmp, out / "model_card.json")

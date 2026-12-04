@@ -55,10 +55,10 @@ Spray region = measured τ > 0.05.
 
 | Frame (cell) | Mean measured τ | Mean corrected τ | Flagged spray pixels |
 |---|---:|---:|---:|
-| 36 | 1.710 | 3.593 | 18.8 % |
-| 53 | 1.316 | 2.779 | 10.7 % |
-| 86 | 0.550 | 1.139 | 0 % |
-| 120 | 0.238 | 0.528 | 0 % |
+| 36 | 1.710 | 3.550 | 18.8 % |
+| 53 | 1.316 | 2.731 | 10.7 % |
+| 86 | 0.550 | 1.077 | 0 % |
+| 120 | 0.238 | 0.459 | 0 % |
 
 The exact values and the SHA-256 of `tau_true` are in `expected_summary.json`.
 
