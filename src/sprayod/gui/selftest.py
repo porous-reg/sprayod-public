@@ -18,14 +18,14 @@ SHAPE = (4, 32, 32)
 
 # Reference result of run() (sprayod 0.1.0, a2_mlp model: Nunes R + MLP residual ensemble, 2026-11-20). Computed on the
 # Python 3.12 build environment only; the earlier LUT reference was the same on numpy 2.2.6 / 2.5.4,
-# but this a2_mlp hash is not yet checked on a second numpy/scipy/miepython set (or Pyodide).
+# but this a2_mlp hash (ID 470-corrected model, fcf60738...) is not yet checked on a second numpy/scipy/miepython set (or Pyodide).
 # Change these only when the table or the pipeline changes on purpose.
-REFERENCE_TAU_SHA256 = "5b66b098d6100ab8bcf7b5d91500c9244bd5eb8fbb162d05ac2d77843600b8b6"
+REFERENCE_TAU_SHA256 = "36e646fbc0bab6e4a4d7ad3e6e68670a7c45af7bf67df153a271ad0b0dc92aff"
 REFERENCE_VALUES: list[tuple[tuple[int, int, int], float]] = [
-    ((0, 0, 0), 0.4173522889614105),
-    ((1, 7, 13), 2.0964808464050293),
-    ((2, 16, 16), 4.004914283752441),
-    ((3, 31, 31), 6.852540016174316),
+    ((0, 0, 0), 0.4101176857948303),
+    ((1, 7, 13), 2.0932393074035645),
+    ((2, 16, 16), 4.0057549476623535),
+    ((3, 31, 31), 6.851312637329102),
 ]
 TOLERANCE = 1e-6  # on the sample values; shows the size of a drift when the hash differs
 

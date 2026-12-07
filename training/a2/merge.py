@@ -12,6 +12,7 @@ with "set": "V2c" or "V2d", raises ValueError. The G data are never read. A miss
 """
 from __future__ import annotations
 
+import json
 import warnings
 from pathlib import Path
 
@@ -39,10 +40,37 @@ def _rows(runs: list[dict], key: str, source: str, extraction: str, columns: lis
     return pd.DataFrame(recs, columns=columns + ["source", "extraction"])
 
 
-def training_frame(include_selection: bool = False) -> pd.DataFrame:
+RUNS_FIX = ROOT / "training" / "results" / "check_20261204" / "runs.json"
+
+
+def apply_csv_fixes(base: pd.DataFrame, runs_path: Path = RUNS_FIX) -> pd.DataFrame:
+    """Replace the measured OD of the bad CSV run ID 470 (HA 0 / N 5.0 / d 15.81 um / Range1).
+
+    The training CSV (read-only) holds about half the true value for these 8 rows. Sim 470 itself is
+    correct: its image, re-extracted on 2026-12-04 with the 1 mm ROI (record cond "F470"), gives values
+    between its N-neighbours. Rows keep their order; "extraction" becomes "fix470_roi1mm".
+    """
+    rec = [r for r in json.loads(Path(runs_path).read_text(encoding="utf-8")) if r["cond"] == "F470"]
+    if len(rec) != 1:
+        raise ValueError("F470 record missing or duplicated in " + str(runs_path))
+    fix = dict(zip(rec[0]["true_od"], rec[0]["measured_od_roi1mm"]))
+    out = base.copy()
+    c = out.columns
+    sel = ((out[c[0]] == 0) & (out[c[1]] == 5.0) & ((out[c[2]] - 15.81).abs() < 0.01)
+           & out[c[3]].isin(list(fix)))
+    if int(sel.sum()) != 8:
+        raise ValueError(f"expected 8 ID 470 rows, found {int(sel.sum())}")
+    out.loc[sel, c[4]] = out.loc[sel, c[3]].map(fix)
+    out.loc[sel, "extraction"] = "fix470_roi1mm"
+    return out
+
+
+def training_frame(include_selection: bool = False, csv_fixes: bool = False) -> pd.DataFrame:
     base = load_dataset()
     cols = list(base.columns)
     parts = [base.assign(source="csv", extraction="csv")]
+    if csv_fixes:
+        parts[0] = apply_csv_fixes(parts[0])
     if Path(RUNS_AL).exists():
         parts.append(_rows(_load(RUNS_AL), ROI, "AL", "roi1mm", cols))
     if include_selection:

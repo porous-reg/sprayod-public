@@ -49,9 +49,9 @@ def batch_dir(batch: int) -> Path:
     return AL_MODELS / f"batch{batch}"
 
 
-def merged(include_selection: bool = True) -> tuple[pd.DataFrame, np.ndarray]:
+def merged(include_selection: bool = True, csv_fixes: bool = False) -> tuple[pd.DataFrame, np.ndarray]:
     """(5-column frame, source array) from merge.training_frame; rows are in merge order."""
-    full = merge.training_frame(include_selection)
+    full = merge.training_frame(include_selection, csv_fixes=csv_fixes)
     return full[CSV_COLUMNS].reset_index(drop=True), full["source"].to_numpy()
 
 

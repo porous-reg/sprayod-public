@@ -51,8 +51,12 @@ def test_model_card_and_mlp():
         assert np.array_equal(z["tau_axis"], TABLE_AXES_S1["tau_meas"])
     assert sorted(p.name for p in MODELS.iterdir() if p.is_file() and p.suffix != ".py") == ["mlp.npz",
                                                                                               "model_card.json"]
-    assert card["trusted_range_source"].startswith("V2d (") and "ceiling is tau_meas <= 1." in card["trusted_range_source"]
-    assert ". Earlier, for other models: V2c" in card["trusted_range_source"] and ".." not in card["trusted_range_source"]
+    src = card["trusted_range_source"]
+    assert src.startswith("V2e (") and "ceiling is tau_meas <= 1 (" in src and "no claim of better" in src
+    assert "Earlier, for the model it replaces: V2d (" in src and ". Earlier, for other models: V2c" in src
+    assert ".." not in src
+    assert card["csv_fixes"].startswith("ID 470 ") and card["replaces_model"]["engine"] == "a2_mlp"
+    assert card["replaces_model"]["model_sha256"] == "73b91862fff40e5ce2240679a9d4bdb18e0e429dba3c2abbddff6170f0764823"
     assert "CSV grid only" in card["support_source"]
     assert (MODELS / "mlp.npz").stat().st_size <= 2 * 1024**2  # far below the 25 MiB limit
 
@@ -69,11 +73,12 @@ def test_a1_fixture_is_the_ac565e1_model():
 
 def test_card_text_matches_mlp_writer():
     """The card text fields equal what training.a2.mlp.mlp_card writes from the A1 base card (no hand-only edit)."""
-    from training.a2.mlp import SUPPORT_SOURCE, trusted_range_source
+    from training.a2.mlp import REPLACES_MODEL, SUPPORT_SOURCE, trusted_range_source
 
     card = json.loads((MODELS / "model_card.json").read_text(encoding="utf-8"))
     a1card = json.loads((A1 / "model_card.json").read_text(encoding="utf-8"))
-    assert card["trusted_range_source"] == trusted_range_source(a1card["trusted_range_source"])
+    assert card["trusted_range_source"] == trusted_range_source(a1card["trusted_range_source"], csv_fixes=True)
+    assert card["replaces_model"] == REPLACES_MODEL
     assert card["support_source"] == SUPPORT_SOURCE
 
 

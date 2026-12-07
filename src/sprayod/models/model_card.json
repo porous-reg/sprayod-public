@@ -3,7 +3,7 @@
  "r_method": "nunes_pyramid_tan",
  "theta_max_rad": 0.6847192040022829,
  "trusted_tau_meas_max": 1.0,
- "trusted_range_source": "V2d (training/v2d/protocol.json, protocol commit 2759bdc; shipped a2_mlp model d954f90; 48 fresh simulation runs, 384 points, 1 mm ROI; docs/results/2026-11-20-v2d-sota.md): by the V2c tau_meas bin rule (highest contiguous measured-OD bin from 0 with RMSE <= 0.1319) the ceiling is tau_meas <= 1. a2_mlp RMSE by true-OD bin 0-1 0.047, 1-2 0.059, 2-4 0.073, 4-6 0.190, 6-8 0.216; overall RMSE 0.160 (60 % ROI 0.134), the lowest of the 5 methods, but the verdict is not SOTA under the frozen paired-bootstrap rule (95 % CI includes 0). Earlier, for other models: V2c (training/v2c/criteria.json; 48 fresh simulation runs, 1 mm ROI): highest contiguous measured-OD bin from 0 with S1 (shipped table) RMSE <= 0.1319; bins 0-1 0.077, 1-2 0.163, 2-4 0.172, 4-6 0.264, 6-8 no points; overall RMSE 0.154 (fail). Same ceiling as V2b (A1: 0.055, 0.156, 0.207, 0.290, 0.472). The table was refit after active learning (CSV + V2 + V2b + 144 AL runs, 16192 rows); the trusted range is re-scored at Gate 2.",
+ "trusted_range_source": "V2e (training/v2e/protocol.json, protocol commit 554f6ab; ID 470-corrected a2_mlp, --csv-fixes; 48 fresh simulation runs, sims 2803-2850, 384 points, 1 mm ROI; training/results/v2e/v2e_eval.json, commit 198a6cd): by the V2c tau_meas bin rule (highest contiguous measured-OD bin from 0 with RMSE <= 0.1319) the ceiling is tau_meas <= 1 (bin RMSE 0-1 0.072, 1-2 0.182). Overall RMSE 0.1475 against 0.1490 for the model it replaces; paired condition-bootstrap 95 % CI of the difference [-0.0039, +0.0007]: shipped by the protocol rule, no claim of better. Earlier, for the model it replaces: V2d (training/v2d/protocol.json, protocol commit 2759bdc; shipped a2_mlp model d954f90; 48 fresh simulation runs, 384 points, 1 mm ROI; docs/results/2026-11-20-v2d-sota.md): by the V2c tau_meas bin rule (highest contiguous measured-OD bin from 0 with RMSE <= 0.1319) the ceiling is tau_meas <= 1. a2_mlp RMSE by true-OD bin 0-1 0.047, 1-2 0.059, 2-4 0.073, 4-6 0.190, 6-8 0.216; overall RMSE 0.160 (60 % ROI 0.134), the lowest of the 5 methods, but the verdict is not SOTA under the frozen paired-bootstrap rule (95 % CI includes 0). Earlier, for other models: V2c (training/v2c/criteria.json; 48 fresh simulation runs, 1 mm ROI): highest contiguous measured-OD bin from 0 with S1 (shipped table) RMSE <= 0.1319; bins 0-1 0.077, 1-2 0.163, 2-4 0.172, 4-6 0.264, 6-8 no points; overall RMSE 0.154 (fail). Same ceiling as V2b (A1: 0.055, 0.156, 0.207, 0.290, 0.472). The table was refit after active learning (CSV + V2 + V2b + 144 AL runs, 16192 rows); the trusted range is re-scored at Gate 2.",
  "origin_rule": "if c(0) > 0: line c(m_c)*tau/m_c on [0, m_c), m_c = first tau > 0 with c >= 0.5; c(tau<0) = 0; isotonic; clip [0, 8]",
  "features": [
   "diffuser_half_angle_deg",
@@ -5951,7 +5951,7 @@
  "include_selection": true,
  "previous_card_sha256": "19b9a59fbe36e421ddd813449be88576a3cd3c9f3b74cf710435ad250d41fef1",
  "model_file": "mlp.npz",
- "model_sha256": "73b91862fff40e5ce2240679a9d4bdb18e0e429dba3c2abbddff6170f0764823",
+ "model_sha256": "fcf60738cf58be11c0cb68a5eefedbedef01ba7f856e7dd8011fa4fa67343655",
  "support_source": "support, feature_ranges and data_sha256 describe the training CSV grid only (840 conditions); they do not cover the V2, V2b or AL rows that are also in the training frame",
  "tau_axis": {
   "min": -0.2,
@@ -5984,13 +5984,13 @@
   "seed": 20260913,
   "best_epochs": [
    1440,
-   1372,
-   1157,
-   1021,
-   1010
+   1234,
+   1393,
+   956,
+   644
   ],
-  "mu": 0.3248840974573518,
-  "sd": 0.4739792167009964,
+  "mu": 0.3243334693235614,
+  "sd": 0.47357199021617113,
   "device": "cuda",
   "recipe": "spike D MLP_a (training/experiments/smooth_spike.py); training.a2.mlp --out",
   "runtime": "sprayod.mlp_runtime.MlpResidual (numpy float64 forward of the float32 weights); curve = a1.assemble_curve(tau_axis, r, R)"
@@ -6063,5 +6063,13 @@
    "offgrid_seed_1": 0.1677,
    "source": "training/results/experiments/spike_d.json cv.models.MLP_a"
   }
+ },
+ "csv_fixes": "ID 470 (HA 0 / N 5.0 / d 15.81 um / Range1): 8 tau_meas values replaced by the 1 mm ROI re-extraction of sim 470 (training/results/check_20261204/runs.json, cond F470)",
+ "replaces_model": {
+  "engine": "a2_mlp",
+  "model_sha256": "73b91862fff40e5ce2240679a9d4bdb18e0e429dba3c2abbddff6170f0764823",
+  "card_sha256": "e38b5bded8648cde7f3aefd6e502cbbc869d77de667e1e2c69ad293ce8643224",
+  "git": "d954f90",
+  "reason": "trained with the ID 470 data error (8 tau_meas values about half the true value)"
  }
 }

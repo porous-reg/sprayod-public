@@ -1,0 +1,6 @@
+cond,half_angle_deg,f_stop,diameter_um,lens_diam_mm,name_range1,name_range2
+F470,0,5.0,15.81,27.0,FIX470_HA0_f5.0_D15.81um_Range1,
+K01,0,4.8,12.0,28.125,KCHK_HA0_f4.8_D12.0um_Range1,KCHK_HA0_f4.8_D12.0um_Range2
+K02,0,4.8,16.0,28.125,KCHK_HA0_f4.8_D16.0um_Range1,KCHK_HA0_f4.8_D16.0um_Range2
+K03,4.6,4.8,8.5,28.125,KCHK_HA4.6_f4.8_D8.5um_Range1,
+K04,4.6,4.8,16.0,28.125,KCHK_HA4.6_f4.8_D16.0um_Range1,
