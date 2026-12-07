@@ -1,0 +1,1579 @@
+{
+ "design": "docs/superpowers/specs/2026-12-07-c-lineofsight-mc-design.md section 8 (approved 2026-12-07)",
+ "site": "app.multi-scattering.com",
+ "templates": {
+  "Range1": 710,
+  "Range2": 1824
+ },
+ "photons": "nb_photon 10000 (as V2e)",
+ "extraction": "final_image_0_ymax.png, 5x5 blocks, I0=M[1][1], ROI 0.2-0.8 and 0.4-0.6",
+ "checks": "each run: saved files read back equal to the generated setup; only allowed keys changed vs template",
+ "runs": [
+  {
+   "sim_id": 2851,
+   "name": "VALC_R5_P_Range1",
+   "executionDate": "Mon, 07 Dec 2026 03:51:20 GMT",
+   "measured_od": [
+    0.2655,
+    0.5326,
+    0.797,
+    1.0602,
+    1.3229,
+    1.5839,
+    1.8437,
+    2.0992
+   ],
+   "measured_od_roi1mm": [
+    0.2645,
+    0.5292,
+    0.7922,
+    1.0588,
+    1.3222,
+    1.5826,
+    1.8473,
+    2.1058
+   ],
+   "I0": 3132.306,
+   "I0_roi1mm": 3127.28,
+   "indata_sha256": "6d8743d931f3bccf646fce55abfddf13d9395645d59b0ad9293e222947b1bd5e",
+   "n_changed_keys_vs_template": 15
+  },
+  {
+   "sim_id": 2852,
+   "name": "VALC_R5_P_Range2",
+   "executionDate": "Mon, 07 Dec 2026 03:52:13 GMT",
+   "measured_od": [
+    2.3536,
+    2.6059,
+    2.8493,
+    3.0787,
+    3.3155,
+    3.542,
+    3.7497,
+    3.9701
+   ],
+   "measured_od_roi1mm": [
+    2.3503,
+    2.6118,
+    2.8511,
+    3.0787,
+    3.3345,
+    3.5372,
+    3.7435,
+    3.9754
+   ],
+   "I0": 3135.213,
+   "I0_roi1mm": 3141.39,
+   "indata_sha256": "8c72f5581059b0712d2ef52e1c73193497b2a0851592c3f4e52b104b16690de0",
+   "n_changed_keys_vs_template": 15
+  },
+  {
+   "sim_id": 2853,
+   "name": "VALC_Ra_P_Range1",
+   "executionDate": "Mon, 07 Dec 2026 03:51:58 GMT",
+   "measured_od": [
+    0.2677,
+    0.5336,
+    0.7979,
+    1.0636,
+    1.3245,
+    1.5856,
+    1.846,
+    2.1028
+   ],
+   "measured_od_roi1mm": [
+    0.264,
+    0.5389,
+    0.798,
+    1.065,
+    1.3241,
+    1.5879,
+    1.8427,
+    2.0954
+   ],
+   "I0": 3139.226,
+   "I0_roi1mm": 3137.67,
+   "indata_sha256": "3029f4c9d1969eded36d6d9ed5d5e6daf3567d51def1e8db3cb1dd90c2b607ee",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2854,
+   "name": "VALC_Ra_P_Range2",
+   "executionDate": "Mon, 07 Dec 2026 03:52:56 GMT",
+   "measured_od": [
+    2.3521,
+    2.6019,
+    2.8464,
+    3.0767,
+    3.3183,
+    3.544,
+    3.7542,
+    3.9754
+   ],
+   "measured_od_roi1mm": [
+    2.355,
+    2.6137,
+    2.8421,
+    3.0829,
+    3.3187,
+    3.5074,
+    3.754,
+    3.9679
+   ],
+   "I0": 3136.324,
+   "I0_roi1mm": 3131.76,
+   "indata_sha256": "f105b58df5910eb8f6e25c1dc142e74f23fff6390913105a4666cf1035f203c5",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2855,
+   "name": "VALC_Rb_P_Range1",
+   "executionDate": "Mon, 07 Dec 2026 03:52:51 GMT",
+   "measured_od": [
+    0.2653,
+    0.5327,
+    0.7971,
+    1.0613,
+    1.3249,
+    1.5854,
+    1.8423,
+    2.1
+   ],
+   "measured_od_roi1mm": [
+    0.2632,
+    0.5329,
+    0.7964,
+    1.0621,
+    1.3218,
+    1.5832,
+    1.8323,
+    2.0949
+   ],
+   "I0": 3134.379,
+   "I0_roi1mm": 3126.66,
+   "indata_sha256": "3029f4c9d1969eded36d6d9ed5d5e6daf3567d51def1e8db3cb1dd90c2b607ee",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2856,
+   "name": "VALC_Rb_P_Range2",
+   "executionDate": "Mon, 07 Dec 2026 03:54:10 GMT",
+   "measured_od": [
+    2.3527,
+    2.6007,
+    2.8446,
+    3.0738,
+    3.3071,
+    3.5465,
+    3.7566,
+    3.9691
+   ],
+   "measured_od_roi1mm": [
+    2.3566,
+    2.6126,
+    2.8469,
+    3.0794,
+    3.3107,
+    3.5506,
+    3.7543,
+    3.9887
+   ],
+   "I0": 3133.942,
+   "I0_roi1mm": 3133.21,
+   "indata_sha256": "f105b58df5910eb8f6e25c1dc142e74f23fff6390913105a4666cf1035f203c5",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2857,
+   "name": "VALC_T1_P_Range1",
+   "executionDate": "Mon, 07 Dec 2026 03:53:35 GMT",
+   "measured_od": [
+    0.2661,
+    0.5309,
+    0.7952,
+    1.0598,
+    1.3228,
+    1.5821,
+    1.8421,
+    2.0946
+   ],
+   "measured_od_roi1mm": [
+    0.272,
+    0.5374,
+    0.7993,
+    1.065,
+    1.3272,
+    1.5891,
+    1.8376,
+    2.1024
+   ],
+   "I0": 3132.53,
+   "I0_roi1mm": 3143.86,
+   "indata_sha256": "139622a8a4ccfde766d4aa999e2ab3aee89c853c3965525f4087f6ffa2a6f5d2",
+   "n_changed_keys_vs_template": 934
+  },
+  {
+   "sim_id": 2858,
+   "name": "VALC_T1_P_Range2",
+   "executionDate": "Mon, 07 Dec 2026 03:54:38 GMT",
+   "measured_od": [
+    2.3495,
+    2.596,
+    2.8441,
+    3.0704,
+    3.2975,
+    3.5281,
+    3.7267,
+    3.9324
+   ],
+   "measured_od_roi1mm": [
+    2.3527,
+    2.6019,
+    2.8382,
+    3.0535,
+    3.2997,
+    3.518,
+    3.713,
+    3.9252
+   ],
+   "I0": 3136.508,
+   "I0_roi1mm": 3131.92,
+   "indata_sha256": "3129b0a755420fef39d085d7114bfb4e0d4f8d0d49cd358f90965ba31c713f76",
+   "n_changed_keys_vs_template": 934
+  },
+  {
+   "sim_id": 2859,
+   "name": "VALC_T2_P_Range1",
+   "executionDate": "Mon, 07 Dec 2026 03:54:47 GMT",
+   "measured_od": [
+    0.267,
+    0.5311,
+    0.797,
+    1.0612,
+    1.3236,
+    1.5879,
+    1.8438,
+    2.1074
+   ],
+   "measured_od_roi1mm": [
+    0.267,
+    0.5328,
+    0.7986,
+    1.0596,
+    1.3252,
+    1.5864,
+    1.8405,
+    2.1059
+   ],
+   "I0": 3135.992,
+   "I0_roi1mm": 3133.53,
+   "indata_sha256": "0d5f4aff3f3ef747936c1afa1c7f8f8b4fc9e891bb0bedcb5ba67de1fc4129f3",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2860,
+   "name": "VALC_T2_P_Range2",
+   "executionDate": "Mon, 07 Dec 2026 03:55:32 GMT",
+   "measured_od": [
+    2.3608,
+    2.6081,
+    2.8604,
+    3.0896,
+    3.3289,
+    3.5761,
+    3.7863,
+    4.0184
+   ],
+   "measured_od_roi1mm": [
+    2.3617,
+    2.6086,
+    2.8583,
+    3.0989,
+    3.326,
+    3.5595,
+    3.8051,
+    3.9946
+   ],
+   "I0": 3133.366,
+   "I0_roi1mm": 3137.01,
+   "indata_sha256": "1007951fc7cea6bb101364d9b3338d939a51fab20852ecf66f6f4609ddeae2fd",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2861,
+   "name": "VALC_T3_P_Range1",
+   "executionDate": "Mon, 07 Dec 2026 03:55:39 GMT",
+   "measured_od": [
+    0.2648,
+    0.5304,
+    0.7986,
+    1.0604,
+    1.3263,
+    1.5913,
+    1.8466,
+    2.1124
+   ],
+   "measured_od_roi1mm": [
+    0.2633,
+    0.5289,
+    0.8011,
+    1.0638,
+    1.3303,
+    1.5865,
+    1.8423,
+    2.1146
+   ],
+   "I0": 3131.659,
+   "I0_roi1mm": 3131.08,
+   "indata_sha256": "89516abcb48520743588e3258c0c4f389612524d4b831ba389ef006099f49223",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2862,
+   "name": "VALC_T3_P_Range2",
+   "executionDate": "Mon, 07 Dec 2026 03:56:24 GMT",
+   "measured_od": [
+    2.3673,
+    2.6254,
+    2.8766,
+    3.1084,
+    3.3605,
+    3.6215,
+    3.8309,
+    4.0904
+   ],
+   "measured_od_roi1mm": [
+    2.3657,
+    2.6338,
+    2.8779,
+    3.1051,
+    3.3523,
+    3.614,
+    3.823,
+    4.093
+   ],
+   "I0": 3131.454,
+   "I0_roi1mm": 3132.02,
+   "indata_sha256": "a0afa974a24d72c9381e89892570822f8229b2c25d18af384a9d29fb79b93f89",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2863,
+   "name": "VALC_S1_P_Range1",
+   "executionDate": "Mon, 07 Dec 2026 03:56:16 GMT",
+   "measured_od": [
+    0.2667,
+    0.5333,
+    0.7995,
+    1.0616,
+    1.3267,
+    1.592,
+    1.8516,
+    2.1157
+   ],
+   "measured_od_roi1mm": [
+    0.2641,
+    0.529,
+    0.7919,
+    1.0659,
+    1.3205,
+    1.5918,
+    1.8475,
+    2.1157
+   ],
+   "I0": 3136.048,
+   "I0_roi1mm": 3131.27,
+   "indata_sha256": "578a7709ba1f7f01df92db0b8e1844e2f2f0aa6abf7c2f2d66cc5b296eea223c",
+   "n_changed_keys_vs_template": 942
+  },
+  {
+   "sim_id": 2864,
+   "name": "VALC_S1_P_Range2",
+   "executionDate": "Mon, 07 Dec 2026 03:57:11 GMT",
+   "measured_od": [
+    2.3678,
+    2.6293,
+    2.8772,
+    3.114,
+    3.3627,
+    3.6149,
+    3.8301,
+    4.0806
+   ],
+   "measured_od_roi1mm": [
+    2.3738,
+    2.6355,
+    2.8789,
+    3.1161,
+    3.367,
+    3.6302,
+    3.8196,
+    4.0776
+   ],
+   "I0": 3132.815,
+   "I0_roi1mm": 3140.28,
+   "indata_sha256": "710f7a59b9d98777c5e8e4730150cd9bf24895d98b76b31902b152450eb694c3",
+   "n_changed_keys_vs_template": 942
+  },
+  {
+   "sim_id": 2865,
+   "name": "VALC_S2_P_Range1",
+   "executionDate": "Mon, 07 Dec 2026 03:57:14 GMT",
+   "measured_od": [
+    0.2665,
+    0.5311,
+    0.796,
+    1.0641,
+    1.3252,
+    1.5878,
+    1.852,
+    2.109
+   ],
+   "measured_od_roi1mm": [
+    0.2723,
+    0.5299,
+    0.7969,
+    1.0663,
+    1.3336,
+    1.5904,
+    1.858,
+    2.1199
+   ],
+   "I0": 3131.719,
+   "I0_roi1mm": 3136.82,
+   "indata_sha256": "a6761d2175a16c429ad127774d13a30336ecf0e75a9e274affd68031e573cb86",
+   "n_changed_keys_vs_template": 942
+  },
+  {
+   "sim_id": 2866,
+   "name": "VALC_S2_P_Range2",
+   "executionDate": "Mon, 07 Dec 2026 03:58:05 GMT",
+   "measured_od": [
+    2.3676,
+    2.6259,
+    2.8693,
+    3.1344,
+    3.3746,
+    3.6019,
+    3.8509,
+    4.072
+   ],
+   "measured_od_roi1mm": [
+    2.3882,
+    2.6364,
+    2.8812,
+    3.1408,
+    3.3935,
+    3.638,
+    3.902,
+    4.1396
+   ],
+   "I0": 3132.75,
+   "I0_roi1mm": 3140.71,
+   "indata_sha256": "cc46df4ad0c027fe64ccc534ecec7e5b786067d60ca941bd1c65e3343757dbb2",
+   "n_changed_keys_vs_template": 942
+  },
+  {
+   "sim_id": 2867,
+   "name": "VALC_G1_P_Range1",
+   "executionDate": "Mon, 07 Dec 2026 03:57:53 GMT",
+   "measured_od": [
+    0.2668,
+    0.5315,
+    0.7958,
+    1.0612,
+    1.3245,
+    1.5861,
+    1.8446,
+    2.1001
+   ],
+   "measured_od_roi1mm": [
+    0.2678,
+    0.5306,
+    0.7968,
+    1.0616,
+    1.3287,
+    1.5849,
+    1.851,
+    2.1016
+   ],
+   "I0": 3134.023,
+   "I0_roi1mm": 3136.95,
+   "indata_sha256": "b1f0235c0d8fbacbba9b530540b850eb8db93d1c634c174aa44fff64f6caba7c",
+   "n_changed_keys_vs_template": 1071
+  },
+  {
+   "sim_id": 2868,
+   "name": "VALC_G1_P_Range2",
+   "executionDate": "Mon, 07 Dec 2026 03:58:53 GMT",
+   "measured_od": [
+    2.3587,
+    2.6053,
+    2.8487,
+    3.0788,
+    3.3261,
+    3.5595,
+    3.7714,
+    4.0067
+   ],
+   "measured_od_roi1mm": [
+    2.3592,
+    2.6066,
+    2.8475,
+    3.073,
+    3.3242,
+    3.5634,
+    3.7565,
+    3.9955
+   ],
+   "I0": 3133.035,
+   "I0_roi1mm": 3134.99,
+   "indata_sha256": "767774f643de069529a899740daa8c7bb13f1b4187905653333765bdbada405d",
+   "n_changed_keys_vs_template": 1071
+  },
+  {
+   "sim_id": 2869,
+   "name": "VALC_R5_M_Range1",
+   "executionDate": "Mon, 07 Dec 2026 03:58:47 GMT",
+   "measured_od": [
+    0.1854,
+    0.3727,
+    0.55,
+    0.7275,
+    0.8992,
+    1.067,
+    1.2286,
+    1.3975
+   ],
+   "measured_od_roi1mm": [
+    0.1916,
+    0.373,
+    0.542,
+    0.7247,
+    0.9018,
+    1.0725,
+    1.2265,
+    1.3982
+   ],
+   "I0": 738.608,
+   "I0_roi1mm": 739.21,
+   "indata_sha256": "94e2d393cbccb81f927cf64735b6d5585f5bd5eafdc97e2d4b30570c1ec39d4d",
+   "n_changed_keys_vs_template": 15
+  },
+  {
+   "sim_id": 2870,
+   "name": "VALC_R5_M_Range2",
+   "executionDate": "Mon, 07 Dec 2026 03:59:55 GMT",
+   "measured_od": [
+    1.5407,
+    1.6919,
+    1.8216,
+    1.9206,
+    2.0694,
+    2.2083,
+    2.2882,
+    2.4366
+   ],
+   "measured_od_roi1mm": [
+    1.5261,
+    1.6724,
+    1.8158,
+    1.9063,
+    2.0426,
+    2.1884,
+    2.2975,
+    2.3991
+   ],
+   "I0": 740.429,
+   "I0_roi1mm": 738.02,
+   "indata_sha256": "94139136530cb847bdcf677ffd3aaba7b0f5d741f8ca9e6957a9ac9398f5f230",
+   "n_changed_keys_vs_template": 15
+  },
+  {
+   "sim_id": 2871,
+   "name": "VALC_Ra_M_Range1",
+   "executionDate": "Mon, 07 Dec 2026 03:59:32 GMT",
+   "measured_od": [
+    0.19,
+    0.3739,
+    0.5549,
+    0.7273,
+    0.9032,
+    1.0702,
+    1.231,
+    1.3965
+   ],
+   "measured_od_roi1mm": [
+    0.1953,
+    0.3758,
+    0.5479,
+    0.733,
+    0.9081,
+    1.0695,
+    1.2368,
+    1.4036
+   ],
+   "I0": 740.472,
+   "I0_roi1mm": 743.56,
+   "indata_sha256": "758f855be3b392e69ea26e1b7d52ccdb388d153c995efbf974168a7840c74ebc",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2872,
+   "name": "VALC_Ra_M_Range2",
+   "executionDate": "Mon, 07 Dec 2026 04:00:31 GMT",
+   "measured_od": [
+    1.5347,
+    1.6853,
+    1.8194,
+    1.9247,
+    2.0658,
+    2.202,
+    2.2909,
+    2.4358
+   ],
+   "measured_od_roi1mm": [
+    1.5291,
+    1.6807,
+    1.8052,
+    1.9181,
+    2.0588,
+    2.1895,
+    2.2712,
+    2.4057
+   ],
+   "I0": 738.625,
+   "I0_roi1mm": 737.57,
+   "indata_sha256": "10cd9897d147e58db228338b558e462f3d0b9268a4820cc11085e56378657dcf",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2873,
+   "name": "VALC_Rb_M_Range1",
+   "executionDate": "Mon, 07 Dec 2026 04:00:45 GMT",
+   "measured_od": [
+    0.1845,
+    0.3735,
+    0.5541,
+    0.7314,
+    0.9012,
+    1.0731,
+    1.2311,
+    1.3979
+   ],
+   "measured_od_roi1mm": [
+    0.184,
+    0.3682,
+    0.5598,
+    0.7314,
+    0.8934,
+    1.0731,
+    1.2276,
+    1.3908
+   ],
+   "I0": 739.976,
+   "I0_roi1mm": 739.23,
+   "indata_sha256": "758f855be3b392e69ea26e1b7d52ccdb388d153c995efbf974168a7840c74ebc",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2874,
+   "name": "VALC_Rb_M_Range2",
+   "executionDate": "Mon, 07 Dec 2026 04:01:32 GMT",
+   "measured_od": [
+    1.5321,
+    1.6825,
+    1.8187,
+    1.9169,
+    2.0633,
+    2.2033,
+    2.2892,
+    2.4209
+   ],
+   "measured_od_roi1mm": [
+    1.5303,
+    1.6851,
+    1.8297,
+    1.9315,
+    2.0705,
+    2.1891,
+    2.3046,
+    2.4135
+   ],
+   "I0": 738.042,
+   "I0_roi1mm": 740.96,
+   "indata_sha256": "10cd9897d147e58db228338b558e462f3d0b9268a4820cc11085e56378657dcf",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2875,
+   "name": "VALC_T1_M_Range1",
+   "executionDate": "Mon, 07 Dec 2026 04:01:25 GMT",
+   "measured_od": [
+    0.1876,
+    0.3697,
+    0.5488,
+    0.7221,
+    0.895,
+    1.0656,
+    1.2243,
+    1.3785
+   ],
+   "measured_od_roi1mm": [
+    0.1895,
+    0.3668,
+    0.5452,
+    0.7193,
+    0.8787,
+    1.0548,
+    1.2186,
+    1.3803
+   ],
+   "I0": 738.652,
+   "I0_roi1mm": 736.59,
+   "indata_sha256": "bd04215329b813bc74c9a0c3af5fb644a7c7b113a0de0e4cf612080c4a280763",
+   "n_changed_keys_vs_template": 934
+  },
+  {
+   "sim_id": 2876,
+   "name": "VALC_T1_M_Range2",
+   "executionDate": "Mon, 07 Dec 2026 04:02:50 GMT",
+   "measured_od": [
+    1.5267,
+    1.6708,
+    1.7977,
+    1.8988,
+    2.0313,
+    2.1531,
+    2.239,
+    2.3578
+   ],
+   "measured_od_roi1mm": [
+    1.5306,
+    1.6559,
+    1.7845,
+    1.8974,
+    2.0198,
+    2.1534,
+    2.2484,
+    2.3422
+   ],
+   "I0": 740.111,
+   "I0_roi1mm": 740.44,
+   "indata_sha256": "89e635ce85d20b3a1adc26a54c27c1304db5301ebf188248850397bfd6871301",
+   "n_changed_keys_vs_template": 934
+  },
+  {
+   "sim_id": 2877,
+   "name": "VALC_T2_M_Range1",
+   "executionDate": "Mon, 07 Dec 2026 04:02:11 GMT",
+   "measured_od": [
+    0.1873,
+    0.3703,
+    0.5551,
+    0.7257,
+    0.905,
+    1.0768,
+    1.2427,
+    1.4067
+   ],
+   "measured_od_roi1mm": [
+    0.1966,
+    0.376,
+    0.5576,
+    0.7328,
+    0.9068,
+    1.0739,
+    1.2525,
+    1.4159
+   ],
+   "I0": 738.084,
+   "I0_roi1mm": 738.65,
+   "indata_sha256": "a35038db7a2cac6c568656b975b3586cc16aa130b66aedbbb425eb2a463ae2f4",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2878,
+   "name": "VALC_T2_M_Range2",
+   "executionDate": "Mon, 07 Dec 2026 04:03:06 GMT",
+   "measured_od": [
+    1.5581,
+    1.7218,
+    1.8602,
+    1.9618,
+    2.114,
+    2.2738,
+    2.366,
+    2.5193
+   ],
+   "measured_od_roi1mm": [
+    1.5687,
+    1.7297,
+    1.8472,
+    1.9496,
+    2.1129,
+    2.2827,
+    2.365,
+    2.5283
+   ],
+   "I0": 739.311,
+   "I0_roi1mm": 741.44,
+   "indata_sha256": "17920342d4c2dc82320df464eeeef04b2b647678752113f73d54331225e0bf12",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2879,
+   "name": "VALC_T3_M_Range1",
+   "executionDate": "Mon, 07 Dec 2026 04:03:44 GMT",
+   "measured_od": [
+    0.1898,
+    0.3746,
+    0.552,
+    0.7315,
+    0.9059,
+    1.0828,
+    1.2478,
+    1.4119
+   ],
+   "measured_od_roi1mm": [
+    0.1969,
+    0.3807,
+    0.5645,
+    0.7307,
+    0.9177,
+    1.0955,
+    1.2625,
+    1.4229
+   ],
+   "I0": 739.13,
+   "I0_roi1mm": 742.67,
+   "indata_sha256": "e4f8de833f1d0543c730de5e379b10d002870256eb9b22c35588ea380c539cb9",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2880,
+   "name": "VALC_T3_M_Range2",
+   "executionDate": "Mon, 07 Dec 2026 04:04:00 GMT",
+   "measured_od": [
+    1.5642,
+    1.7243,
+    1.8628,
+    2.019,
+    2.1548,
+    2.2882,
+    2.4045,
+    2.5255
+   ],
+   "measured_od_roi1mm": [
+    1.5785,
+    1.742,
+    1.8893,
+    2.0107,
+    2.1721,
+    2.3522,
+    2.4367,
+    2.5771
+   ],
+   "I0": 738.436,
+   "I0_roi1mm": 741,
+   "indata_sha256": "20e12639b08dd941cdadaafbe91b653c8be5479fe03c476a144ba6ed88dfb306",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2881,
+   "name": "VALC_S1_M_Range1",
+   "executionDate": "Mon, 07 Dec 2026 04:04:37 GMT",
+   "measured_od": [
+    0.187,
+    0.3702,
+    0.5515,
+    0.732,
+    0.9019,
+    1.0633,
+    1.2358,
+    1.3758
+   ],
+   "measured_od_roi1mm": [
+    0.1877,
+    0.3635,
+    0.5513,
+    0.7237,
+    0.9137,
+    1.0746,
+    1.2336,
+    1.3852
+   ],
+   "I0": 738.237,
+   "I0_roi1mm": 736.93,
+   "indata_sha256": "9f73a93c4be88ab2b31fdbc0407e69ec645d38158fba4b5e437ce05b4314f67a",
+   "n_changed_keys_vs_template": 942
+  },
+  {
+   "sim_id": 2882,
+   "name": "VALC_S1_M_Range2",
+   "executionDate": "Mon, 07 Dec 2026 04:04:57 GMT",
+   "measured_od": [
+    1.5409,
+    1.6833,
+    1.8201,
+    2.0294,
+    2.1153,
+    2.1928,
+    2.361,
+    2.4022
+   ],
+   "measured_od_roi1mm": [
+    1.5419,
+    1.7117,
+    1.818,
+    2.0337,
+    2.1206,
+    2.2375,
+    2.3956,
+    2.4536
+   ],
+   "I0": 740.434,
+   "I0_roi1mm": 740.39,
+   "indata_sha256": "7954a10d8bb060cc0b2447fe8dfe8d97850ac18c36f4a41fb7892644ccccccde",
+   "n_changed_keys_vs_template": 942
+  },
+  {
+   "sim_id": 2883,
+   "name": "VALC_S2_M_Range1",
+   "executionDate": "Mon, 07 Dec 2026 04:05:30 GMT",
+   "measured_od": [
+    0.1906,
+    0.3763,
+    0.5521,
+    0.7363,
+    0.8885,
+    1.0458,
+    1.209,
+    1.3343
+   ],
+   "measured_od_roi1mm": [
+    0.1833,
+    0.3708,
+    0.5525,
+    0.745,
+    0.8887,
+    1.0532,
+    1.2084,
+    1.3354
+   ],
+   "I0": 738.985,
+   "I0_roi1mm": 738.41,
+   "indata_sha256": "91142683e7ed7a5cfe656883ba20f3146d2fa2e80114ab8e91c52400fd08a869",
+   "n_changed_keys_vs_template": 942
+  },
+  {
+   "sim_id": 2884,
+   "name": "VALC_S2_M_Range2",
+   "executionDate": "Mon, 07 Dec 2026 04:05:56 GMT",
+   "measured_od": [
+    1.4985,
+    1.637,
+    1.7556,
+    2.0749,
+    2.0476,
+    2.0741,
+    2.2658,
+    2.2517
+   ],
+   "measured_od_roi1mm": [
+    1.5085,
+    1.6389,
+    1.7625,
+    2.0824,
+    2.0716,
+    2.0827,
+    2.2654,
+    2.2687
+   ],
+   "I0": 740.544,
+   "I0_roi1mm": 742.25,
+   "indata_sha256": "fb6c4f11069c81a514e8d40b8228c9a4dac9f4fddf9465cd00bb8597c280b315",
+   "n_changed_keys_vs_template": 942
+  },
+  {
+   "sim_id": 2885,
+   "name": "VALC_G1_M_Range1",
+   "executionDate": "Mon, 07 Dec 2026 04:06:10 GMT",
+   "measured_od": [
+    0.1884,
+    0.3732,
+    0.5525,
+    0.7262,
+    0.902,
+    1.0784,
+    1.2388,
+    1.4053
+   ],
+   "measured_od_roi1mm": [
+    0.194,
+    0.3711,
+    0.5546,
+    0.7252,
+    0.899,
+    1.0715,
+    1.2347,
+    1.4169
+   ],
+   "I0": 739.87,
+   "I0_roi1mm": 739.02,
+   "indata_sha256": "aa27d2f8db2c73b44b81c09a18e8af6950302e602b4a097d57f3717f66709ea4",
+   "n_changed_keys_vs_template": 1071
+  },
+  {
+   "sim_id": 2886,
+   "name": "VALC_G1_M_Range2",
+   "executionDate": "Mon, 07 Dec 2026 04:06:58 GMT",
+   "measured_od": [
+    1.5547,
+    1.7066,
+    1.8409,
+    1.9476,
+    2.0966,
+    2.2472,
+    2.336,
+    2.4839
+   ],
+   "measured_od_roi1mm": [
+    1.5507,
+    1.6875,
+    1.8313,
+    1.9368,
+    2.1008,
+    2.2437,
+    2.3215,
+    2.4784
+   ],
+   "I0": 740.204,
+   "I0_roi1mm": 737.73,
+   "indata_sha256": "6999a2a73a7b365164e61c728f1f81e92f7b602efca6c2cfd5a95a8df13991c2",
+   "n_changed_keys_vs_template": 1071
+  },
+  {
+   "sim_id": 2887,
+   "name": "VALC_R5_H_Range1",
+   "executionDate": "Mon, 07 Dec 2026 04:06:43 GMT",
+   "measured_od": [
+    0.1449,
+    0.2721,
+    0.4101,
+    0.5396,
+    0.6665,
+    0.8014,
+    0.9365,
+    1.0495
+   ],
+   "measured_od_roi1mm": [
+    0.1475,
+    0.2993,
+    0.4256,
+    0.5454,
+    0.6614,
+    0.8296,
+    0.9343,
+    1.0277
+   ],
+   "I0": 63.944,
+   "I0_roi1mm": 65.06,
+   "indata_sha256": "40be7fbe2d7be5b0d4665be5ffec9c014618b8a648ff0a0cd263756ec4d20f3b",
+   "n_changed_keys_vs_template": 15
+  },
+  {
+   "sim_id": 2888,
+   "name": "VALC_R5_H_Range2",
+   "executionDate": "Mon, 07 Dec 2026 04:07:37 GMT",
+   "measured_od": [
+    1.1482,
+    1.2503,
+    1.3512,
+    1.3796,
+    1.5169,
+    1.6485,
+    1.6618,
+    1.796
+   ],
+   "measured_od_roi1mm": [
+    1.1532,
+    1.2344,
+    1.3275,
+    1.3818,
+    1.5121,
+    1.6369,
+    1.6954,
+    1.8355
+   ],
+   "I0": 63.755,
+   "I0_roi1mm": 64.19,
+   "indata_sha256": "b223ce367cea5b9f119cf4bb37010f579369135c2bb24105e5c64d1d9c85b480",
+   "n_changed_keys_vs_template": 15
+  },
+  {
+   "sim_id": 2889,
+   "name": "VALC_Ra_H_Range1",
+   "executionDate": "Mon, 07 Dec 2026 04:07:39 GMT",
+   "measured_od": [
+    0.1374,
+    0.2715,
+    0.4089,
+    0.5513,
+    0.67,
+    0.8077,
+    0.9376,
+    1.0526
+   ],
+   "measured_od_roi1mm": [
+    0.155,
+    0.2673,
+    0.4328,
+    0.5708,
+    0.6745,
+    0.8245,
+    0.9514,
+    1.0395
+   ],
+   "I0": 63.903,
+   "I0_roi1mm": 64.84,
+   "indata_sha256": "fff0d48f25fceb3310cfb17be640920b5d3a2ee1bbb34a2db09d8583221d2ff3",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2890,
+   "name": "VALC_Ra_H_Range2",
+   "executionDate": "Mon, 07 Dec 2026 04:09:01 GMT",
+   "measured_od": [
+    1.1355,
+    1.2554,
+    1.3564,
+    1.3802,
+    1.5003,
+    1.6346,
+    1.6708,
+    1.7919
+   ],
+   "measured_od_roi1mm": [
+    1.1319,
+    1.2546,
+    1.3415,
+    1.3271,
+    1.4375,
+    1.6023,
+    1.6893,
+    1.7558
+   ],
+   "I0": 63.596,
+   "I0_roi1mm": 63.15,
+   "indata_sha256": "4e5eccdaac6cd8ddbff56664d22c97bbf1e9c30fa4a09efb1af8c5ce6f02cffe",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2891,
+   "name": "VALC_Rb_H_Range1",
+   "executionDate": "Mon, 07 Dec 2026 04:08:21 GMT",
+   "measured_od": [
+    0.1421,
+    0.2727,
+    0.4121,
+    0.5456,
+    0.6823,
+    0.8026,
+    0.9266,
+    1.0531
+   ],
+   "measured_od_roi1mm": [
+    0.1694,
+    0.2796,
+    0.4149,
+    0.5276,
+    0.684,
+    0.8236,
+    0.9341,
+    1.0406
+   ],
+   "I0": 64.035,
+   "I0_roi1mm": 64.49,
+   "indata_sha256": "fff0d48f25fceb3310cfb17be640920b5d3a2ee1bbb34a2db09d8583221d2ff3",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2892,
+   "name": "VALC_Rb_H_Range2",
+   "executionDate": "Mon, 07 Dec 2026 04:09:24 GMT",
+   "measured_od": [
+    1.133,
+    1.2435,
+    1.36,
+    1.3971,
+    1.5255,
+    1.6415,
+    1.6587,
+    1.8112
+   ],
+   "measured_od_roi1mm": [
+    1.098,
+    1.2093,
+    1.3485,
+    1.3877,
+    1.4997,
+    1.6428,
+    1.6501,
+    1.7681
+   ],
+   "I0": 63.772,
+   "I0_roi1mm": 63.17,
+   "indata_sha256": "4e5eccdaac6cd8ddbff56664d22c97bbf1e9c30fa4a09efb1af8c5ce6f02cffe",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2893,
+   "name": "VALC_T1_H_Range1",
+   "executionDate": "Mon, 07 Dec 2026 04:09:42 GMT",
+   "measured_od": [
+    0.1339,
+    0.2823,
+    0.405,
+    0.5344,
+    0.6624,
+    0.7834,
+    0.8994,
+    1.0271
+   ],
+   "measured_od_roi1mm": [
+    0.1318,
+    0.2807,
+    0.3881,
+    0.5319,
+    0.6568,
+    0.8003,
+    0.9253,
+    1.0207
+   ],
+   "I0": 63.815,
+   "I0_roi1mm": 64.63,
+   "indata_sha256": "78e9675c4291baf6dddd2c18e0c2464d3eb3bb35c372ffa1d4117b300e7fe148",
+   "n_changed_keys_vs_template": 934
+  },
+  {
+   "sim_id": 2894,
+   "name": "VALC_T1_H_Range2",
+   "executionDate": "Mon, 07 Dec 2026 04:10:53 GMT",
+   "measured_od": [
+    1.1122,
+    1.2211,
+    1.3136,
+    1.3548,
+    1.4514,
+    1.5707,
+    1.6017,
+    1.6868
+   ],
+   "measured_od_roi1mm": [
+    1.0822,
+    1.1681,
+    1.2189,
+    1.3037,
+    1.4227,
+    1.5524,
+    1.6101,
+    1.6452
+   ],
+   "I0": 64.213,
+   "I0_roi1mm": 62.39,
+   "indata_sha256": "9315fa82f9e64bdc267c2f9a93b324dbe32990bc697424bb68181cb45abf6558",
+   "n_changed_keys_vs_template": 934
+  },
+  {
+   "sim_id": 2895,
+   "name": "VALC_T2_H_Range1",
+   "executionDate": "Mon, 07 Dec 2026 04:10:22 GMT",
+   "measured_od": [
+    0.1426,
+    0.2774,
+    0.4125,
+    0.5631,
+    0.6841,
+    0.8215,
+    0.9416,
+    1.0704
+   ],
+   "measured_od_roi1mm": [
+    0.1236,
+    0.2664,
+    0.3755,
+    0.53,
+    0.6597,
+    0.8119,
+    0.9452,
+    1.0495
+   ],
+   "I0": 64.11,
+   "I0_roi1mm": 63.15,
+   "indata_sha256": "9dd5d0a6bfdf212366c385ce6713dfe7196bbc00a19148d0cf977b43c124a9df",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2896,
+   "name": "VALC_T2_H_Range2",
+   "executionDate": "Mon, 07 Dec 2026 04:11:21 GMT",
+   "measured_od": [
+    1.1729,
+    1.3187,
+    1.4125,
+    1.4835,
+    1.5771,
+    1.7193,
+    1.7912,
+    1.8996
+   ],
+   "measured_od_roi1mm": [
+    1.1965,
+    1.3312,
+    1.4306,
+    1.5076,
+    1.5888,
+    1.7907,
+    1.8428,
+    1.9292
+   ],
+   "I0": 64.032,
+   "I0_roi1mm": 64.85,
+   "indata_sha256": "680e83e1e94c049ad8909fbc18b53d2ffc7fe178f51c58de0375a14951eb532b",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2897,
+   "name": "VALC_T3_H_Range1",
+   "executionDate": "Mon, 07 Dec 2026 04:11:49 GMT",
+   "measured_od": [
+    0.1488,
+    0.2869,
+    0.415,
+    0.5656,
+    0.6893,
+    0.8501,
+    0.9566,
+    1.1001
+   ],
+   "measured_od_roi1mm": [
+    0.1379,
+    0.3229,
+    0.4213,
+    0.5762,
+    0.7067,
+    0.8802,
+    0.9726,
+    1.134
+   ],
+   "I0": 63.9,
+   "I0_roi1mm": 64.43,
+   "indata_sha256": "617fe4b96377a1af1ce7e4f53ed8e5396d9ba32f8b57125db82de4d401269570",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2898,
+   "name": "VALC_T3_H_Range2",
+   "executionDate": "Mon, 07 Dec 2026 04:12:19 GMT",
+   "measured_od": [
+    1.1899,
+    1.3356,
+    1.4134,
+    1.5818,
+    1.6489,
+    1.7732,
+    1.873,
+    1.9589
+   ],
+   "measured_od_roi1mm": [
+    1.2006,
+    1.3322,
+    1.4432,
+    1.5993,
+    1.6429,
+    1.7577,
+    1.9212,
+    1.9615
+   ],
+   "I0": 63.714,
+   "I0_roi1mm": 63.85,
+   "indata_sha256": "fc87593a36205906d1907a2df8f8b92afe687182e5331236e95bd86770eaae0c",
+   "n_changed_keys_vs_template": 943
+  },
+  {
+   "sim_id": 2899,
+   "name": "VALC_S1_H_Range1",
+   "executionDate": "Mon, 07 Dec 2026 04:12:30 GMT",
+   "measured_od": [
+    0.1527,
+    0.2872,
+    0.4098,
+    0.565,
+    0.6625,
+    0.7847,
+    0.902,
+    0.9996
+   ],
+   "measured_od_roi1mm": [
+    0.1706,
+    0.3137,
+    0.4379,
+    0.5951,
+    0.6967,
+    0.7708,
+    0.909,
+    1.0273
+   ],
+   "I0": 64.022,
+   "I0_roi1mm": 65.17,
+   "indata_sha256": "20c7a497aff08f719a0475215b6a7809931cf905b0ed888090e37385a9db9bd3",
+   "n_changed_keys_vs_template": 942
+  },
+  {
+   "sim_id": 2900,
+   "name": "VALC_S1_H_Range2",
+   "executionDate": "Mon, 07 Dec 2026 04:13:38 GMT",
+   "measured_od": [
+    1.0997,
+    1.2121,
+    1.3065,
+    1.5594,
+    1.5256,
+    1.5446,
+    1.6756,
+    1.6896
+   ],
+   "measured_od_roi1mm": [
+    1.1231,
+    1.2106,
+    1.2844,
+    1.5188,
+    1.5447,
+    1.5646,
+    1.7018,
+    1.7269
+   ],
+   "I0": 63.781,
+   "I0_roi1mm": 64.16,
+   "indata_sha256": "8917632ff98094b98c4fc10939aacbfb94a3f2ce28a2632e3643fc975fe79c4a",
+   "n_changed_keys_vs_template": 942
+  },
+  {
+   "sim_id": 2901,
+   "name": "VALC_S2_H_Range1",
+   "executionDate": "Mon, 07 Dec 2026 04:13:13 GMT",
+   "measured_od": [
+    0.1602,
+    0.3223,
+    0.4443,
+    0.5507,
+    0.7109,
+    0.849,
+    0.94,
+    1.0719
+   ],
+   "measured_od_roi1mm": [
+    0.1565,
+    0.3139,
+    0.444,
+    0.5303,
+    0.6955,
+    0.8417,
+    0.9359,
+    1.0583
+   ],
+   "I0": 64.014,
+   "I0_roi1mm": 63.51,
+   "indata_sha256": "3e070e2afd462518c8fe6dedd0be9f25cb8c4c21b6521bd4f10ccb2997986ab7",
+   "n_changed_keys_vs_template": 942
+  },
+  {
+   "sim_id": 2902,
+   "name": "VALC_S2_H_Range2",
+   "executionDate": "Mon, 07 Dec 2026 04:14:12 GMT",
+   "measured_od": [
+    1.2022,
+    1.3661,
+    1.3917,
+    1.4279,
+    1.5899,
+    1.6958,
+    1.7401,
+    1.8604
+   ],
+   "measured_od_roi1mm": [
+    1.2265,
+    1.3716,
+    1.4342,
+    1.4238,
+    1.596,
+    1.7053,
+    1.7313,
+    1.8735
+   ],
+   "I0": 64.371,
+   "I0_roi1mm": 64.33,
+   "indata_sha256": "6621d9a3a3584f95f11405ad5168bdf7c7d4b76bb46459a39fad20c54a695260",
+   "n_changed_keys_vs_template": 942
+  },
+  {
+   "sim_id": 2903,
+   "name": "VALC_G1_H_Range1",
+   "executionDate": "Mon, 07 Dec 2026 04:14:34 GMT",
+   "measured_od": [
+    0.1256,
+    0.2787,
+    0.4,
+    0.5417,
+    0.6806,
+    0.8141,
+    0.9222,
+    1.0724
+   ],
+   "measured_od_roi1mm": [
+    0.1362,
+    0.2496,
+    0.3885,
+    0.5116,
+    0.6681,
+    0.8278,
+    0.9271,
+    1.0593
+   ],
+   "I0": 63.549,
+   "I0_roi1mm": 62.65,
+   "indata_sha256": "e61abfd9094854785f2a67b34124de163f7ec425150c1e1c41409fdd9c8421bd",
+   "n_changed_keys_vs_template": 1071
+  },
+  {
+   "sim_id": 2904,
+   "name": "VALC_G1_H_Range2",
+   "executionDate": "Mon, 07 Dec 2026 04:15:16 GMT",
+   "measured_od": [
+    1.1569,
+    1.2791,
+    1.3857,
+    1.4215,
+    1.559,
+    1.695,
+    1.7234,
+    1.8737
+   ],
+   "measured_od_roi1mm": [
+    1.1441,
+    1.3041,
+    1.4316,
+    1.4408,
+    1.5952,
+    1.6892,
+    1.7826,
+    1.9148
+   ],
+   "I0": 63.594,
+   "I0_roi1mm": 64.33,
+   "indata_sha256": "b6e7bdebad6cbd71c27a8b742e09182eecfdaf5af2855663b68fb7b320590a55",
+   "n_changed_keys_vs_template": 1071
+  }
+ ]
+}
