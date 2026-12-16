@@ -224,13 +224,13 @@ def _software() -> dict:
 
 
 # V2d (docs/results/2026-11-20-v2d-sota.md) is the hold-out of the shipped a2_mlp model (plan T13 step 2:
-# "card trusted range from V2d bins, documented as V2d"). The ceiling uses the V2c tau_meas-bin rule. The
-# tau_meas-bin RMSE values are not in the results document, so the text cites the tau_true bins. Do not re-score
-# V2d to get them (sealed, scored once).
+# "card trusted range from V2d bins, documented as V2d"). The flag ceiling tau_meas <= 1 is where the error rises
+# (2026-12-15: the fixed-threshold wording was removed). The tau_meas-bin RMSE values come from the saved V2d
+# predictions (docs/paper/figures/data/fig_sec23.npz); V2d was not re-scored.
 V2D_TRUSTED_RANGE = (
     "V2d (training/v2d/protocol.json, protocol commit 2759bdc; shipped a2_mlp model d954f90; 48 fresh simulation "
-    "runs, 384 points, 1 mm ROI; docs/results/2026-11-20-v2d-sota.md): by the V2c tau_meas bin rule (highest "
-    "contiguous measured-OD bin from 0 with RMSE <= 0.1319) the ceiling is tau_meas <= 1. a2_mlp RMSE by true-OD "
+    "runs, 384 points, 1 mm ROI; docs/results/2026-11-20-v2d-sota.md): the flag ceiling is tau_meas <= 1 (tau_meas-bin RMSE "
+    "0-1 0.082, 1-2 0.199 from the saved predictions, not a re-score: the error rises above it). a2_mlp RMSE by true-OD "
     "bin 0-1 0.047, 1-2 0.059, 2-4 0.073, 4-6 0.190, 6-8 0.216; overall RMSE 0.160 (60 % ROI 0.134), the lowest of "
     "the 5 methods, but the verdict is not SOTA under the frozen paired-bootstrap rule (95 % CI includes 0). "
     "Earlier, for other models:")
@@ -241,8 +241,8 @@ SUPPORT_SOURCE = ("support, feature_ranges and data_sha256 describe the training
 V2E_TRUSTED_RANGE = (
     "V2e (training/v2e/protocol.json, protocol commit 554f6ab; ID 470-corrected a2_mlp, --csv-fixes; 48 fresh "
     "simulation runs, sims 2803-2850, 384 points, 1 mm ROI; training/results/v2e/v2e_eval.json, commit 198a6cd): "
-    "by the V2c tau_meas bin rule (highest contiguous measured-OD bin from 0 with RMSE <= 0.1319) the ceiling is "
-    "tau_meas <= 1 (bin RMSE 0-1 0.072, 1-2 0.182). Overall RMSE 0.1475 against 0.1490 for the model it replaces; "
+    "the flag ceiling is "
+    "tau_meas <= 1 (bin RMSE 0-1 0.072, 1-2 0.182: the error rises above it). Overall RMSE 0.1475 against 0.1490 for the model it replaces; "
     "paired condition-bootstrap 95 % CI of the difference [-0.0039, +0.0007]: shipped by the protocol rule, "
     "no claim of better. Earlier, for the model it replaces:")
 REPLACES_MODEL = {
