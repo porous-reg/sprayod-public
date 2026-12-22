@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>sprayod web</title>
+<link rel="stylesheet" href="style.css?v=2">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <h1>sprayod <span class="sub">Multiple-scattering correction of spray optical thickness (τ)</span></h1>
+  <ul class="notes">
+    <li><strong>Your files do not go to a server.</strong> All calculations run in this browser.</li>
+    <li>Model domain: diffuser half-angle <strong>0–30°</strong>, collection angle θc <strong>0.394–3.141°</strong>, droplet diameter <strong>2.5–21.5 µm</strong>. The app does not calculate outside this domain.</li>
+    <li>If a file is larger than <strong>1 GB</strong>, run it in frame ranges (browser memory is approximately 2–4 GB).</li>
+  </ul>
+  <p id="engine" class="engine" role="status">Loading the calculation engine (Pyodide)…</p>
+  <p id="engine-retry-row" class="hidden"><button type="button" id="engine-retry">Load again</button></p>
+</header>
+
+<main>
+<form id="form" novalidate>
+
+<section class="card" aria-labelledby="h1">
+  <h2 id="h1"><span class="num">1</span> Input type and files</h2>
+  <div class="row">
+    <label for="input_type">Input type</label>
+    <select id="input_type">
+      <option value="raw">raw (raw images, I0 is necessary)</option>
+      <option value="odmap">odmap (optical thickness map)</option>
+      <option value="plvf" selected>plvf (projected liquid volume fraction)</option>
+    </select>
+  </div>
+
+  <div class="drop" id="drop-input" data-slot="input">
+    <p class="drop-title">Input file <span class="req">required</span></p>
+    <p class="drop-hint">Drop the file here or <label class="pick">select a file<input type="file" id="file-input" accept=".npy,.npz,.tif,.tiff,.mat,.cine"></label></p>
+    <p class="filename" id="name-input">No file selected</p>
+  </div>
+  <p class="msg warn hidden" id="big-file"></p>
+  <p class="msg error hidden" id="cine-msg"></p>
+
+  <div class="grid">
+    <div class="row"><label for="key">Dataset key</label><input id="key" type="text" placeholder="empty = automatic" autocomplete="off"></div>
+    <div class="row"><label for="frames">Frames (start:stop[:step])</label><input id="frames" type="text" placeholder="for example 0:200; empty = all" autocomplete="off"></div>
+  </div>
+  <p class="hint">Frame numbers start at 0. The stop frame is not included (200:400 = frames 200–399).</p>
+
+  <div class="type-odmap">
+    <div class="row"><label for="od_base">OD log base <span class="req">required</span></label>
+      <select id="od_base"><option value="">Select…</option><option value="e">e (natural log)</option><option value="10">10 (common log)</option></select>
+    </div>
+    <p class="hint">If you mix up e and 10, the error is a factor of 2.3.</p>
+  </div>
+
+  <div class="type-plvf">
+    <div class="row"><label for="plvf_unit">PLVF unit <span class="req">required</span></label>
+      <select id="plvf_unit"><option value="">Select…</option><option value="mm" selected>mm</option><option value="um">µm</option></select>
+    </div>
+  </div>
+
+  <div class="type-raw">
+    <div class="drop" id="drop-i0" data-slot="i0">
+      <p class="drop-title">Reference image I0 <span class="opt">not necessary if you use I0 frames</span></p>
+      <p class="drop-hint">Drop the file here or <label class="pick">select a file<input type="file" id="file-i0" accept=".npy,.npz,.tif,.tiff,.mat,.cine"></label> <button type="button" class="link clear" data-clear="i0">Clear</button></p>
+      <p class="filename" id="name-i0">No file selected</p>
+    </div>
+    <div class="grid">
+      <div class="row"><label for="i0_key">I0 dataset key</label><input id="i0_key" type="text" autocomplete="off"></div>
+      <div class="row"><label for="i0_frames">I0 frames</label><input id="i0_frames" type="text" placeholder="for example 0:500" autocomplete="off"></div>
+    </div>
+    <p class="hint">If there is no I0 file, the app takes the I0 frames from the input file (frames before injection).</p>
+    <div class="drop" id="drop-dark" data-slot="dark">
+      <p class="drop-title">Dark image <span class="opt">optional</span></p>
+      <p class="drop-hint">Drop the file here or <label class="pick">select a file<input type="file" id="file-dark" accept=".npy,.npz,.tif,.tiff,.mat,.cine"></label> <button type="button" class="link clear" data-clear="dark">Clear</button></p>
+      <p class="filename" id="name-dark">No file selected</p>
+    </div>
+    <div class="grid">
+      <div class="row"><label for="dark_key">Dark dataset key</label><input id="dark_key" type="text" autocomplete="off"></div>
+      <div class="row"><label for="dark_frames">Dark frames</label><input id="dark_frames" type="text" autocomplete="off"></div>
+      <div class="row"><label for="roi">ROI (y0:y1,x0:x1)</label><input id="roi" type="text" placeholder="empty = full image" autocomplete="off"></div>
+      <div class="row"><label for="saturation">Saturation level</label><input id="saturation" type="text" inputmode="decimal" placeholder="empty = no check" autocomplete="off"></div>
+    </div>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="h-setup">
+  <h2 id="h-setup">Optical setup: what each input means</h2>
+  <figure class="setup">
+    <svg viewBox="0 0 640 290" role="img" aria-labelledby="setup-title setup-desc" xmlns="http://www.w3.org/2000/svg">
+      <title id="setup-title">Extinction imaging setup with the sprayod inputs</title>
+      <desc id="setup-desc">Light goes from an LED through a diffuser, through the spray, and through the collection lens to the camera. The diffuser half-angle alpha sets the spread of the illumination. The collection angle theta c is the half-angle that the lens aperture D subtends at the spray, at working distance z. Scattered light inside theta c reaches the camera, so the measured optical thickness is too low.</desc>
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-fill-text"/></marker>
+        <marker id="ahl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-fill-light"/></marker>
+        <marker id="ahs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="s-fill-scat"/></marker>
+      </defs>
+      <line x1="15" y1="140" x2="630" y2="140" class="s-axis"/>
+      <rect x="15" y="118" width="28" height="44" rx="4" class="s-box"/>
+      <text x="29" y="186" class="s-lab" text-anchor="middle">LED</text>
+      <line x1="43" y1="140" x2="66" y2="140" class="s-light" marker-end="url(#ahl)"/>
+      <ellipse cx="74" cy="140" rx="6" ry="52" class="s-lens"/>
+      <line x1="80" y1="100" x2="112" y2="100" class="s-light"/>
+      <line x1="80" y1="180" x2="112" y2="180" class="s-light"/>
+      <rect x="112" y="84" width="8" height="112" class="s-diff"/>
+      <text x="116" y="214" class="s-lab" text-anchor="middle">Diffuser</text>
+      <path d="M120,140 L215,92 M120,140 L215,188" class="s-light" marker-end="url(#ahl)"/>
+      <line x1="120" y1="140" x2="215" y2="140" class="s-light"/>
+      <path d="M180,140 A60,60 0 0 0 173.5,113" class="s-arc"/>
+      <text x="184" y="124" class="s-key">α</text>
+      <ellipse cx="275" cy="140" rx="36" ry="78" class="s-spray"/>
+      <g class="s-drop">
+        <circle cx="262" cy="96" r="4"/><circle cx="284" cy="116" r="3"/><circle cx="268" cy="140" r="4"/>
+        <circle cx="290" cy="160" r="3.5"/><circle cx="258" cy="176" r="3"/><circle cx="280" cy="192" r="4"/>
+        <circle cx="288" cy="84" r="3"/><circle cx="252" cy="126" r="3"/><circle cx="296" cy="132" r="3"/>
+      </g>
+      <text x="275" y="240" class="s-lab" text-anchor="middle">Spray</text>
+      <text x="306" y="78" class="s-key">d</text>
+      <line x1="300" y1="82" x2="290" y2="90" class="s-dim"/>
+      <text x="226" y="132" class="s-sym" text-anchor="middle">I₀</text>
+      <text x="330" y="132" class="s-sym" text-anchor="middle">I</text>
+      <path d="M278,140 L512,112" class="s-scat" marker-end="url(#ahs)"/>
+      <text x="395" y="108" class="s-sym s-scat-txt" text-anchor="middle">scattered</text>
+      <path d="M275,140 L520,95 M275,140 L520,185" class="s-cone"/>
+      <path d="M415,140 A140,140 0 0 1 412.7,165.5" class="s-arc"/>
+      <text x="424" y="164" class="s-key">θc</text>
+      <ellipse cx="520" cy="140" rx="8" ry="60" class="s-lens"/>
+      <line x1="510" y1="95" x2="530" y2="95" class="s-stop"/>
+      <line x1="510" y1="185" x2="530" y2="185" class="s-stop"/>
+      <line x1="545" y1="95" x2="545" y2="185" class="s-dim" marker-start="url(#ah)" marker-end="url(#ah)"/>
+      <text x="552" y="146" class="s-key">D</text>
+      <text x="520" y="222" class="s-lab" text-anchor="middle">Lens (f, N)</text>
+      <line x1="528" y1="140" x2="588" y2="140" class="s-light" marker-end="url(#ahl)"/>
+      <rect x="590" y="108" width="36" height="64" rx="4" class="s-box"/>
+      <text x="608" y="190" class="s-lab" text-anchor="middle">Camera</text>
+      <line x1="275" y1="268" x2="520" y2="268" class="s-dim" marker-start="url(#ah)" marker-end="url(#ah)"/>
+      <line x1="275" y1="248" x2="275" y2="276" class="s-tick"/>
+      <line x1="520" y1="230" x2="520" y2="276" class="s-tick"/>
+      <text x="397" y="260" class="s-key" text-anchor="middle">z</text>
+    </svg>
+    <figcaption class="hint">Not to scale. Scattered light that stays inside θc reaches the camera, so the measured τ is too low. sprayod corrects this.</figcaption>
+  </figure>
+  <table class="legend">
+    <thead><tr><th>Symbol</th><th>Meaning</th><th>Input</th></tr></thead>
+    <tbody>
+      <tr><td>α</td><td>Diffuser half-angle: half of the full diffuser angle (20° diffuser → 10°). Spread of the illumination.</td><td>Section 2, 0–30°</td></tr>
+      <tr><td>d</td><td>Droplet diameter (Sauter mean).</td><td>Section 2, 2.5–21.5 µm</td></tr>
+      <tr><td>τ</td><td>Measured optical thickness, τ = −ln(I / I₀). I₀ = light without spray, I = light through the spray.</td><td>Section 1 (raw, odmap or plvf)</td></tr>
+      <tr><td>θc</td><td>Collection half-angle: the half-angle of the lens aperture seen from the spray. θc = atan(D / 2z) = atan(f / (2·N·z)).</td><td>Section 3, 0.394–3.141°</td></tr>
+      <tr><td>D</td><td>Aperture (entrance pupil) diameter, D = f / N.</td><td>From f and N</td></tr>
+      <tr><td>f, N</td><td>Focal length and F-number of the collection lens.</td><td>Section 3</td></tr>
+      <tr><td>z</td><td>Working distance from the spray plane to the lens. With magnification m, z = f(1+m)/m.</td><td>Section 3</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="card" aria-labelledby="h2">
+  <h2 id="h2"><span class="num">2</span> Optical conditions</h2>
+  <div class="grid">
+    <div class="row"><label for="half_angle">Diffuser half-angle (°) <span class="req">required</span></label><input id="half_angle" type="text" inputmode="decimal" autocomplete="off"></div>
+    <div class="row"><label for="diameter">Droplet diameter d (µm) <span class="req">required</span></label><input id="diameter" type="text" inputmode="decimal" autocomplete="off"></div>
+  </div>
+  <p class="hint">The half-angle is half of the full diffuser angle (20° diffuser → 10). d is the representative diameter (Sauter mean).</p>
+  <fieldset class="choice">
+    <legend>Extinction efficiency Q_ext</legend>
+    <label><input type="radio" name="q_mode" value="auto" checked> auto (Mie calculation)</label>
+    <label><input type="radio" name="q_mode" value="value"> enter a value</label>
+  </fieldset>
+  <div class="row q-value hidden"><label for="q_ext">Q_ext</label><input id="q_ext" type="text" inputmode="decimal" autocomplete="off"></div>
+  <details class="more">
+    <summary>Mie calculation settings</summary>
+    <div class="grid">
+      <div class="row"><label for="wavelength">Wavelength (nm)</label><input id="wavelength" type="text" inputmode="decimal" value="525" autocomplete="off"></div>
+      <div class="row"><label for="n_particle">Particle refractive index</label><input id="n_particle" type="text" inputmode="decimal" value="1.395" autocomplete="off"></div>
+    </div>
+  </details>
+</section>
+
+<section class="card" aria-labelledby="h3">
+  <h2 id="h3"><span class="num">3</span> Collection angle θc</h2>
+  <fieldset class="choice">
+    <legend>Input method</legend>
+    <label><input type="radio" name="cam_mode" value="lens" checked> Lens (f, N, z or m)</label>
+    <label><input type="radio" name="cam_mode" value="angle"> Enter θc</label>
+  </fieldset>
+  <div class="cam-lens">
+    <div class="grid">
+      <div class="row"><label for="focal">Focal length f (mm)</label><input id="focal" type="text" inputmode="decimal" autocomplete="off"></div>
+      <div class="row"><label for="fnumber">F-number N</label><input id="fnumber" type="text" inputmode="decimal" autocomplete="off"></div>
+    </div>
+    <fieldset class="choice">
+      <legend>Distance input</legend>
+      <label><input type="radio" name="z_mode" value="distance" checked> Working distance z</label>
+      <label><input type="radio" name="z_mode" value="magnification"> Magnification m</label>
+    </fieldset>
+    <div class="row z-distance"><label for="distance">Working distance z (mm, lens to spray plane)</label><input id="distance" type="text" inputmode="decimal" autocomplete="off"></div>
+    <div class="row z-magnification hidden"><label for="magnification">Magnification m</label><input id="magnification" type="text" inputmode="decimal" autocomplete="off"></div>
+    <p class="hint">θc = atan(f / (2·N·z)). With magnification, z = f(1+m)/m.</p>
+  </div>
+  <div class="cam-angle hidden">
+    <div class="row"><label for="collection_angle">θc (°)</label><input id="collection_angle" type="text" inputmode="decimal" autocomplete="off"></div>
+    <p class="hint">θc = atan(D / (2z)). D = entrance pupil diameter, z = lens to spray plane distance.</p>
+  </div>
+  <p id="theta" class="theta" aria-live="polite">When you enter the values, the app calculates θc immediately. Range 0.394–3.141°</p>
+</section>
+
+<section class="card" aria-labelledby="h4">
+  <h2 id="h4"><span class="num">4</span> Run</h2>
+  <div class="grid">
+    <div class="row"><label for="format">τ_true format</label>
+      <select id="format"><option value="npz" selected>npz</option><option value="tif">tif</option></select>
+    </div>
+  </div>
+  <ul id="problems" class="problems" aria-live="polite"></ul>
+  <div class="buttons">
+    <button type="submit" id="run" class="primary">Run</button>
+    <button type="button" id="example">Run the example</button>
+  </div>
+  <p class="hint">Example: iso-octane G2 PLVF, 4 frames (half-angle 10°, d 7 µm, f 135 mm, N 2.8, z 1230 mm).</p>
+  <div id="progress-box" class="hidden">
+    <progress id="progress" max="1" value="0"></progress>
+    <p id="stage" class="stage"></p>
+  </div>
+  <div id="error-box" class="msg error hidden" role="alert">
+    <p id="error-msg"></p>
+    <details id="error-detail-box" class="hidden"><summary>Details</summary><pre id="error-detail"></pre></details>
+  </div>
+</section>
+</form>
+
+<section class="card hidden" id="results" aria-labelledby="h5">
+  <h2 id="h5"><span class="num">5</span> Results and download</h2>
+  <dl class="facts">
+    <div><dt>θc used</dt><dd id="r-theta"></dd></div>
+    <div><dt>Invalid flags (bits 1, 2, 4)</dt><dd id="r-flag"></dd></div>
+    <div><dt>Above trusted range (bit 8, τ_meas &gt; 1)</dt><dd id="r-flag8"></dd></div>
+    <div><dt>Frames</dt><dd id="r-frames"></dd></div>
+  </dl>
+  <p class="hint">Bit 8 does not mean an invalid value. It means a larger expected error. The flag uses <em>measured</em> τ: trusted range τ_meas ≤ 1, set from the V2d hold-out of the shipped model with the V2c measured-τ bin rule. Model: Nunes ratio + MLP residual engine (a2_mlp). V2d RMSE (simulations, 1 mm ROI): 0.160 overall; by <em>true</em>-τ bin (not measured τ) 0.047 (0–1), 0.059 (1–2), 0.073 (2–4), 0.190 (4–6), 0.216 (6–8). Lowest of the 5 compared methods, but "not SOTA" under the frozen rule (bootstrap 95 % CI includes 0). No experimental accuracy check.</p>
+  <div id="r-warn-box" class="msg warn hidden"><p><strong>Warnings</strong></p><ul id="r-warnings"></ul></div>
+  <p><a id="download" class="button primary" download="sprayod_result.zip" href="#">Download the result zip</a></p>
+  <p class="hint">zip: τ_true (npz or tif), frame PNG files, summary.png, metadata.json.</p>
+  <figure id="preview-fig">
+    <figcaption>Measured τ | corrected τ <span id="preview-name"></span></figcaption>
+    <img id="preview" alt="Frame preview">
+    <div class="row slider-row"><label for="slider">Frame <span id="slider-label"></span></label><input id="slider" type="range" min="0" max="0" value="0" step="1"></div>
+  </figure>
+  <figure>
+    <figcaption>τ histogram and correction curve</figcaption>
+    <img id="summary" alt="τ histogram and correction curve">
+  </figure>
+</section>
+</main>
+
+<footer class="foot">
+  <p>sprayod · KAIST CNP² · All calculations run only in this browser (Pyodide). For .cine files, use the desktop version.</p>
+</footer>
+</body>
+</html>
